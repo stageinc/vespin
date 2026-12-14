@@ -1,5 +1,6 @@
 import { isAudioType, isVideoType } from "@repo/features/conversation-picture-wire";
 import { ENTITY_KIND } from "@repo/features/entity-kind";
+import { optionMediaInfo } from "@repo/features/inbox-option-media";
 import {
   INBOX_OPTION_MEDIA,
   type InboxOption,
@@ -8,18 +9,10 @@ import {
   type InboxOptionPage,
   knownOptionMedia,
   LINKED_MEDIA,
-  type LinkedMedia,
   linkedMediaOf,
 } from "@repo/features/inbox-wire";
 import { LINK_DESTINATION } from "@repo/features/link-grammar";
-import { parsedUrl } from "@repo/features/parsed-url";
-import {
-  OPTION_MEDIA_KIND,
-  OptionMedia,
-  type OptionMediaPiece,
-  PAGE_THUMB_FIT,
-  PageThumb,
-} from "@repo/ui";
+import { OptionMedia, type OptionMediaPiece, PAGE_THUMB_FIT, PageThumb } from "@repo/ui";
 import { GLYPH, ImageOffIcon } from "@repo/ui/icons";
 import { PICTURE_STATE } from "@repo/ui/picture-read";
 import { useRef, useState } from "react";
@@ -37,10 +30,6 @@ function isRecording(file: InboxOptionFile): boolean {
 
 export function optionFileWords(label: string, file: InboxOptionFile, at: number): string {
   return `${label} · ${file.caption ?? `${at + 1}`}`;
-}
-
-function addressWords(url: string): string {
-  return parsedUrl(url)?.host ?? url;
 }
 
 type FileOpeners = Map<string, () => void>;
@@ -77,14 +66,6 @@ function FileThumb({
     </span>
   );
 }
-
-const LINKED_KIND: Record<
-  LinkedMedia,
-  typeof OPTION_MEDIA_KIND.PICTURE | typeof OPTION_MEDIA_KIND.RECORDING
-> = {
-  [LINKED_MEDIA.PICTURE]: OPTION_MEDIA_KIND.PICTURE,
-  [LINKED_MEDIA.RECORDING]: OPTION_MEDIA_KIND.RECORDING,
-};
 
 function LinkThumb({ url }: { url: string }) {
   const [failedAt, setFailedAt] = useState<string | undefined>(undefined);
@@ -141,13 +122,15 @@ function pieceOf(
   at: number,
   doors: PieceDoors,
 ): OptionMediaPiece {
+  const { kind, caption } = optionMediaInfo(piece);
+
   switch (piece.type) {
     case INBOX_OPTION_MEDIA.FILE: {
       const words = optionFileWords(option.label, piece, at);
 
       return {
-        kind: isRecording(piece) ? OPTION_MEDIA_KIND.RECORDING : OPTION_MEDIA_KIND.PICTURE,
-        caption: piece.caption,
+        kind,
+        caption,
         thumb: <FileThumb file={piece} words={words} openers={doors.openers} />,
         onOpen: () => doors.openers.get(piece.attachmentId)?.(),
       };
@@ -156,22 +139,19 @@ function pieceOf(
     case INBOX_OPTION_MEDIA.PAGE:
     case INBOX_OPTION_MEDIA.AGENT_PAGE:
       return {
-        kind: OPTION_MEDIA_KIND.PAGE,
-        caption: piece.title,
+        kind,
+        caption,
         thumb: <PageFrameThumb page={piece} />,
         mark: <EntityGlyph kind={ENTITY_KIND.PAGE} />,
         onOpen: () => doors.openPage(piece),
       };
-    case INBOX_OPTION_MEDIA.LINK: {
-      const linked = linkedMediaOf(piece.url);
-
+    case INBOX_OPTION_MEDIA.LINK:
       return {
-        kind: linked === undefined ? OPTION_MEDIA_KIND.LINK : LINKED_KIND[linked],
-        caption: piece.label ?? addressWords(piece.url),
+        kind,
+        caption,
         thumb: <LinkThumb url={piece.url} />,
         onOpen: () => doors.openLink(piece.url),
       };
-    }
   }
 }
 
