@@ -256,6 +256,10 @@ export function memoriesWithLead(memories: readonly StoredMemory[]): string {
   return [TURN_MESSAGE_LEAD.MEMORIES, ...lines].join("\n");
 }
 
+export function workingBoardWords(body: string): string | undefined {
+  return body.trim() === "" ? undefined : `<working-board>${body}</working-board>`;
+}
+
 function oneLine(text: string, maximumChars: number): string {
   return cutText(text.replace(/\s+/gu, " ").trim(), maximumChars);
 }
