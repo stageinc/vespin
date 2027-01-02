@@ -5,7 +5,7 @@ const FLASH_LIST_DIRECTORY = "/@shopify/flash-list/";
 
 const TEST_FILE = ".test.ts";
 
-const WINDOW_DIMENSIONS_FILE = "/window-dimensions.tsx";
+const DRAWN_FILES = ["/window-dimensions.tsx", "/transcript-arrivals.tsx", "/accessibility.ts"];
 
 const FLASH_LIST_DEVICE = fileURLToPath(
   new URL("src/testing/flash-list-device.ts", import.meta.url),
@@ -19,7 +19,7 @@ function flashListDevice(): Plugin {
       const asked =
         importer?.includes(FLASH_LIST_DIRECTORY) ||
         importer?.endsWith(TEST_FILE) ||
-        importer?.endsWith(WINDOW_DIMENSIONS_FILE);
+        DRAWN_FILES.some((file) => importer?.endsWith(file));
 
       if (source !== "react-native" || !asked) return null;
 

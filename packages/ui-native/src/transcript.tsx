@@ -168,7 +168,7 @@ import {
   SPACE_OFF_GRID,
 } from "./tokens/space.js";
 import { MONOSPACE_FONT, ROLE_SIZE } from "./tokens/type.js";
-import { Lifted, type Lifts, useArrivals } from "./transcript-arrivals.js";
+import { ArrivedRow, type Glides, useArrivals } from "./transcript-arrivals.js";
 import { transcriptItemType } from "./transcript-item-type-model.js";
 import { CALL_SYMBOL } from "./transcript-look.js";
 import {
@@ -3251,7 +3251,7 @@ type LandedRow = { readonly key: string; readonly serial: number };
 
 const Landed = createContext<LandedRow | undefined>(undefined);
 
-const RowLifts = createContext<Lifts>(new Map());
+const RowGlides = createContext<Glides>(new Map());
 
 const TranscriptCell = memo(function TranscriptCell({
   item,
@@ -3263,19 +3263,19 @@ const TranscriptCell = memo(function TranscriptCell({
   readonly topmost: boolean;
 }) {
   const landed = useContext(Landed);
-  const lifts = useContext(RowLifts);
+  const glides = useContext(RowGlides);
   const key = itemKey(item);
-  const lift = item.kind === TRANSCRIPT_ITEM.SAID ? lifts.get(item.place.row) : undefined;
+  const glide = item.kind === TRANSCRIPT_ITEM.SAID ? glides.get(item.place.row) : undefined;
   const row = <TranscriptRow item={item} drawing={drawing} topmost={topmost} />;
 
   return (
     <RecycledRow value={key}>
       {landed !== undefined && key === landed.key ? (
         <LandedWash key={landed.serial}>{row}</LandedWash>
-      ) : lift !== undefined ? (
-        <Lifted key={key} lift={lift}>
+      ) : glide !== undefined ? (
+        <ArrivedRow key={key} glide={glide}>
           {row}
-        </Lifted>
+        </ArrivedRow>
       ) : (
         row
       )}
@@ -3784,7 +3784,7 @@ export function AgentTranscript({
           <ThreadPicturesProvider rows={pictureRows}>
             <GapReach value={gapReach}>
               <Landed value={landed}>
-                <RowLifts value={arrivals.lifts}>
+                <RowGlides value={arrivals.glides}>
                   <KeyboardDockScroll
                     follows={followsEnd}
                     arrivals={arrivals.count}
@@ -3830,7 +3830,7 @@ export function AgentTranscript({
                       accessibilityLabel="Transcript"
                     />
                   </KeyboardDockScroll>
-                </RowLifts>
+                </RowGlides>
               </Landed>
             </GapReach>
           </ThreadPicturesProvider>
