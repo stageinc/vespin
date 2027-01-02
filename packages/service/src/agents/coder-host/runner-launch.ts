@@ -69,7 +69,6 @@ import {
   launchGitHubCredential,
   repositoryCredentialOf,
 } from "./checkout.js";
-import { throughLlmProxy } from "./llm-proxy-launch.js";
 import { permissionModeOf } from "./permission-mode.js";
 import type { HarnessLaunch, PaidLaunch, RunnerContext } from "./runner-context.js";
 import { filesWritten, waitingFilesWritten } from "./runner-files.js";
@@ -200,6 +199,11 @@ export const prepared = <FE, FR>(
   Effect.gen(function* () {
     const bearer = randomBytes(BEARER_BYTES).toString("base64url");
 
+    const handed = credentialEnv([
+      ...(credential.credentials ?? []),
+      { variable: RUNNER_ENV.BEARER, value: Redacted.make(bearer) },
+    ]);
+
     const target: ConversationTarget = { userId: ctx.userId, conversationId: agent.conversationId };
 
     const made = Effect.gen(function* () {
@@ -302,21 +306,13 @@ export const prepared = <FE, FR>(
       { concurrency: "unbounded" },
     );
 
-    const handed = yield* throughLlmProxy(credential, environment, {
-      runnerTokenHash: runnerTokenDigest(bearer),
-      session: sessionId,
-    });
-
     return {
       ...launch,
       github: githubMinted,
       env: {
         ...besideHandedGateway(environment, credential.env),
-        ...handed.env,
-        ...credentialEnv([
-          ...(handed.credentials ?? []),
-          { variable: RUNNER_ENV.BEARER, value: Redacted.make(bearer) },
-        ]),
+        ...credential.env,
+        ...handed,
         ...launch.pull,
       },
       fingerprint: launchFingerprint(

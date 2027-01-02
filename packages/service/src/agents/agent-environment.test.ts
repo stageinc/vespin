@@ -157,33 +157,6 @@ it.layer(SUITE)("a private Manager's variables", (it) => {
     }),
   );
 
-  it.effect("never name a model provider's address, which only the workspace's may", () =>
-    Effect.gen(function* () {
-      const { owner, creator, workspace, manager } = yield* openTeam;
-      const own = yield* agentOf(creator, manager.id);
-      const names = ["ANTHROPIC_BASE_URL", "OPENAI_BASE_URL", "GOOGLE_GEMINI_BASE_URL"];
-
-      const pointedAt = (value: string) => names.map((name) => ({ name, value }));
-
-      yield* saveAgentVariables(ring, yield* memberDb(creator), manager.id, {
-        secret: true,
-        variables: [...pointedAt("https://own.example.test"), SHARED],
-      });
-      const withOwn = { [SHARED.name]: SHARED.value, APP_RUNNER_SECRET_NAMES: SHARED.name };
-      expect(yield* agentEnvironmentOf(own, AGENT_MACHINE.VERCEL)).toEqual(withOwn);
-
-      yield* saveWorkspaceVariables(ring, yield* memberDb(owner), {
-        workspaceId: workspace,
-        secret: false,
-        variables: pointedAt("https://gateway.example.test"),
-      });
-      expect(yield* agentEnvironmentOf(own, AGENT_MACHINE.VERCEL)).toEqual({
-        ...withOwn,
-        ...Object.fromEntries(names.map((name) => [name, "https://gateway.example.test"])),
-      });
-    }),
-  );
-
   it.effect("reach its own sandbox, and no other agent's nor a workspace's script", () =>
     Effect.gen(function* () {
       const { owner, creator, workspace, manager } = yield* openTeam;

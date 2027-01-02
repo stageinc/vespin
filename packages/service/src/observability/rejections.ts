@@ -19,7 +19,6 @@ export const RATE_LIMIT_SCOPE = {
   GITHUB_TOKEN_SAVE: "github_token_save",
   HOST_PAIRING: "host_pairing",
   LINK_PREVIEW: "link_preview",
-  LLM_PROXY: "llm_proxy",
   PROVIDER_KEY_SAVE: "provider_key_save",
   RUNNER_PICTURES: "runner_pictures",
   RUNNER_TOKEN: "runner_token",

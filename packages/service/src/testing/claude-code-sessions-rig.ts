@@ -105,7 +105,6 @@ export function relayInstallation(): InstallationFixture {
 
 export const NO_KEYS: HostedEnvironmentValues = {
   ...noHostedEnvironment,
-  deploymentOrigin: "https://app.test",
   providerKeyEncryptionKeys: Redacted.make(RING),
 };
 
