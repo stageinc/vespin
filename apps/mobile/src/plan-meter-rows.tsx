@@ -1,5 +1,5 @@
 import { CREDENTIAL_WORDS } from "@repo/features/agent-credentials-model";
-import type { PlanUsageRow } from "@repo/features/plan-usage-model";
+import { type PlanUsageRow, percentWords } from "@repo/features/plan-usage-model";
 import { untilText } from "@repo/features/time-format";
 import { meterPercent, meterWords, USAGE_DISPLAY_MODE } from "@repo/features/usage-display";
 import { type MeterPin, MeterRow } from "@repo/ui-native";
@@ -31,7 +31,7 @@ export function PlanMeterRows({
           ? undefined
           : {
               share: meterPercent(stopAtPercent, mode) / 100,
-              heard: `${CREDENTIAL_WORDS.STOPS_AT} ${meterWords(stopAtPercent, mode)}`,
+              heard: `${CREDENTIAL_WORDS.STOPS_AT} ${percentWords(stopAtPercent)}`,
             }
       }
       line={resetsAt === undefined ? undefined : `Resets ${untilText(resetsAt, now)}`}
