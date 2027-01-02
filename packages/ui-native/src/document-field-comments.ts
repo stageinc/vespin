@@ -229,3 +229,22 @@ export function markedDrawn(
     });
   });
 }
+
+export function fieldMarked(
+  comments: Pick<DocumentComments, "markdown" | "marked">,
+  value: string,
+  opened: WrittenSpans,
+  written: readonly WrittenSpans[] | undefined,
+  lines: readonly NativeDocumentLine[],
+): ReturnType<typeof markedDrawn> | undefined {
+  const marked = comments.marked ?? [];
+
+  if (marked.length === 0) return [];
+
+  const shown =
+    value === comments.markdown ? drawnBlockSpans(comments.markdown, opened, written) : undefined;
+
+  if (shown === undefined) return written === undefined ? [] : undefined;
+
+  return markedDrawn(comments.markdown, shown, drawnDocument(lines), marked);
+}

@@ -126,6 +126,10 @@ public final class PillFieldModule: Module {
         view.takeMarked(marked)
       }
 
+      OnViewDidUpdateProps { (view: DocumentFieldView) in
+        view.layMarked()
+      }
+
       Prop("blockComment") { (view: DocumentFieldView, comment: CommentActRecord?) in
         view.blockComment = comment
       }
@@ -240,7 +244,9 @@ struct MarkedSpanRecord: Record {
 
 struct MarkedRecord: Record {
   @Field var ink: UIColor? = nil
-  @Field var spans: [MarkedSpanRecord] = []
+  @Field var fill: UIColor? = nil
+  @Field var seen: Int = 0
+  @Field var spans: [MarkedSpanRecord]? = nil
 }
 
 struct LookRecord: Record {
