@@ -18,31 +18,41 @@ const LIFT_SPRING = { toValue: 1, stiffness: 320, damping: 32, mass: 1, useNativ
 
 const NUDGED_FROM = 0.5;
 
-export type Lifts = ReadonlyMap<string, Animated.Value>;
+interface Glide {
+  readonly begun: () => boolean;
+  readonly begin: () => void;
+}
+
+export type Glides = ReadonlyMap<string, Glide>;
 
 interface Arrivals {
   readonly items: readonly TranscriptItem[];
-  readonly lifts: Lifts;
-  readonly fresh: readonly Animated.Value[];
+  readonly glides: Glides;
   readonly count: number;
 }
 
-const NO_LIFTS: Lifts = new Map();
+const NO_GLIDES: Glides = new Map();
 
-const NONE_FRESH: readonly Animated.Value[] = [];
+function newGlide(): Glide {
+  let begun = false;
+
+  return {
+    begun: () => begun,
+    begin: () => {
+      begun = true;
+    },
+  };
+}
 
 export function useArrivals(
   items: readonly TranscriptItem[],
   follows: boolean,
-): Pick<Arrivals, "lifts" | "count"> {
+): Pick<Arrivals, "glides" | "count"> {
   const reduceMotion = useReduceMotion();
   const animates = follows && !reduceMotion;
   const [openedAt] = useState(Date.now);
 
-  const built = useMemo(
-    (): Arrivals => ({ items, lifts: NO_LIFTS, fresh: NONE_FRESH, count: 0 }),
-    [items],
-  );
+  const built = useMemo((): Arrivals => ({ items, glides: NO_GLIDES, count: 0 }), [items]);
 
   const keep = useCallback(
     (held: Arrivals, next: Arrivals): Arrivals => {
@@ -50,25 +60,20 @@ export function useArrivals(
       const { rows, grew } = arrivedSince(held.items, next.items, { openedAt, animates });
 
       if (!grew) return { ...held, items: next.items };
-      const risen = rows.map(({ place }) => [place.row, new Animated.Value(0)] as const);
+      const risen = rows.map(({ place }) => [place.row, newGlide()] as const);
 
       return {
         items: next.items,
-        lifts: risen.length === 0 ? held.lifts : new Map([...held.lifts, ...risen]),
-        fresh: risen.map(([, lift]) => lift),
+        glides: risen.length === 0 ? held.glides : new Map([...held.glides, ...risen]),
         count: held.count + 1,
       };
     },
     [animates, openedAt],
   );
 
-  const { lifts, fresh, count } = useKept(built, keep);
+  const { glides, count } = useKept(built, keep);
 
-  useEffect(() => {
-    for (const lift of fresh) Animated.spring(lift, LIFT_SPRING).start();
-  }, [fresh]);
-
-  return { lifts, count };
+  return { glides, count };
 }
 
 export function useReplyLift(thread: ChatThreadMark): Animated.Value {
@@ -120,4 +125,22 @@ export function Lifted({
   }));
 
   return <Animated.View style={style}>{children}</Animated.View>;
+}
+
+export function ArrivedRow({
+  glide,
+  children,
+}: {
+  readonly glide: Glide;
+  readonly children: ReactNode;
+}) {
+  const [lift] = useState(() => new Animated.Value(glide.begun() ? 1 : 0));
+
+  useEffect(() => {
+    if (glide.begun()) return;
+    glide.begin();
+    Animated.spring(lift, LIFT_SPRING).start();
+  }, [glide, lift]);
+
+  return <Lifted lift={lift}>{children}</Lifted>;
 }

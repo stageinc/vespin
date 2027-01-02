@@ -51,11 +51,69 @@ export function View({ children, ref }: ViewProps): ReactNode {
   return createElement("View", { ref }, children);
 }
 
+const SPRING_MS = { FRAME: 16, WHOLE: 400 } as const;
+
+const FIRST_FRAME = 0.04;
+
 class Value {
+  #drawn: number;
+  readonly #views = new Set<() => void>();
+  #frames: readonly ReturnType<typeof setTimeout>[] = [];
+
+  constructor(drawn: number) {
+    this.#drawn = drawn;
+  }
+
+  readonly get = (): number => this.#drawn;
+
+  readonly draw = (view: () => void) => {
+    this.#views.add(view);
+
+    return () => {
+      this.#views.delete(view);
+
+      if (this.#views.size === 0) this.stop();
+    };
+  };
+
+  spring(toValue: number): void {
+    this.#frames = [
+      setTimeout(() => this.#set(FIRST_FRAME * toValue), SPRING_MS.FRAME),
+      setTimeout(() => this.#set(toValue), SPRING_MS.WHOLE),
+    ];
+  }
+
+  stop(): void {
+    for (const frame of this.#frames) clearTimeout(frame);
+  }
+
   interpolate(): Value {
     return this;
   }
+
+  #set(drawn: number): void {
+    this.#drawn = drawn;
+
+    for (const view of this.#views) view();
+  }
 }
+
+const OPAQUE = new Value(1);
+
+function AnimatedView({
+  style,
+  ...props
+}: ViewProps & { readonly style?: { readonly opacity?: unknown } | undefined }): ReactNode {
+  const value = style?.opacity instanceof Value ? style.opacity : OPAQUE;
+  const opacity = useSyncExternalStore(value.draw, value.get);
+
+  return createElement("AnimatedView", { ...props, style: { opacity } });
+}
+
+export const AccessibilityInfo = {
+  isReduceMotionEnabled: () => Promise.resolve(false),
+  addEventListener: () => ({ remove: () => {} }),
+};
 
 export const ScrollView = View;
 
@@ -65,7 +123,11 @@ export const I18nManager = { isRTL: false };
 
 export const Animated = {
   Value,
-  View,
+  View: AnimatedView,
+  spring: (value: Value, { toValue }: { readonly toValue: number }) => ({
+    start: () => value.spring(toValue),
+    stop: () => value.stop(),
+  }),
   ScrollView,
   createAnimatedComponent: <Component>(component: Component): Component => component,
   event: () => () => {},
