@@ -83,6 +83,8 @@
     "./task-list-following": "./src/task-list-following.js",
     "./task-list-row-readers": "./src/task-list-row-readers.js",
     "./open-task-count": "./src/open-task-count.js",
+    "./listed-ids": "./src/listed-ids.js",
+    "./listed-rows": "./src/listed-rows.js",
     "./task-list-windows": "./src/task-list-windows.js",
     "./device-stored": "./src/device-stored.js",
     "./messages-pool": "./src/messages-pool.js",

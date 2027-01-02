@@ -237,23 +237,30 @@ interface TaskListStanding {
   readonly whenLoaded: (then: () => void) => void;
 }
 
-export interface TaskListCollections {
-  readonly tasks: Collection<TaskSummary, string>;
-  readonly agents: Collection<ListedAgent, string>;
+export interface PullRequestLists {
   readonly taskPullRequests: Collection<TaskPullRequests, string>;
   readonly agentPullRequests: Collection<ListedPullRequest, string>;
+}
+
+interface TaskLists extends PullRequestLists {
+  readonly tasks: Collection<TaskSummary, string>;
+  readonly agents: Collection<ListedAgent, string>;
+}
+
+export interface TaskListCollections extends TaskLists {
   readonly standing: TaskListStanding;
 }
 
-export interface TaskListFollowing {
-  readonly collections: TaskListCollections;
+interface PartsFollowing<Lists> {
+  readonly collections: Lists & { readonly standing: TaskListStanding };
   readonly write: (version: number, lists: TaskListParts, loaded?: boolean) => void;
   readonly loaded: (loaded: boolean) => void;
   readonly deliver: (delivery: TaskListDelivery) => void;
   readonly trouble: (cause: unknown) => void;
-  readonly index: () => boolean;
   readonly stop: () => void;
 }
+
+export type TaskListFollowing = PartsFollowing<TaskLists>;
 
 interface StandingHeld {
   readonly standing: TaskListStanding;
@@ -350,39 +357,22 @@ function taskListQueue(): TaskListQueue {
   };
 }
 
-export function taskListFollowing(): TaskListFollowing {
+interface PartFeeds {
+  readonly tasks?: PartFeed<TaskSummary>;
+  readonly taskAgents?: PartFeed<ListedAgent>;
+  readonly taskPullRequests: PartFeed<TaskPullRequests>;
+  readonly agentPullRequests: PartFeed<ListedPullRequest>;
+}
+
+function partsFollowing<Lists extends PullRequestLists>(
+  feeds: PartFeeds,
+  lists: Lists,
+): PartsFollowing<Lists> {
   let version = -1;
   let laid = false;
   let early: TaskListDelivery[] = [];
-
-  const feeds = {
-    tasks: partFeed(TASKS_PART),
-    taskAgents: partFeed(AGENTS_PART),
-    taskPullRequests: partFeed(TASK_PULL_REQUESTS_PART),
-    agentPullRequests: partFeed(AGENT_PULL_REQUESTS_PART),
-  };
-
   const held = taskListStanding();
   const queue = taskListQueue();
-
-  const lists = {
-    tasks: createCollection(partCollectionOptions(TASKS_PART, feeds.tasks)),
-    agents: createCollection(partCollectionOptions(AGENTS_PART, feeds.taskAgents)),
-    taskPullRequests: createCollection(
-      partCollectionOptions(TASK_PULL_REQUESTS_PART, feeds.taskPullRequests),
-    ),
-    agentPullRequests: createCollection(
-      partCollectionOptions(AGENT_PULL_REQUESTS_PART, feeds.agentPullRequests),
-    ),
-  };
-
-  const collections: TaskListCollections = { ...lists, standing: held.standing };
-
-  const unbuilt = [
-    () => collections.tasks.createIndex((task) => task.id, CODE_UNIT_INDEX),
-    () => collections.tasks.createIndex((task) => task.parentTaskId, CODE_UNIT_INDEX),
-    () => collections.agents.createIndex((agent) => agent.taskId, CODE_UNIT_INDEX),
-  ];
 
   const current = (at: number): boolean => {
     if (at < version) return false;
@@ -395,8 +385,8 @@ export function taskListFollowing(): TaskListFollowing {
     laid = true;
 
     return [
-      ...feeds.tasks.lay(view.tasks),
-      ...feeds.taskAgents.lay(view.taskAgents ?? []),
+      ...(feeds.tasks?.lay(view.tasks) ?? []),
+      ...(feeds.taskAgents?.lay(view.taskAgents ?? []) ?? []),
       ...feeds.taskPullRequests.lay(view.taskPullRequests ?? []),
       ...feeds.agentPullRequests.lay(view.agentPullRequests ?? []),
     ];
@@ -455,7 +445,7 @@ export function taskListFollowing(): TaskListFollowing {
   };
 
   return {
-    collections,
+    collections: { ...lists, standing: held.standing },
     write: (at, parts, loaded = true) => {
       if (!current(at)) return;
       queue.add([...apply(lay(parts)), ...takeEarly(), moveLoaded(loaded)]);
@@ -479,11 +469,6 @@ export function taskListFollowing(): TaskListFollowing {
           },
         },
       ]),
-    index: () => {
-      unbuilt.shift()?.();
-
-      return unbuilt.length > 0;
-    },
     stop: () => {
       queue.stop();
       held.stop();
@@ -493,68 +478,40 @@ export function taskListFollowing(): TaskListFollowing {
   };
 }
 
-const INDEX_QUIET_MS = 1_000;
+function pullRequestParts() {
+  const taskPullRequests = partFeed(TASK_PULL_REQUESTS_PART);
+  const agentPullRequests = partFeed(AGENT_PULL_REQUESTS_PART);
 
-const INDEX_LATEST_MS = 30_000;
-
-export interface TaskListIndexSeams {
-  readonly answered: () => boolean;
-  readonly hearAnswer: (heard: () => void) => () => void;
-  readonly hearMoves: (heard: () => void) => () => void;
-  readonly after: (ms: number, then: () => void) => () => void;
-  readonly whenIdle: (then: () => void) => () => void;
+  return {
+    feeds: { taskPullRequests, agentPullRequests },
+    lists: {
+      taskPullRequests: createCollection(
+        partCollectionOptions(TASK_PULL_REQUESTS_PART, taskPullRequests),
+      ),
+      agentPullRequests: createCollection(
+        partCollectionOptions(AGENT_PULL_REQUESTS_PART, agentPullRequests),
+      ),
+    },
+  };
 }
 
-export function indexWhenSettled(index: () => boolean, seams: TaskListIndexSeams): () => void {
-  let answered = false;
-  let started = false;
-  let hearing = true;
-  let cancelQuiet: (() => void) | undefined;
-  let cancelIdle: (() => void) | undefined;
+export function pullRequestsFollowing(): PartsFollowing<PullRequestLists> {
+  const { feeds, lists } = pullRequestParts();
 
-  const build = (): void => {
-    cancelIdle = index() ? seams.whenIdle(build) : undefined;
-  };
+  return partsFollowing(feeds, lists);
+}
 
-  const moved = (): void => {
-    if (!answered || started) return;
-    cancelQuiet?.();
-    cancelQuiet = seams.after(INDEX_QUIET_MS, start);
-  };
+export function taskListFollowing(): TaskListFollowing {
+  const tasks = partFeed(TASKS_PART);
+  const taskAgents = partFeed(AGENTS_PART);
+  const { feeds, lists } = pullRequestParts();
 
-  const answer = (): void => {
-    if (answered) return;
-    answered = true;
-    moved();
-  };
-
-  const stopAnswer = seams.hearAnswer(() => {
-    if (seams.answered()) answer();
-  });
-
-  const stopMoves = seams.hearMoves(moved);
-  const cancelLatest = seams.after(INDEX_LATEST_MS, start);
-
-  const stopHearing = (): void => {
-    if (!hearing) return;
-    hearing = false;
-    stopAnswer();
-    stopMoves();
-    cancelLatest();
-    cancelQuiet?.();
-  };
-
-  function start(): void {
-    if (started) return;
-    started = true;
-    stopHearing();
-    cancelIdle = seams.whenIdle(build);
-  }
-
-  if (seams.answered()) answer();
-
-  return () => {
-    stopHearing();
-    cancelIdle?.();
-  };
+  return partsFollowing(
+    { tasks, taskAgents, ...feeds },
+    {
+      tasks: createCollection(partCollectionOptions(TASKS_PART, tasks)),
+      agents: createCollection(partCollectionOptions(AGENTS_PART, taskAgents)),
+      ...lists,
+    },
+  );
 }

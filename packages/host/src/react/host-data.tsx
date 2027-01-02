@@ -19,7 +19,7 @@ interface HostData {
   readonly acts: ActPortClient;
   readonly holdFollow: HoldFollow;
   readonly appState: AppStateReads;
-  readonly taskList: TaskListCollections;
+  readonly taskList: TaskListCollections | undefined;
   readonly keptNow: KeptNowRead | undefined;
   readonly useHiddenHold: UseHiddenHold;
 }
@@ -29,7 +29,7 @@ export interface HostDataProviderProps {
   readonly acts: ActPortClient;
   readonly follows: HostFollow;
   readonly appState: AppStateReads;
-  readonly taskList: TaskListCollections;
+  readonly taskList?: TaskListCollections | undefined;
   readonly keptNow?: KeptNowRead | undefined;
   readonly useHiddenHold?: UseHiddenHold | undefined;
   readonly onFocusChanged?: ListenToFocus | undefined;

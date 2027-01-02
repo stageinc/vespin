@@ -34,7 +34,6 @@ it("shares the app's React, query client, and live queries with the host's hooks
     acts,
     follows: () => () => undefined,
     appState,
-    taskList: following.collections,
   };
 
   const page = await act(async () =>

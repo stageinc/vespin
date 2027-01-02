@@ -130,6 +130,7 @@ import { type CountKeptOpening, KeptOpenings, keptOpeningCount } from "./kept-op
 import { keptSizeProperties } from "./kept-size-event.js";
 import { heardWords, keptWordsInMemory } from "./kept-words.js";
 import { shutdownStepsFlushingEvents } from "./lifecycle.js";
+import { listedIdsOver } from "./listed-ids.js";
 import { LiveReadGathering, type LiveReadHub, liveReadHub } from "./live-read-hub.js";
 import { liveSocketClient } from "./live-socket.js";
 import {
@@ -1338,6 +1339,7 @@ export function hostAssemblyLayer<const Chosen extends HostPlatformConcern>(
       concerns: new Set(Object.values(HOST_CONCERN).filter(running)),
       startOrder: HOST_START_ORDER.flatMap((name) => (running(name) ? [concerns[name]] : [])),
       inboxRows: inboxRowsSource(pool, keptWords, () => local?.inboxThreads()),
+      listedIds: listedIdsOver(pool, () => local?.listedIds()),
       liveReads,
       ...(kernel.runMode.requiresAccount
         ? undefined

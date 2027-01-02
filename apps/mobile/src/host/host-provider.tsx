@@ -1,15 +1,14 @@
 import type { RecordSurfaceEvent } from "@repo/features/analytics";
-import { TASKS_READ } from "@repo/features/tasks-view";
 import type { ActPortClient } from "@repo/host/contract";
 import type { InboxRowsSource } from "@repo/host/inbox-rows";
 import type { KeptNowRead } from "@repo/host/kept-now";
 import {
   type EntityReadPort,
   EntityReadProvider,
-  entityReadsInMemory,
+  entityReadsOver,
   HostDataProvider,
 } from "@repo/host/react";
-import { indexWhenSettled, type TaskListCollections } from "@repo/host/task-list-following";
+import type { PullRequestLists } from "@repo/host/task-list-following";
 import { useHeldWhileHidden } from "@repo/ui-native";
 import type { QueryClient } from "@tanstack/react-query";
 import { Effect } from "effect";
@@ -67,12 +66,11 @@ import {
 } from "./mobile-runtime.js";
 import { appQueryClient, followOnline } from "./query-lifecycle.js";
 import { type StubAnswer, standStubAuthServer, stubAuthSession } from "./stub-auth-server.js";
-import { appState, type FollowedAppStateInto, followAppStateInto } from "./use-app-state.js";
+import { appState, followAppStateInto } from "./use-app-state.js";
 import { warmIntl } from "./warm-intl.js";
 
 export {
   useHostActs,
-  useTaskListCollections,
   useTaskListGroupsRead,
   useTaskListRow,
   useTaskListRowsOf,
@@ -87,7 +85,7 @@ export type HostCount = RecordSurfaceEvent;
 type Standing =
   | {
       readonly client: QueryClient;
-      readonly taskList: TaskListCollections;
+      readonly pullRequests: PullRequestLists;
       readonly entities: EntityReadPort;
       readonly acts: ActPortClient;
       readonly follow: HostFollow;
@@ -106,6 +104,16 @@ export function useHostCount(): HostCount {
   if (count === undefined) throw new Error("A screen counted outside the host's provider.");
 
   return count;
+}
+
+const PullRequestContext = createContext<PullRequestLists | undefined>(undefined);
+
+export function usePullRequestLists(): PullRequestLists {
+  const lists = useContext(PullRequestContext);
+
+  if (lists === undefined) throw new Error("Pull requests are read outside the host's provider.");
+
+  return lists;
 }
 
 const LAUNCH_SETTLED_IDLE_MS = 2000;
@@ -204,42 +212,6 @@ async function startHost(): Promise<StandingMobileHost> {
   return startMobileHost(await launchOptions());
 }
 
-const INDEX_IDLE_TIMEOUT_MS = 2_000;
-
-function taskListAnswered(): boolean {
-  const tasks = appState.now()?.tasks;
-
-  return tasks?.listAnswered === true || tasks?.listStatus === TASKS_READ.FAILED;
-}
-
-function indexWhenAnswered(following: FollowedAppStateInto): () => void {
-  const { tasks, agents } = following.taskList;
-
-  return indexWhenSettled(following.indexTaskList, {
-    answered: taskListAnswered,
-    hearAnswer: appState.hear,
-    hearMoves: (heard) => {
-      const taskMoves = tasks.subscribeChanges(heard, { includeInitialState: false });
-      const agentMoves = agents.subscribeChanges(heard, { includeInitialState: false });
-
-      return () => {
-        taskMoves.unsubscribe();
-        agentMoves.unsubscribe();
-      };
-    },
-    after: (ms, then) => {
-      const timer = setTimeout(then, ms);
-
-      return () => clearTimeout(timer);
-    },
-    whenIdle: (then) => {
-      const idle = requestIdleCallback(then, { timeout: INDEX_IDLE_TIMEOUT_MS });
-
-      return () => cancelIdleCallback(idle);
-    },
-  });
-}
-
 export function HostProvider({ children }: { readonly children: ReactNode }) {
   useEffect(() => followOnline(onNetworkChanged), []);
   useEffect(followNetworkContext, []);
@@ -296,18 +268,13 @@ export function HostProvider({ children }: { readonly children: ReactNode }) {
 
         const client = appQueryClient();
         const following = followAppStateInto(host.state, client);
-        const stopIndexing = indexWhenAnswered(following);
-
-        stopFollowing = () => {
-          stopIndexing();
-          following.stop();
-        };
+        stopFollowing = following.stop;
 
         noteHostStood();
         setStanding({
           client,
-          taskList: following.taskList,
-          entities: entityReadsInMemory(following.taskList),
+          pullRequests: following.pullRequests,
+          entities: entityReadsOver(following.entities, host.listedIds),
           acts: host.acts,
           follow: host.follow,
           count: host.count,
@@ -352,14 +319,15 @@ export function HostProvider({ children }: { readonly children: ReactNode }) {
       acts={standing.acts}
       follows={standing.follow}
       appState={appState}
-      taskList={standing.taskList}
       keptNow={standing.keptNow}
       useHiddenHold={useHeldWhileHidden}
       onFocusChanged={onAppActiveChanged}
     >
       <HostCounts.Provider value={standing.count}>
         <InboxRowsContext.Provider value={standing.inboxRows}>
-          <EntityReadProvider value={standing.entities}>{children}</EntityReadProvider>
+          <PullRequestContext.Provider value={standing.pullRequests}>
+            <EntityReadProvider value={standing.entities}>{children}</EntityReadProvider>
+          </PullRequestContext.Provider>
         </InboxRowsContext.Provider>
       </HostCounts.Provider>
     </HostDataProvider>

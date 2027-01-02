@@ -3,6 +3,7 @@ import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { type ReadWindow, readWindow } from "../read-window.js";
 import type { TaskListCollections } from "../task-list-following.js";
 import {
+  type HeardRows,
   listenToGroups,
   listenToRow,
   type RowGroupOf,
@@ -11,7 +12,11 @@ import {
 import { useHostData } from "./host-data.js";
 
 export function useTaskListCollections(): TaskListCollections {
-  return useHostData().taskList;
+  const { taskList } = useHostData();
+
+  if (taskList === undefined) throw new Error("This app holds no task list collections.");
+
+  return taskList;
 }
 
 const NO_ROWS: readonly never[] = [];
@@ -29,7 +34,7 @@ function sameRows<Row>(one: readonly Row[], other: readonly Row[]): boolean {
   return one.length === other.length && one.every((row, at) => row === other[at]);
 }
 
-function useSameKeys(keys: readonly string[]): readonly string[] {
+export function useSameKeys(keys: readonly string[]): readonly string[] {
   const [held, hold] = useState(keys);
   const same = sameRows(held, keys);
 
@@ -39,7 +44,7 @@ function useSameKeys(keys: readonly string[]): readonly string[] {
 }
 
 export function useTaskListRow<Row extends object>(
-  collection: Collection<Row, string>,
+  collection: HeardRows<Row>,
   key: string | undefined,
 ): Row | undefined {
   const subscribe = useCallback(
@@ -57,7 +62,7 @@ export function useTaskListRow<Row extends object>(
 }
 
 export function useTaskListRowsOf<Row extends object>(
-  collection: Collection<Row, string>,
+  collection: HeardRows<Row>,
   asked: readonly string[],
 ): readonly Row[] {
   const keys = useSameKeys(asked);

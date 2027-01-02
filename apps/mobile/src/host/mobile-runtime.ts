@@ -153,6 +153,7 @@ export async function startMobileHost(
       acts: host.acts,
       inboxRows: host.inboxRows,
       keptNow: host.keptNow,
+      listedIds: host.listedIds,
       follow,
       close: () => {
         firstDrawn.stop();

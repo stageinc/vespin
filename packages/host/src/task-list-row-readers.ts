@@ -2,13 +2,21 @@ import type { ChangeMessage, Collection } from "@tanstack/db";
 
 export type RowHeard = () => void;
 
+export interface HeardRows<Row extends object> {
+  get(key: string): Row | undefined;
+  subscribeChanges(
+    heard: (changes: readonly ChangeMessage<Row, string>[]) => void,
+    options: { readonly includeInitialState: false },
+  ): { unsubscribe(): void };
+}
+
 const rowReaders = new WeakMap<
   object,
   { readonly readers: Map<string, Set<RowHeard>>; stop: (() => void) | undefined }
 >();
 
 export function listenToRow<Row extends object>(
-  collection: Collection<Row, string>,
+  collection: HeardRows<Row>,
   key: string,
   heard: RowHeard,
 ): () => void {
@@ -73,7 +81,7 @@ function changeSince<Row extends object>(
 }
 
 export function askedRows<Row extends object>(
-  collection: Collection<Row, string>,
+  collection: HeardRows<Row>,
   moved: RowMoved<Row>,
 ): AskedRows<Row> {
   const asked = new Map<string, Row | undefined>();

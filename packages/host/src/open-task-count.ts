@@ -1,5 +1,6 @@
 import { isTaskSettled, type TaskSummary } from "@repo/features/task-wire";
-import type { ChangeMessage, Collection } from "@tanstack/db";
+import type { ChangeMessage } from "@tanstack/db";
+import type { HeardRows } from "./task-list-row-readers.js";
 
 export interface OpenTaskCount {
   readonly read: () => number;
@@ -18,7 +19,7 @@ function stoodBefore(change: ChangeMessage<TaskSummary, string>): TaskSummary | 
 }
 
 export function openTaskCount(
-  tasks: Collection<TaskSummary, string>,
+  tasks: HeardRows<TaskSummary> & { values(): Iterable<TaskSummary> },
   workspaceId: string,
 ): OpenTaskCount {
   const counts = (task: TaskSummary | undefined): number =>

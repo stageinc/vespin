@@ -3,7 +3,6 @@ import type { AppStateSnapshot } from "@repo/host/app-state";
 import { AppStateStore, initialAppState } from "@repo/host/client";
 import type { ActPortClient } from "@repo/host/contract";
 import { HostDataProvider } from "@repo/host/react";
-import { taskListFollowing } from "@repo/host/task-list-following";
 import type { QueryClient } from "@tanstack/react-query";
 import { Context } from "effect";
 import { createElement, type ReactElement } from "react";
@@ -37,7 +36,6 @@ const HOST = {
   acts: {} as ActPortClient,
   follows: () => () => undefined,
   appState,
-  taskList: taskListFollowing().collections,
 };
 
 export function underHost(client: QueryClient, child: ReactElement): ReactElement {

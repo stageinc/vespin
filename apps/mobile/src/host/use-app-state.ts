@@ -1,4 +1,6 @@
 import { ACCOUNT_STATUS } from "@repo/credentials/snapshot";
+import type { ListedAgent } from "@repo/features/agent-wire";
+import type { TaskSummary } from "@repo/features/task-wire";
 import type { TaskListParts } from "@repo/features/tasks-view";
 import {
   type AppStateSnapshot,
@@ -7,8 +9,9 @@ import {
 } from "@repo/host/app-state";
 import { selectAccountId, selectWorkspaces } from "@repo/host/app-state-reads";
 import { appStateStore } from "@repo/host/app-state-slices";
-import { useAppState } from "@repo/host/react";
-import { type TaskListCollections, taskListFollowing } from "@repo/host/task-list-following";
+import { listedRows } from "@repo/host/listed-rows";
+import { type EntityRows, useAppState } from "@repo/host/react";
+import { type PullRequestLists, pullRequestsFollowing } from "@repo/host/task-list-following";
 import { notifyManager, type QueryClient } from "@tanstack/react-query";
 import { noteDelivered } from "../launch-phases.js";
 import { LIVE_STEP, noteLiveStep } from "../live-steps.js";
@@ -32,12 +35,14 @@ function accountKeyOf({ account }: AppStateSnapshot): string | undefined {
 }
 
 export interface FollowedAppStateInto {
-  readonly taskList: TaskListCollections;
-  readonly indexTaskList: () => boolean;
+  readonly entities: EntityRows;
+  readonly pullRequests: PullRequestLists;
   readonly stop: () => void;
 }
 
 const WINDOW: AppStateSnapshot["window"] = { fullScreen: false };
+
+const NO_AGENTS: readonly ListedAgent[] = [];
 
 function listsMoved(held: TaskListParts, next: TaskListParts): readonly TaskListPartMoved[] {
   return TASK_LIST_PARTS.filter((part) => next[part] !== held[part]).map((part) => ({
@@ -50,7 +55,9 @@ export function followAppStateInto(
   state: AppStateObserved,
   client: QueryClient,
 ): FollowedAppStateInto {
-  const taskList = taskListFollowing();
+  const tasks = listedRows<TaskSummary>();
+  const agents = listedRows<ListedAgent>();
+  const pullRequests = pullRequestsFollowing();
   let version: number | undefined;
   let lists: TaskListParts | undefined;
 
@@ -62,9 +69,12 @@ export function followAppStateInto(
 
     const nextLists = state.taskList();
 
-    if (lists === undefined) taskList.write(version, nextLists);
+    tasks.take(nextLists.tasks);
+    agents.take(nextLists.taskAgents ?? NO_AGENTS);
+
+    if (lists === undefined) pullRequests.write(version, nextLists);
     else if (nextLists !== lists) {
-      taskList.deliver({ version, moved: listsMoved(lists, nextLists) });
+      pullRequests.deliver({ version, moved: listsMoved(lists, nextLists) });
     }
 
     lists = nextLists;
@@ -84,12 +94,12 @@ export function followAppStateInto(
   const stopHearing = state.hear(read);
 
   return {
-    taskList: taskList.collections,
-    indexTaskList: taskList.index,
+    entities: { tasks: tasks.rows, agents: agents.rows },
+    pullRequests: pullRequests.collections,
     stop: () => {
       stopHearing();
       appState.write(undefined);
-      taskList.stop();
+      pullRequests.stop();
     },
   };
 }

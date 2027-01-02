@@ -13,6 +13,7 @@ import type { HeldKeptStore } from "./held-kept.js";
 import { INBOX_KEEPING, type InboxKeeping } from "./inbox-collections.js";
 import { keptInMemoryCounted, keptOpenedCounted, keptOpenFailureOf } from "./kept-openings.js";
 import { heardWords, type KeptWords, keptWordsInMemory, keptWordsOnceOpen } from "./kept-words.js";
+import type { ListedIds } from "./listed-ids.js";
 import {
   type InboxThreadsPage,
   KEPT_KINDS,
@@ -94,6 +95,7 @@ interface Opened {
   readonly collections: CollectionsStore | undefined;
   readonly words: KeptWords;
   readonly inboxThreads?: InboxThreadsPage | undefined;
+  readonly listedIds?: ListedIds | undefined;
   readonly settled: Effect.Effect<void>;
   readonly unparked: Effect.Effect<void>;
   readonly scope: Scope.Closeable;
@@ -112,7 +114,9 @@ const keptOpened = (
   scope: Scope.Scope,
   drawn: Effect.Effect<void>,
   sized: (size: KeptStoreSize) => Effect.Effect<void>,
-  settle: (keep: Pick<Opened, "collections" | "unparked" | "words" | "inboxThreads">) => void,
+  settle: (
+    keep: Pick<Opened, "collections" | "unparked" | "words" | "inboxThreads" | "listedIds">,
+  ) => void,
 ) =>
   Effect.gen(function* () {
     const kept = yield* Effect.result(collections.pipe(Scope.provide(scope)));
@@ -162,6 +166,7 @@ const keptOpened = (
       unparked: keep.unparked ?? Effect.void,
       words: keep.words,
       inboxThreads: keep.inboxThreads,
+      listedIds: keep.listedIds,
     });
   });
 
@@ -340,6 +345,7 @@ export const localCopy = Effect.fn("host/localCopy")(function* (backend: LocalSt
     keepsOnDisk,
     words,
     inboxThreads: () => opened?.inboxThreads,
+    listedIds: () => opened?.listedIds,
     held,
     drafts,
   };

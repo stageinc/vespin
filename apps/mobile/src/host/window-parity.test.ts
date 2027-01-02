@@ -1,3 +1,4 @@
+import { DatabaseSync } from "node:sqlite";
 import { NodeFileSystem } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import {
@@ -8,20 +9,28 @@ import {
 } from "@repo/features/task-list-live";
 import type { TaskSummary } from "@repo/features/task-wire";
 import { DEVICE_STORED } from "@repo/host/device-stored";
-import { taskListFollowing } from "@repo/host/task-list-following";
+import type { AgentsAsked, TasksAsked } from "@repo/host/listed-ids";
 import {
+  AGENT_GROUP,
   AGENT_WINDOW,
+  type AgentGroup,
   type AgentWindow,
-  agentWindowWhere,
+  agentWindowHolds,
   managerAskedForAgent,
   managerAskedForTask,
+  newestTaskFirst,
+  oldestAgentFirst,
   parentOfTask,
   starterOfAgent,
+  TASK_GROUP,
   TASK_WINDOW,
+  type TaskGroup,
   type TaskWindow,
   taskOfAgent,
-  taskWindowWhere,
+  taskWindowHolds,
+  workspaceOfAgent,
   workspaceOfManager,
+  workspaceOfTask,
 } from "@repo/host/task-list-windows";
 import { poolOn } from "@repo/host/testing/pool-on-disk";
 import { temporaryDirectoryScoped } from "@repo/runtime/testing";
@@ -37,9 +46,9 @@ import {
   type ViewportCursor,
   type ViewportScope,
 } from "@repo/sync/store-contract";
-import { createLiveQueryCollection } from "@tanstack/react-db";
 import { Effect, Schema, type Scope } from "effect";
 import { describe, expect } from "vitest";
+import { listedIdsNow } from "./listed-ids.js";
 import { nodeOpenDatabaseAsync } from "./node-sqlite-stand-in.js";
 import { sqliteQueryEngine, sqliteRowStore } from "./sqlite-row-store.js";
 import { syncedAccountOpened } from "./synced-account.js";
@@ -174,60 +183,21 @@ type PlanWhere = ViewportScope<typeof ENTITY_KIND.PLAN>["where"];
 
 type AgentWhere = ViewportScope<typeof ENTITY_KIND.AGENT>["where"];
 
-const newestFirst = <Row extends { readonly id: string; readonly createdAt: number }>(
-  one: Row,
-  other: Row,
-) => other.createdAt - one.createdAt || (one.id < other.id ? 1 : -1);
-
 const idsOf = (rows: readonly { readonly id: string }[]) => rows.map(({ id }) => id);
 
-const copied = Effect.sync(() => {
-  const following = taskListFollowing();
-  following.write(1, { tasks: TASKS, taskAgents: AGENTS });
+const tasksIn = (window: TaskWindow) =>
+  idsOf(TASKS.filter(taskWindowHolds(window)).toSorted(newestTaskFirst));
 
-  return following.collections;
-});
-
-const tasksIn = Effect.fnUntraced(function* (window: TaskWindow) {
-  const { tasks } = yield* copied;
-
-  const query = createLiveQueryCollection((q) =>
-    q
-      .from({ task: tasks })
-      .where(({ task }) => taskWindowWhere(task, window))
-      .orderBy(({ task }) => task.createdAt, "desc")
-      .orderBy(({ task }) => task.id, { direction: "desc", stringSort: "lexical" }),
-  );
-
-  return idsOf(yield* Effect.promise(() => query.toArrayWhenReady()));
-});
-
-const agentsIn = Effect.fnUntraced(function* (window: AgentWindow) {
-  const { agents } = yield* copied;
-
-  const query = createLiveQueryCollection((q) =>
-    q
-      .from({ agent: agents })
-      .where(({ agent }) => agentWindowWhere(agent, window))
-      .orderBy(({ agent }) => agent.createdAt)
-      .orderBy(({ agent }) => agent.id, { stringSort: "lexical" }),
-  );
-
-  return idsOf(yield* Effect.promise(() => query.toArrayWhenReady()));
-});
+const agentsIn = (window: AgentWindow) =>
+  idsOf(AGENTS.filter(agentWindowHolds(window)).toSorted(oldestAgentFirst));
 
 const tasksGrouped = (groupOf: (task: TaskSummary) => string | undefined, group: string) =>
-  idsOf(TASKS.filter((task) => groupOf(task) === group).toSorted(newestFirst));
+  idsOf(TASKS.filter((task) => groupOf(task) === group).toSorted(newestTaskFirst));
 
 const agentsGrouped = (
   groupOf: (agent: (typeof AGENTS)[number]) => string | null | undefined,
   group: string,
-) =>
-  idsOf(
-    AGENTS.filter((agent) => groupOf(agent) === group).toSorted((one, other) =>
-      newestFirst(other, one),
-    ),
-  );
+) => idsOf(AGENTS.filter((agent) => groupOf(agent) === group).toSorted(oldestAgentFirst));
 
 const WORKSPACES = ["w1", undefined] as const;
 
@@ -303,16 +273,22 @@ const AGENT_CASES: readonly AgentCase[] = WORKSPACES.flatMap(
 
 const TASK_GROUPS: readonly {
   readonly name: string;
+  readonly group: TaskGroup;
+  readonly among: string;
   readonly where: PlanWhere;
   readonly ids: readonly string[];
 }[] = [
   {
     name: "under a parent",
+    group: TASK_GROUP.PARENT,
+    among: PARENT,
     where: { by: PLAN_VIEWPORT.CHILDREN, parentTaskId: PARENT },
     ids: tasksGrouped(parentOfTask, PARENT),
   },
   {
     name: "asked for in a manager's chat",
+    group: TASK_GROUP.MANAGER_ASKED,
+    among: MANAGER,
     where: { by: PLAN_VIEWPORT.ASKED_IN, agentId: MANAGER },
     ids: tasksGrouped(managerAskedForTask, MANAGER),
   },
@@ -320,26 +296,36 @@ const TASK_GROUPS: readonly {
 
 const AGENT_GROUPS: readonly {
   readonly name: string;
+  readonly group: AgentGroup;
+  readonly among: string;
   readonly where: AgentWhere;
   readonly ids: readonly string[];
 }[] = [
   {
     name: "on a task",
+    group: AGENT_GROUP.TASK,
+    among: PARENT,
     where: { by: AGENT_VIEWPORT.TASK, taskId: PARENT },
     ids: agentsGrouped(taskOfAgent, PARENT),
   },
   {
     name: "started by an agent",
+    group: AGENT_GROUP.STARTER,
+    among: MANAGER,
     where: { by: AGENT_VIEWPORT.STARTED_BY, agentId: MANAGER },
     ids: agentsGrouped(starterOfAgent, MANAGER),
   },
   {
     name: "asked for in a manager's chat",
+    group: AGENT_GROUP.MANAGER_ASKED,
+    among: MANAGER,
     where: { by: AGENT_VIEWPORT.ASKED_IN, agentId: MANAGER },
     ids: agentsGrouped(managerAskedForAgent, MANAGER),
   },
   {
     name: "a workspace's managers",
+    group: AGENT_GROUP.WORKSPACE_MANAGERS,
+    among: "w1",
     where: { by: AGENT_VIEWPORT.MANAGERS, workspaceId: "w1" },
     ids: agentsGrouped(workspaceOfManager, "w1"),
   },
@@ -483,7 +469,7 @@ const BACKENDS: readonly {
 describe.each(BACKENDS)("the task list's windows: $backend", ({ subject }) => {
   it.effect.each(TASK_CASES)("tasks: $name", ({ where, window }) =>
     Effect.gen(function* () {
-      const ids = yield* tasksIn(window);
+      const ids = tasksIn(window);
       expect(ids.length).toBeGreaterThan(0);
       expect(yield* paged(yield* subject, { kind: ENTITY_KIND.PLAN, where })).toEqual(drawnAs(ids));
     }),
@@ -491,7 +477,7 @@ describe.each(BACKENDS)("the task list's windows: $backend", ({ subject }) => {
 
   it.effect.each(AGENT_CASES)("agents: $name", ({ where, window }) =>
     Effect.gen(function* () {
-      const ids = yield* agentsIn(window);
+      const ids = agentsIn(window);
       expect(ids.length).toBeGreaterThan(0);
       expect(yield* paged(yield* subject, { kind: ENTITY_KIND.AGENT, where })).toEqual(
         drawnAs(ids),
@@ -525,11 +511,76 @@ describe.each(BACKENDS)("the task list's windows: $backend", ({ subject }) => {
       const agents = yield* store.getByKeys(ENTITY_KIND.AGENT, agentIds);
 
       expect([...tasks.keys()].toSorted().toReversed()).toEqual(
-        yield* tasksIn({ kind: TASK_WINDOW.IDS, ids: taskIds }),
+        tasksIn({ kind: TASK_WINDOW.IDS, ids: taskIds }),
       );
       expect([...agents.keys()].toSorted()).toEqual(
-        yield* agentsIn({ kind: AGENT_WINDOW.IDS, ids: agentIds }),
+        agentsIn({ kind: AGENT_WINDOW.IDS, ids: agentIds }),
       );
+    }),
+  );
+});
+
+const TASKS_ASKED: readonly { name: string; asked: TasksAsked; ids: readonly string[] }[] = [
+  ...TASK_CASES.map(({ name, window }) => ({ name, asked: window, ids: tasksIn(window) })),
+  ...TASK_GROUPS.map(({ name, group, among, ids }) => ({
+    name,
+    asked: { group, among: [among, "nobody"] },
+    ids,
+  })),
+  {
+    name: "of a workspace",
+    asked: { group: TASK_GROUP.WORKSPACE, among: ["w2"] },
+    ids: tasksGrouped(workspaceOfTask, "w2"),
+  },
+  { name: "by id", asked: { kind: TASK_WINDOW.IDS, ids: [uuid(3), uuid(700)] }, ids: [uuid(3)] },
+];
+
+const AGENTS_ASKED: readonly { name: string; asked: AgentsAsked; ids: readonly string[] }[] = [
+  ...AGENT_CASES.map(({ name, window }) => ({ name, asked: window, ids: agentsIn(window) })),
+  ...AGENT_GROUPS.map(({ name, group, among, ids }) => ({
+    name,
+    asked: { group, among: [among, "nobody"] },
+    ids,
+  })),
+  {
+    name: "of a workspace",
+    asked: { group: AGENT_GROUP.WORKSPACE, among: ["w2"] },
+    ids: agentsGrouped(workspaceOfAgent, "w2"),
+  },
+  {
+    name: "by id",
+    asked: { kind: AGENT_WINDOW.IDS, ids: [uuid(105), uuid(700)] },
+    ids: [uuid(105)],
+  },
+];
+
+describe("the ids account.sqlite names at once", () => {
+  const namedIn = Effect.gen(function* () {
+    const root = yield* temporaryDirectoryScoped().pipe(Effect.provide(NodeFileSystem.layer));
+    const file = `${root}/account.sqlite`;
+    yield* filled(storedIn(file));
+
+    const reader = yield* Effect.acquireRelease(
+      Effect.sync(() => new DatabaseSync(file, { readOnly: true })),
+      (open) => Effect.sync(() => open.close()),
+    );
+
+    return listedIdsNow((sql, params) => reader.prepare(sql).all(...params));
+  });
+
+  const named = (ids: readonly string[] | undefined) => [...new Set(ids)].toSorted();
+
+  it.effect.each(TASKS_ASKED)("tasks: $name", ({ asked, ids }) =>
+    Effect.map(namedIn, ({ tasks }) => {
+      expect(ids.length).toBeGreaterThan(0);
+      expect(named(tasks(asked))).toEqual(ids.toSorted());
+    }),
+  );
+
+  it.effect.each(AGENTS_ASKED)("agents: $name", ({ asked, ids }) =>
+    Effect.map(namedIn, ({ agents }) => {
+      expect(ids.length).toBeGreaterThan(0);
+      expect(named(agents(asked))).toEqual(ids.toSorted());
     }),
   );
 });

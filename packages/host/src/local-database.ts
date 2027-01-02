@@ -26,6 +26,7 @@ import {
   keptWordsInMemory,
   wordsOnFirstUse,
 } from "./kept-words.js";
+import type { ListedIds } from "./listed-ids.js";
 import {
   CREATE_TABLES,
   heldReadTable,
@@ -124,6 +125,7 @@ export interface KeptInTables {
   readonly rowsNow: RowsNow;
   readonly words: KeptWords;
   readonly inboxThreads: InboxThreadsPage;
+  readonly listedIds: ListedIds;
 }
 
 type OpenTables = (
@@ -207,6 +209,7 @@ export interface KeptCollections {
   readonly rowsNow?: RowsNow | undefined;
   readonly words: KeptWords;
   readonly inboxThreads?: InboxThreadsPage | undefined;
+  readonly listedIds?: ListedIds | undefined;
   readonly retired: Effect.Effect<void, LocalDatabaseFailed>;
   readonly settled: Effect.Effect<void, LocalDatabaseFailed>;
   readonly heldRows?: number | undefined;
@@ -565,6 +568,7 @@ export function keptBesideTables(kept: KeptCollections, tables: KeptInTables): K
         : tables.rowsNow(stored, window),
     words: tables.words,
     inboxThreads: tables.inboxThreads,
+    listedIds: tables.listedIds,
   };
 }
 
