@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import { agentsPushStateOf, inboxPushOf, PUSH_KIND } from "./inbox-push-wire.js";
 
 export const SETTLED_PUSH_OUTCOME = {
@@ -26,6 +27,18 @@ const FAILURE_LINE = {
   [SETTLED_PUSH_FAILURE.INBOX_WIDGET]: "Failed to update the Inbox widget for a settled thread.",
   [SETTLED_PUSH_FAILURE.DISMISS]: "Failed to dismiss the settled thread's notification.",
 } as const satisfies { readonly [Failure in SettledPushFailure]: string };
+
+const NATIVE_CODE = /^(?:ERR_[A-Z_]{1,60}|(?:decode|write):[\w.]{1,80}:-?\d{1,10})$/u;
+
+const THROWN = "thrown";
+
+function nativeCodeOf(cause: unknown): string {
+  return Predicate.hasProperty(cause, "code") &&
+    Predicate.isString(cause.code) &&
+    NATIVE_CODE.test(cause.code)
+    ? cause.code
+    : THROWN;
+}
 
 const DURATION_METRIC = "ios.settled_push.duration";
 
@@ -92,7 +105,11 @@ export function settledPushTelemetry<Scope extends SettledPushScope<Scope>>(
       try {
         const scope = scopeWithoutAccountOrConsole(sentry);
 
-        scope.setTags({ settled_push_failure: failure, ...appBuild });
+        scope.setTags({
+          settled_push_failure: failure,
+          settled_push_code: nativeCodeOf(cause),
+          ...appBuild,
+        });
         scope.setFingerprint(["ios.settled_push", failure]);
         scope.captureException(new Error(FAILURE_LINE[failure]), { mechanism: MECHANISM });
       } catch (refusal) {
