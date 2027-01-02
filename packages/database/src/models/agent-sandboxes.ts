@@ -60,6 +60,7 @@ import {
 } from "./agent-session-sandboxes.js";
 import { seenSince } from "./device-presence.js";
 import { deviceTakesVmRequests } from "./host-sandboxes.js";
+import { deferSnapshotRelease } from "./sandbox-release-tombstones.js";
 import { agentAtWork } from "./turn-standing.js";
 
 type SandboxUseEffect<A> = Effect.Effect<A, StoreFailure, DatabaseServices>;
@@ -1022,6 +1023,7 @@ export function recordAgentSandboxPutAway(
 }
 
 export function recordAgentSandboxRecycled(
+  home: SandboxHome,
   sessionId: string,
   sandboxName: string,
   savedAs: string | undefined,
@@ -1032,7 +1034,11 @@ export function recordAgentSandboxRecycled(
     Effect.gen(function* () {
       yield* sessionLost;
 
-      if (savedAs !== undefined) yield* forgetSessionSnapshot(sessionId, savedAs);
+      if (savedAs !== undefined) {
+        yield* forgetSessionSnapshot(sessionId, savedAs);
+        yield* deferSnapshotRelease({ ...home, snapshotId: savedAs, dueAt: at });
+      }
+
       yield* markDeletePending({ sandboxName, at });
     }),
   );

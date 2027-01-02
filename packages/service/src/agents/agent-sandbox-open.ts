@@ -1826,17 +1826,15 @@ export const pausedSandboxRecycled = <E, R>(
     if (recorded?.name !== sandbox.sandboxName || recorded.deleted) return undefined;
 
     if (!(yield* stillUnused)) return undefined;
-    const { savedAs } = recorded;
     const at = yield* DateTime.nowAsDate;
     yield* recordAgentSandboxRecycled(
+      homeOf(api),
       sandbox.sessionId,
       sandbox.sandboxName,
-      savedAs,
+      recorded.savedAs,
       at,
       sessionLost,
     );
-
-    if (savedAs !== undefined) yield* releasedSnapshot(api, savedAs);
 
     return true as const;
   }).pipe(Effect.withSpan("web/pausedSandboxRecycled"));

@@ -24,6 +24,7 @@ import {
 } from "@repo/database/models/agent-store";
 import { sessionBroken } from "@repo/database/models/claude-session-segments";
 import { DUE_CHECK_KIND } from "@repo/database/models/due-checks";
+import { dueSandboxReleaseTombstones } from "@repo/database/models/sandbox-release-tombstones";
 import { SESSION_CLAIM } from "@repo/database/models/session-claims";
 import { accountProviderKey } from "@repo/database/schemas/account-provider-key";
 import { agentTable } from "@repo/database/schemas/agent";
@@ -525,6 +526,11 @@ it.layer(SUITE)("a coding agent's paused sandbox on Claude Code", (it) => {
           snapshots: at.placed.memory.state.snapshots.length,
           tempRuns: at.tempRuns(),
           rows: yield* sessionRowsOf(at.agent.id),
+          releasing: (yield* dueSandboxReleaseTombstones(
+            { namespace: "", providers: [SANDBOX_PROVIDER.INSTABOX] },
+            new Date(yield* Clock.currentTimeMillis),
+            10,
+          )).map(({ snapshotId }) => snapshotId),
         };
 
         const line = yield* writtenLine(at.agent, "Now the emails.");
@@ -545,7 +551,13 @@ it.layer(SUITE)("a coding agent's paused sandbox on Claude Code", (it) => {
             session: config.resume,
           },
           {
-            recycled: { standing: ["gone"], snapshots: 0, tempRuns: [], rows: [] },
+            recycled: {
+              standing: ["gone"],
+              snapshots: 0,
+              tempRuns: [],
+              rows: [],
+              releasing: ["older-snapshot"],
+            },
             sent: SESSION_SEND_OUTCOME.RETIRED,
             woken: ["gone", SANDBOX_STATUS.RUNNING],
             from: false,
