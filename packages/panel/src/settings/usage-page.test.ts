@@ -55,7 +55,7 @@ const MEMBERS: readonly WorkspaceMember[] = [
 ];
 
 const LISTED_ACME = {
-  tasks: { ...stateWith({}, {}).tasks, workspaces: [ACME], workspacesStatus: TASKS_READ.READY },
+  tasks: { ...stateWith().tasks, workspaces: [ACME], workspacesStatus: TASKS_READ.READY },
   [LIVE_READ.WORKSPACE_MEMBERS]: { [ACME.id]: { rows: { members: MEMBERS } } },
 };
 
@@ -75,6 +75,12 @@ function wordsRead(container: HTMLElement): string {
   for (const drawn of copy.querySelectorAll('[aria-hidden="true"]')) drawn.remove();
 
   return copy.textContent;
+}
+
+function workspaceGroup(container: HTMLElement): Element | undefined {
+  return [...container.querySelectorAll("section.ui-settings-group")].find(
+    (group) => group.querySelector("h2")?.textContent === "Workspace",
+  );
 }
 
 function tokensAnswer(
@@ -345,7 +351,7 @@ function mountUsage(
     },
   });
 
-  handState({}, LISTED_ACME);
+  handState(LISTED_ACME);
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -993,7 +999,7 @@ test("formats zero-baseline Est. API value trends in dollars, not microdollars",
     },
   });
 
-  handState({}, LISTED_ACME);
+  handState(LISTED_ACME);
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -1049,7 +1055,7 @@ test("switching between members holds the last figures, busy, and flashes no fal
     },
   });
 
-  handState({}, LISTED_ACME);
+  handState(LISTED_ACME);
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -1107,13 +1113,15 @@ test("switching between members holds the last figures, busy, and flashes no fal
   });
 
   expect(container.textContent).not.toContain("No usage for Theo Lindqvist");
-  expect(container.querySelector('[aria-busy="true"]')?.textContent).toContain("50K");
+  expect(workspaceGroup(container)?.querySelector('[aria-busy="true"]')?.textContent).toContain(
+    "50K",
+  );
 
   act(() => answerTheo());
 
   await vi.waitFor(() => {
     expect(container.textContent).toContain("GPT 6 Astra");
-    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+    expect(workspaceGroup(container)?.querySelector('[aria-busy="true"]')).toBeNull();
   });
   expect(container.textContent).toContain("10K");
   expect(container.textContent).not.toContain("50K");
@@ -1202,4 +1210,16 @@ test("formatSandboxHours and formatHoursTick format zero, sub-tenth, decimal, an
   expect(formatHoursTick(0.02)).toBe("<0.1 h");
   expect(formatHoursTick(2.5)).toBe("2.5 h");
   expect(formatHoursTick(1500)).toBe("1.5K h");
+});
+
+test("Plan limits stands under You, above the workspace's filters", async () => {
+  const { container } = mountUsage(ACME);
+
+  await vi.waitFor(() => expect(container.textContent).toContain("60K"));
+
+  const [you, workspace] = container.querySelectorAll("section.ui-settings-group");
+  expect(you?.querySelector("h2")?.textContent).toBe("You");
+  expect(you?.querySelector("h3")?.textContent).toBe("Plan limits");
+  expect(workspace?.querySelector("h2")?.textContent).toBe("Workspace");
+  expect(workspace?.querySelector('button[aria-label="Provider: All providers"]')).not.toBeNull();
 });

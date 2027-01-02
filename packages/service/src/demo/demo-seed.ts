@@ -9,7 +9,7 @@ import {
 } from "@repo/database/models/comment-thread-writes";
 import { enrollOwnDevice } from "@repo/database/models/host-store";
 import { parseKeyRing, sealProviderKey } from "@repo/database/models/provider-key-seal";
-import { saveProviderKey, setProviderKeyForAgents } from "@repo/database/models/provider-key-store";
+import { saveProviderKey } from "@repo/database/models/provider-key-store";
 import { keepRunsOnPick } from "@repo/database/models/runs-on-pick";
 import {
   addTaskBlock,
@@ -908,18 +908,6 @@ function seedCredential(
       fastAccess: null,
       now,
     });
-
-    const marked = yield* setProviderKeyForAgents(
-      yield* memberDb(owner.userId),
-      workspaceId,
-      owner.provider,
-      owner.kind,
-      true,
-    );
-
-    if (!marked) {
-      return yield* Effect.fail(new DemoSeedRefused({ step: "the credential's mark for agents" }));
-    }
   });
 }
 

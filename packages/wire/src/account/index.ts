@@ -80,6 +80,7 @@ export {
   type ProviderKeysAnswer,
   planUsageRefreshRequestSchema,
   providerKeyKindSchema,
+  providerKeyPausedRequestSchema,
   providerKeyResetCreditRequestSchema,
   providerKeySaveInWorkspaceSchema,
   providerKeySaveRequestSchema,

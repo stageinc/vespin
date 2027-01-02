@@ -1,10 +1,14 @@
 import { literalsReadingUnknown, optionalReadingUnknown } from "@repo/wire";
 import {
+  billingRequiredDataSchema,
   MANAGER_PHOTO_REFUSAL,
   managerPhotoRequestSchema,
   managerPhotoUploadRequestSchema,
 } from "@repo/wire/agents";
+import { dictationRequestSchema } from "@repo/wire/dictation";
 import { attachmentUploadAnswerSchema, attachmentUploadRequestSchema } from "@repo/wire/messages";
+import { sentRequestSchema } from "@repo/wire/sent";
+import { slackMemberTokenRequestSchema } from "@repo/wire/slack-member-token";
 import { Schema as EffectSchema } from "effect";
 import { accountInboxAnswerSchema } from "./account-inbox-wire.js";
 import {
@@ -38,10 +42,8 @@ import {
   type MessageComment,
   refusedDeviceSchema,
 } from "./agent-wire.js";
-import { billingRequiredDataSchema } from "./billing-refusal-wire.js";
 import { hostsContract } from "./contract/hosts.js";
 import { operationsContract } from "./contract/operations.js";
-import { dictationRequestSchema } from "./dictation-wire.js";
 import { failureFactsSchema } from "./failure-facts.js";
 import { GITHUB_IMAGE_BOUNDS, GITHUB_IMAGE_TYPE } from "./github-image.js";
 import { githubTokenSaveRequestSchema } from "./github-token-wire.js";
@@ -87,6 +89,7 @@ import {
   PROVIDER_KEY_PROVIDER,
   planUsageRefreshRequestSchema,
   providerKeyKindSchema,
+  providerKeyPausedRequestSchema,
   providerKeyResetCreditRequestSchema,
   providerKeySaveInWorkspaceSchema,
   providerKeyScopeSchema,
@@ -103,7 +106,6 @@ import {
 } from "./push-device-wire.js";
 import { readMarkSchema } from "./read-mark.js";
 import { repositoryUnreachedSchema } from "./repository-reach-wire.js";
-import { sentRequestSchema } from "./sent-wire.js";
 import { countedNumber, HOSTED_API_ERROR, wireUuidSchema } from "./service-wire.js";
 import {
   slackConfigTokenRequestSchema,
@@ -114,7 +116,6 @@ import {
   slackManagerAppListRequestSchema,
   slackManagerAppRenameRequestSchema,
 } from "./slack-manager-app-wire.js";
-import { slackMemberTokenRequestSchema } from "./slack-member-token-wire.js";
 import {
   soundAddRequestSchema,
   soundChoiceRequestSchema,
@@ -517,6 +518,10 @@ export type SubscriptionLabelParams = typeof subscriptionLabelParamsSchema.Type;
 export const subscriptionStopAtParamsSchema = inWorkspace(subscriptionStopAtRequestSchema);
 
 export type SubscriptionStopAtParams = typeof subscriptionStopAtParamsSchema.Type;
+
+export const providerKeyPausedParamsSchema = inWorkspace(providerKeyPausedRequestSchema);
+
+export type ProviderKeyPausedParams = typeof providerKeyPausedParamsSchema.Type;
 
 export const subscriptionOrderParamsSchema = inWorkspace(subscriptionOrderRequestSchema);
 

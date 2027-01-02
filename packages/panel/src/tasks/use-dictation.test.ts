@@ -104,7 +104,7 @@ function CallHold(): null {
 }
 
 function standMicrophone(): void {
-  handState({});
+  handState();
   vi.stubGlobal("AudioContext", FakeAudioContext);
   vi.stubGlobal("MediaRecorder", FakeMediaRecorder);
   vi.stubGlobal("navigator", {

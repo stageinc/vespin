@@ -125,7 +125,7 @@ test("a palette kept closed while tasks are opened lists them as recent, newest 
     },
   });
 
-  handState({}, { tasks: LISTED });
+  handState({ tasks: LISTED });
   const visit = await drawAppWindow();
 
   for (const { id } of TASKS) await visit(`/${ACME.slug}/task/${id}`);
@@ -178,15 +178,12 @@ test("a closed palette draws nothing and watches no read, and what it ran still 
   if (open === undefined) throw new Error("a task is listed");
   const working = { ...open, agents: { total: 1, working: 1, pullRequestTotal: 0 } };
 
-  handState(
-    {},
-    {
-      tasks: { ...LISTED, tasks: [working] },
-      [LIVE_READ.HELD_TASK]: {
-        [open.id]: { rows: { task: { ...working, description: { body: "", assumptions: [] } } } },
-      },
+  handState({
+    tasks: { ...LISTED, tasks: [working] },
+    [LIVE_READ.HELD_TASK]: {
+      [open.id]: { rows: { task: { ...working, description: { body: "", assumptions: [] } } } },
     },
-  );
+  });
   const visit = await drawAppWindow();
   await visit(`/${ACME.slug}/task/${open.id}`);
 
@@ -252,7 +249,7 @@ test("desktop command palette orders filters by usage, keeps This task beside Ta
     },
   });
 
-  handState({}, { tasks: LISTED });
+  handState({ tasks: LISTED });
   const visit = await drawAppWindow();
 
   const counted: Array<{ readonly name: string; readonly properties: unknown }> = [];
@@ -445,7 +442,7 @@ async function searchMessagesInPalette(hits: readonly MessageSearchHit[]): Promi
     },
   });
 
-  handState({}, { tasks: LISTED, settings: appSettingsWire(settingsView({})) });
+  handState({ tasks: LISTED, settings: appSettingsWire(settingsView({})) });
   const visit = await drawAppWindow();
   await visit(`/${ACME.slug}`);
 
@@ -594,7 +591,7 @@ test("See all carries the query to Search, whose chips, sort and scroll stand ag
     },
   });
 
-  handState({}, { tasks: LISTED });
+  handState({ tasks: LISTED });
   const visit = await drawAppWindow();
   await visit(`/${ACME.slug}`);
 
@@ -703,7 +700,7 @@ async function drawPhoneSearch(): Promise<Awaited<ReturnType<typeof drawAppWindo
       ),
   });
 
-  handState({}, { tasks: LISTED, settings: appSettingsWire(settingsView({})) });
+  handState({ tasks: LISTED, settings: appSettingsWire(settingsView({})) });
   const visit = await drawAppWindow();
   await visit(`/${ACME.slug}`);
 

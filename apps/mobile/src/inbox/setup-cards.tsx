@@ -3,13 +3,7 @@ import { DESKTOP_DOWNLOAD_URL } from "@repo/features/desktop-download";
 import { EMPTY_INBOX_DRAFT } from "@repo/features/inbox-draft";
 import type { InboxItem } from "@repo/features/inbox-wire";
 import { INBOX_REPLY, SETUP_CARD } from "@repo/features/inbox-wire";
-import {
-  INTEGRATION_NAME,
-  INTEGRATION_STATUS,
-  type IntegrationAccount,
-  type IntegrationProvider,
-  integrationAccountLabel,
-} from "@repo/features/integration-wire";
+import { INTEGRATION_NAME, type IntegrationProvider } from "@repo/features/integration-wire";
 import type { ManagerFace } from "@repo/features/manager-face";
 import {
   customMcpSetupCard,
@@ -22,6 +16,7 @@ import {
   type SetupCardView,
   setupActPrimary,
   setupAskCard,
+  setupConnectedAccountName,
   setupItemAsked,
   setupManagerFace,
   setupManagerId,
@@ -52,10 +47,7 @@ import { useRouter } from "expo-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { useHostActs } from "../host/host-provider.js";
 import { useCustomMcpServers, useCustomMcpWrites } from "../integrations/use-custom-mcp-servers.js";
-import {
-  type IntegrationStatuses,
-  useIntegrationStatuses,
-} from "../integrations/use-integration-statuses.js";
+import { useIntegrationStatuses } from "../integrations/use-integration-statuses.js";
 import { connectWrite } from "../integrations/use-integrations-page.js";
 import { openInSafari } from "../open-link.js";
 import { heldNote } from "../refusal-place.js";
@@ -77,17 +69,6 @@ const MUTED: ReadonlySet<SetupCardView["standing"]> = new Set([
 ]);
 
 const ACCOUNT_PART = " · ";
-
-function newestConnected(
-  statuses: IntegrationStatuses,
-  provider: IntegrationProvider | undefined,
-): IntegrationAccount | undefined {
-  return provider === undefined
-    ? undefined
-    : statuses
-        .accountsOf(provider)
-        .findLast((account) => account.status === INTEGRATION_STATUS.CONNECTED);
-}
 
 function markOf(
   view: SetupCardView,
@@ -128,7 +109,8 @@ function useSetupDoors(provider: IntegrationProvider | undefined) {
 
   const settingsOf = useSetupSettings();
 
-  const account = newestConnected(statuses, provider);
+  const account =
+    provider === undefined ? undefined : setupConnectedAccountName(statuses.accountsOf(provider));
 
   const connect = (connecting: IntegrationProvider) =>
     void connectWrite(
@@ -153,7 +135,7 @@ function useSetupDoors(provider: IntegrationProvider | undefined) {
   };
 
   return {
-    account: account === undefined ? undefined : integrationAccountLabel(account),
+    account,
     settingsOf,
     connect,
     undo,
@@ -195,7 +177,7 @@ function DrawnSetupCard({
   const edit: SetupCardAct | undefined =
     act === undefined || onEdit === undefined
       ? undefined
-      : { label: SETUP_CARD_WORDS.EDIT, quiet: true, disabled: pending === true, onPress: onEdit };
+      : { label: SETUP_CARD_WORDS.EDIT, disabled: pending === true, onPress: onEdit };
 
   return (
     <SetupCard

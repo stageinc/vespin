@@ -675,17 +675,14 @@ function answersFor(
 async function openSettings(
   answer: (request: AnyAct) => Promise<FakeActAnswer>,
   workspaces: readonly Workspace[] = [TEAM],
-  patch: Parameters<typeof handState>[1] = {},
+  patch: Parameters<typeof handState>[0] = {},
   agent: AgentSummary = MANAGER,
 ): Promise<void> {
   fakeActs({ act: answer });
-  handState(
-    {},
-    {
-      tasks: { ...stateWith({}, {}).tasks, workspaces, workspacesStatus: TASKS_READ.READY },
-      ...patch,
-    },
-  );
+  handState({
+    tasks: { ...stateWith().tasks, workspaces, workspacesStatus: TASKS_READ.READY },
+    ...patch,
+  });
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () =>
     root?.render(
@@ -989,7 +986,7 @@ const STANDINGS = Object.fromEntries(
   ]),
 ) as Record<IntegrationProvider, IntegrationStatus>;
 
-const CONNECTIONS_STATE: Parameters<typeof handState>[1] = {
+const CONNECTIONS_STATE: Parameters<typeof handState>[0] = {
   account: signedInAs({ id: READER.userId, email: READER.email, name: READER.name }).account,
   [LIVE_READ.WORKSPACE_MEMBERS]: { [TEAM.id]: { rows: { members: [READER, HEIR] } } },
   [LIVE_READ.INTEGRATIONS]: { [TEAM.id]: { rows: { integrations: STANDINGS } } },
@@ -1229,16 +1226,13 @@ test("a Manager's Usage settings show the reader's own last 30 days, masked, wit
     github: null,
   };
 
-  handState(
-    {},
-    {
-      tasks: {
-        ...stateWith({}, {}).tasks,
-        workspaces: [member],
-        workspacesStatus: TASKS_READ.READY,
-      },
+  handState({
+    tasks: {
+      ...stateWith().tasks,
+      workspaces: [member],
+      workspacesStatus: TASKS_READ.READY,
     },
-  );
+  });
 
   const opened = vi.fn();
   const onClose = vi.fn();

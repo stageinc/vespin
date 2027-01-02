@@ -65,28 +65,25 @@ function mountTranscript(
 ) {
   const call = callId ?? OWN_TRANSCRIPT;
 
-  const document = stateWith(
-    {},
-    {
-      [LIVE_READ.TRANSCRIPT]: {
-        [AGENT_ID]: {
-          [call]: {
-            rows: {
-              messages: followed,
-              pages: 1,
-              word: { status: AGENT_STATUS.RUNNING, title: FOLLOWED_TITLE, caughtUp: true },
-            },
+  const document = stateWith({
+    [LIVE_READ.TRANSCRIPT]: {
+      [AGENT_ID]: {
+        [call]: {
+          rows: {
+            messages: followed,
+            pages: 1,
+            word: { status: AGENT_STATUS.RUNNING, title: FOLLOWED_TITLE, caughtUp: true },
           },
         },
       },
-      [LIVE_READ.POOL_TURNS]: keptTurns === null ? {} : { [AGENT_ID]: { [call]: keptTurns } },
-      [LIVE_READ.POOL_ROWS]: {
-        [POOL_KIND.TRANSCRIPT_HEAD]: {
-          [POOL_INDEX.AGENT]: { [AGENT_ID]: { rows: keptHead === null ? [] : [keptHead] } },
-        },
+    },
+    [LIVE_READ.POOL_TURNS]: keptTurns === null ? {} : { [AGENT_ID]: { [call]: keptTurns } },
+    [LIVE_READ.POOL_ROWS]: {
+      [POOL_KIND.TRANSCRIPT_HEAD]: {
+        [POOL_INDEX.AGENT]: { [AGENT_ID]: { rows: keptHead === null ? [] : [keptHead] } },
       },
     },
-  );
+  });
 
   fakeAppBridge({
     requestAppState: () => Promise.resolve(structuredClone(document)),

@@ -25,7 +25,7 @@ export function stagedChatReads(
     readonly readerThreads?: Readonly<Record<string, AppHostRead<ManagerThreadsPageView>>>;
     readonly items?: readonly InboxItem[];
   },
-  over: AppStateSnapshot = stateWith({}, {}),
+  over: AppStateSnapshot = stateWith(),
 ): ChatReads {
   const chatted = withStagedChats(over, chats, items);
 

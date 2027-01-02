@@ -121,10 +121,6 @@ import { agentGoneFacts, isAgentGone } from "@repo/features/shown-agent-read";
 import type { TaskListLiveRows } from "@repo/features/task-list-live";
 import type { TaskSummary } from "@repo/features/task-wire";
 import { PLAYABLE_VIDEO_TYPE } from "@repo/features/video-signature";
-import {
-  type WorkspaceToolsAnswer,
-  workspaceToolsAnswerSchema,
-} from "@repo/features/workspace-tools-wire";
 import { GATEWAY_EVENT } from "@repo/gateway";
 import {
   anyBeside,
@@ -141,6 +137,7 @@ import {
   type Written,
 } from "@repo/sync";
 import type { ManagerPhotoRequest } from "@repo/wire/agents";
+import { type WorkspaceToolsAnswer, workspaceToolsAnswerSchema } from "@repo/wire/agents";
 import {
   Clock,
   Effect,
@@ -487,6 +484,7 @@ export interface AgentsDependencies extends AccountGateDependencies {
     taskIds: readonly string[],
     carried: TaskListLiveRows | undefined,
   ) => Effect.Effect<void>;
+  inboxKeptNamed: (taskIds: readonly string[]) => Effect.Effect<void>;
   coldMarked: () => ((rows: TaskListLiveRows) => Effect.Effect<void>) | undefined;
   tasksListed: (taskIds: readonly string[]) => readonly TaskSummary[];
   reaches: Reaches;
@@ -1063,8 +1061,14 @@ function choiceShown(
     const held = shownAgents.rowsOf(agentId);
 
     if (held === undefined) return Effect.void;
-    const { contextWindow: _, ...rest } = held;
-    const chosen = { ...rest, model, effort };
+    const { contextWindow: _window, modelFallback, ...rest } = held;
+
+    const chosen = {
+      ...rest,
+      model,
+      effort,
+      ...(held.model === model && modelFallback !== undefined ? { modelFallback } : undefined),
+    };
 
     return shownAgents.answered(
       agentId,
@@ -1501,10 +1505,11 @@ function composed(
   };
 
   const chosen = agentWrite<AgentChooseParams>(
-    (choice) => () => ({
+    (choice) => (held) => ({
       model: choice.model,
       effort: choice.effort,
       contextWindow: choice.contextWindow ?? CONTEXT_WINDOW.LONG,
+      ...(held.model === choice.model ? undefined : { fallbackModel: null }),
     }),
     ({ agentId, ...choice }) =>
       Effect.tap(
@@ -2421,6 +2426,8 @@ function composed(
       const held = yield* accounts.held(userId);
 
       if (held === undefined || answered || !inboxFollowers.has(follower)) return;
+
+      yield* dependencies.inboxKeptNamed(inboxTaskIds(held));
 
       const laying = () => !answered;
 

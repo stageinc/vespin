@@ -94,52 +94,49 @@ const diffs = drawnDiffs();
 
 test("a pull request outside the task's repository expands its unchanged lines", async () => {
   fakeActPort({});
-  handState(
-    {},
-    {
-      [LIVE_READ.REPOSITORY_PULL_REQUEST_CHANGES]: {
-        [WORKSPACE_ID]: {
-          [OTHER_REPOSITORY]: {
-            "7": {
-              rows: {
-                pullRequest: {
-                  repository: OTHER_REPOSITORY,
-                  url: `https://github.com/${OTHER_REPOSITORY}/pull/7`,
-                  headSha: HEAD_SHA,
-                  files: [
-                    {
-                      path: PATH,
-                      previousPath: null,
-                      status: CHANGED_FILE_STATUS.MODIFIED,
-                      additions: 1,
-                      deletions: 1,
-                      patch: "@@ -4 +4 @@\n-four\n+4",
-                      omitted: null,
-                    },
-                  ],
-                  truncated: false,
-                },
-              },
-            },
-          },
-        },
-      },
-      [LIVE_READ.REPOSITORY_FILE]: {
-        [WORKSPACE_ID]: {
-          [OTHER_REPOSITORY]: {
-            [HEAD_SHA]: {
-              [PATH]: {
-                rows: {
-                  text: { repository: OTHER_REPOSITORY, branch: "seats", path: PATH, text: AFTER },
-                  commit: HEAD_SHA,
-                },
+  handState({
+    [LIVE_READ.REPOSITORY_PULL_REQUEST_CHANGES]: {
+      [WORKSPACE_ID]: {
+        [OTHER_REPOSITORY]: {
+          "7": {
+            rows: {
+              pullRequest: {
+                repository: OTHER_REPOSITORY,
+                url: `https://github.com/${OTHER_REPOSITORY}/pull/7`,
+                headSha: HEAD_SHA,
+                files: [
+                  {
+                    path: PATH,
+                    previousPath: null,
+                    status: CHANGED_FILE_STATUS.MODIFIED,
+                    additions: 1,
+                    deletions: 1,
+                    patch: "@@ -4 +4 @@\n-four\n+4",
+                    omitted: null,
+                  },
+                ],
+                truncated: false,
               },
             },
           },
         },
       },
     },
-  );
+    [LIVE_READ.REPOSITORY_FILE]: {
+      [WORKSPACE_ID]: {
+        [OTHER_REPOSITORY]: {
+          [HEAD_SHA]: {
+            [PATH]: {
+              rows: {
+                text: { repository: OTHER_REPOSITORY, branch: "seats", path: PATH, text: AFTER },
+                commit: HEAD_SHA,
+              },
+            },
+          },
+        },
+      },
+    },
+  });
 
   const bundles = await Effect.runPromise(
     landedBundles({ diffView: () => Promise.resolve(diffs.module) }),
@@ -210,17 +207,14 @@ async function drawnIn(
   changes: typeof ONE_FILE_CHANGED | { readonly pullRequest: null } = ONE_FILE_CHANGED,
 ) {
   fakeActPort({});
-  handState(
-    {},
-    {
-      [LIVE_READ.REPOSITORY_PULL_REQUEST]: heldRows(PICTURE_COMMENTS_OVERVIEW),
-      [LIVE_READ.REPOSITORY_PULL_REQUEST_CHECKS]: heldRows(PICTURE_COMMENTS_CHECKS),
-      [LIVE_READ.REPOSITORY_PULL_REQUEST_CHANGES]: heldRows(changes),
-      [LIVE_READ.REPOSITORY_PULL_REQUEST_CONVERSATION]: heldRows({
-        pullRequest: { ...PICTURE_COMMENTS_CONVERSATION.pullRequest, conversation },
-      }),
-    },
-  );
+  handState({
+    [LIVE_READ.REPOSITORY_PULL_REQUEST]: heldRows(PICTURE_COMMENTS_OVERVIEW),
+    [LIVE_READ.REPOSITORY_PULL_REQUEST_CHECKS]: heldRows(PICTURE_COMMENTS_CHECKS),
+    [LIVE_READ.REPOSITORY_PULL_REQUEST_CHANGES]: heldRows(changes),
+    [LIVE_READ.REPOSITORY_PULL_REQUEST_CONVERSATION]: heldRows({
+      pullRequest: { ...PICTURE_COMMENTS_CONVERSATION.pullRequest, conversation },
+    }),
+  });
 
   const onView = vi.fn();
   const host = document.createElement("div");
@@ -333,20 +327,17 @@ test("a phone's changed files are a searchable list that opens one file with its
     omitted: null,
   }));
 
-  handState(
-    {},
-    {
-      [LIVE_READ.REPOSITORY_PULL_REQUEST_CHANGES]: heldRows({
-        pullRequest: {
-          repository: TASK_REPOSITORY,
-          url: `https://github.com/${TASK_REPOSITORY}/pull/${PULL_REQUEST_NUMBER}`,
-          headSha: HEAD_SHA,
-          files,
-          truncated: false,
-        },
-      }),
-    },
-  );
+  handState({
+    [LIVE_READ.REPOSITORY_PULL_REQUEST_CHANGES]: heldRows({
+      pullRequest: {
+        repository: TASK_REPOSITORY,
+        url: `https://github.com/${TASK_REPOSITORY}/pull/${PULL_REQUEST_NUMBER}`,
+        headSha: HEAD_SHA,
+        files,
+        truncated: false,
+      },
+    }),
+  });
 
   const bundles = await Effect.runPromise(
     landedBundles({ diffView: () => Promise.resolve(diffs.module) }),

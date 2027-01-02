@@ -27,11 +27,10 @@ test.each([MANAGER_VIEW.INBOX, MANAGER_VIEW.CHAT_PINS])(
 test.each([true, false])(
   "a Manager held on Transcript is stepped through history as Transcript only in Developer mode (%s)",
   async (developer) => {
-    const settings = stateWith({}, {}).settings ?? assert.fail("the idle document has settings");
-    handState(
-      {},
-      { settings: { ...settings, stored: { ...settings.stored, developerMode: developer } } },
-    );
+    const settings = stateWith().settings ?? assert.fail("the idle document has settings");
+    handState({
+      settings: { ...settings, stored: { ...settings.stored, developerMode: developer } },
+    });
     const pages = new ManagerPagesHeld();
     pages.of("manager").view.setState(() => MANAGER_VIEW.TRANSCRIPT);
     const steps: (ManagerStep | undefined)[] = [];

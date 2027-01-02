@@ -281,10 +281,6 @@ export const composeSettings = /* @__PURE__ */ Effect.fn("host/composeSettings")
 
       if (!remote || !(yield* stillOn(accountKey, workspaceId))) return false;
 
-      if (yield* store.cacheExperiments(accountKey, remote.experiments)) {
-        emitSettingsSnapshot(yield* store.snapshot());
-      }
-
       const local = yield* store.accountPreferences();
 
       if (!(yield* stillOn(accountKey, workspaceId))) return false;

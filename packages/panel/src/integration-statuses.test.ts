@@ -37,7 +37,7 @@ function pending(): IntegrationStatusesAnswer {
 
 test("a sign-in's deadline is handled once however many readers are mounted", async () => {
   vi.useFakeTimers();
-  handState({});
+  handState();
   holdIntegrations(() => ({ rows: pending() }));
   const drawn: IntegrationStatuses[] = [];
 

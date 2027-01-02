@@ -21,7 +21,7 @@ import {
   type VoiceCallState,
   voiceCallSession,
 } from "@repo/features/voice-call-session";
-import { callLine } from "@repo/features/voice-call-words";
+import { CALL_FAILURE_WORDS, callLine } from "@repo/features/voice-call-words";
 import { VOICE_CALL_STAGE, type VoiceCallStage } from "@repo/features/voice-wire";
 import { DEFAULT_LIVE_VOICE } from "@repo/features/voices";
 import { ACT_KIND } from "@repo/host/acts";
@@ -47,7 +47,7 @@ import { voiceAudioModule } from "./voice-audio-module.js";
 
 const VOICE_CALL_NOTE = {
   [VOICE_CALL_FAILURE.MICROPHONE_DENIED]: `The microphone is not allowed. Allow it in Settings › ${PRODUCT_NAME} › Microphone.`,
-  [VOICE_CALL_FAILURE.MICROPHONE_FAILED]: "The microphone could not be opened.",
+  [VOICE_CALL_FAILURE.MICROPHONE_FAILED]: CALL_FAILURE_WORDS.MICROPHONE_FAILED,
   [VOICE_CALL_FAILURE.OPENAI_KEY_MISSING]: `Add an OpenAI API key in Settings › Agents › ${PLANS_AND_KEYS_TITLE} to talk with an agent.`,
   [VOICE_CALL_FAILURE.NOT_STARTED]: "The call could not be started.",
   [VOICE_CALL_FAILURE.DROPPED]: "The call dropped.",

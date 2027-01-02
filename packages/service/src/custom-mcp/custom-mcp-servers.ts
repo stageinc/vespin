@@ -101,17 +101,8 @@ function failed(reason: CustomMcpAddFailure): CustomMcpAddAnswer {
   return { added: false, reason };
 }
 
-const decodePastedClient = Schema.decodeUnknownOption(
-  Schema.Struct({
-    client_id: Schema.String,
-    client_secret: Schema.optionalKey(Schema.String),
-  }),
-);
-
 function pastedClientOf(credential: CustomMcpOAuthCredential) {
-  return credential.pastedClient
-    ? Option.getOrUndefined(decodePastedClient(credential.client))
-    : undefined;
+  return credential.pastedClient ? credential.client : undefined;
 }
 
 function shownCredential(credential: CustomMcpCredential | undefined) {
