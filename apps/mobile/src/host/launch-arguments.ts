@@ -48,7 +48,6 @@ const LAUNCH_ARGUMENT = {
   MEDIA_COMMENTS: "mediaComments",
   FLAG: "flag",
   MANAGER_PHOTO: "managerPhoto",
-  MANAGER_PHOTO_ORIGINAL: "managerPhotoOriginal",
 } as const;
 
 type LaunchArgument = (typeof LAUNCH_ARGUMENT)[keyof typeof LAUNCH_ARGUMENT];
@@ -113,7 +112,6 @@ export interface FixtureScenario {
   readonly mediaOrigin: string | undefined;
   readonly streamTurn: number | undefined;
   readonly managerPhoto: boolean;
-  readonly managerPhotoOriginal: boolean;
 }
 
 const STUB_AUTH_SERVER = "stub";
@@ -323,7 +321,6 @@ export function launchFixtureScenario(): FixtureScenario {
     mediaOrigin: launchLoopbackOrigin(LAUNCH_ARGUMENT.MEDIA_ORIGIN),
     streamTurn: launchStreamTurn(),
     managerPhoto: launchSaysTrue(LAUNCH_ARGUMENT.MANAGER_PHOTO),
-    managerPhotoOriginal: launchSaysTrue(LAUNCH_ARGUMENT.MANAGER_PHOTO_ORIGINAL),
   };
 }
 
