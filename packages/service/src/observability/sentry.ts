@@ -1,4 +1,5 @@
 import type { RunnerTrace } from "@repo/agent-runner/protocol";
+import { redactCredentials } from "@repo/features/credential-redaction";
 import {
   scrubbedAttributes,
   scrubbedQueryParams,
@@ -275,20 +276,22 @@ function dropAnsweredToolRefusals(event: ErrorEvent, hint: EventHint): ErrorEven
   return null;
 }
 
+function scrubbedText(text: string): string {
+  return redactCredentials(withoutPresignedGrants(text));
+}
+
 function scrubbedEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent {
   const { request, contexts, breadcrumbs, exception } = event;
   const trace = contexts?.trace;
 
   return {
     ...event,
-    ...(event.message !== undefined && { message: withoutPresignedGrants(event.message) }),
+    ...(event.message !== undefined && { message: scrubbedText(event.message) }),
     ...(exception?.values && {
       exception: {
         ...exception,
         values: exception.values.map((value) =>
-          value.value === undefined
-            ? value
-            : { ...value, value: withoutPresignedGrants(value.value) },
+          value.value === undefined ? value : { ...value, value: scrubbedText(value.value) },
         ),
       },
     }),
@@ -307,7 +310,7 @@ function scrubbedEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent {
     ...(breadcrumbs && {
       breadcrumbs: breadcrumbs.map((crumb) => ({
         ...crumb,
-        ...(crumb.message !== undefined && { message: withoutPresignedGrants(crumb.message) }),
+        ...(crumb.message !== undefined && { message: scrubbedText(crumb.message) }),
         ...(crumb.data && { data: scrubbedAttributes(crumb.data) }),
       })),
     }),
@@ -339,7 +342,7 @@ export function sentryOptions(): SentryOptions {
     ),
     beforeSendLog: (log) => ({
       ...log,
-      message: Predicate.isString(log.message) ? withoutPresignedGrants(log.message) : log.message,
+      message: Predicate.isString(log.message) ? scrubbedText(log.message) : log.message,
       ...(log.attributes && { attributes: scrubbedAttributes(log.attributes) }),
     }),
     beforeSendMetric: (metric) => ({
