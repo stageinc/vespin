@@ -3,7 +3,7 @@ import type { Agent } from "@repo/database/models/agent-store";
 import { commandMachinesOf } from "@repo/database/models/machine-command-store";
 import {
   type ProviderKeyRow,
-  setProviderKeyForAgents,
+  setProviderKeyPaused,
 } from "@repo/database/models/provider-key-store";
 import { AGENT_TOOL } from "@repo/features/agent-tools";
 import { AGENT_KIND } from "@repo/features/agent-wire";
@@ -150,7 +150,7 @@ const readInput = Schema.decodeUnknownResult(SETTINGS_INPUT);
 
 const PLAN_USAGE_WORDS =
   `get ${SETTINGS_SEARCH_ROW.PLAN_USAGE} answers each plan and key the member who asked connected in this ` +
-  "workspace: its id, its status, whether agents may use it (forAgents, false while paused), the " +
+  "workspace: its id, its status, whether it is paused, so that no agent uses it, the " +
   "percent used of each window (300 minutes is the 5-hour one, 10080 the 7-day one) with when it " +
   "resets, the percent they stop it at, and its reset credits. usageHeardAt says how old the " +
   "numbers are.";
@@ -538,7 +538,7 @@ const planUseSet = /* @__PURE__ */ Effect.fnUntraced(function* (
   }
 
   const title = setupTitle(planTitle(row));
-  const from = row.forAgents ? PLAN_USE.ACTIVE : PLAN_USE.PAUSED;
+  const from = row.paused ? PLAN_USE.PAUSED : PLAN_USE.ACTIVE;
 
   if (from === value) {
     return {
@@ -548,12 +548,12 @@ const planUseSet = /* @__PURE__ */ Effect.fnUntraced(function* (
   }
 
   yield* hostedStoreOrUnavailable(
-    setProviderKeyForAgents(
+    setProviderKeyPaused(
       db,
       workspaceId,
       row.provider,
       row.kind,
-      value === PLAN_USE.ACTIVE,
+      value === PLAN_USE.PAUSED,
       row.id,
     ),
   );

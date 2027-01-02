@@ -30,7 +30,7 @@ import {
   setPlanOfferedModels,
   setPlanStatus,
   setPlanUsage,
-  setProviderKeyForAgents,
+  setProviderKeyPaused,
   setSubscriptionStopAt,
 } from "@repo/database/models/provider-key-store";
 import { turnOpeningLine } from "@repo/database/models/writer";
@@ -2470,7 +2470,7 @@ it.layer(SUITE)("an account that paused a plan or a key", (it) => {
         const seen = [yield* paying];
 
         for (const row of saved) {
-          yield* setProviderKeyForAgents(owner, workspaceId, provider, row.kind, false, row.id);
+          yield* setProviderKeyPaused(owner, workspaceId, provider, row.kind, true, row.id);
           seen.push(yield* paying);
         }
 

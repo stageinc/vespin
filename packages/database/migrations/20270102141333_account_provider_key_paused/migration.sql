@@ -1,0 +1,1 @@
+ALTER TABLE "account_provider_key" ADD COLUMN "paused" boolean DEFAULT false NOT NULL;

@@ -211,7 +211,7 @@ const activeRows = (
   kind: ProviderKeyKind,
   rows: AccountKeyRows,
 ): readonly ProviderKeyRow[] =>
-  rows.filter((row) => row.forAgents && row.kind === kind && row.provider === provider);
+  rows.filter((row) => !row.paused && row.kind === kind && row.provider === provider);
 
 function keptPlans(
   userId: string,

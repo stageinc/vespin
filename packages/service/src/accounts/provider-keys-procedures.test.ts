@@ -285,9 +285,9 @@ const remove = (userId: string, provider: string, kind?: string) =>
     query: kind === undefined ? `provider=${provider}` : `provider=${provider}&kind=${kind}`,
   });
 
-const turnForAgents = (
+const turnPaused = (
   userId: string,
-  forAgents: boolean,
+  turned: { readonly paused: boolean } | { readonly forAgents: boolean },
   kind: string = PROVIDER_KEY_KIND.CLAUDE_SETUP_TOKEN,
   subscriptionId?: string,
 ) =>
@@ -296,7 +296,7 @@ const turnForAgents = (
     body: {
       provider: PROVIDER_KEY_PROVIDER.ANTHROPIC,
       kind,
-      forAgents,
+      ...turned,
       ...(subscriptionId !== undefined && { subscriptionId }),
     },
   });
@@ -473,6 +473,7 @@ it.layer(getTestDB())("the provider keys route", (it) => {
               statusAt: savedAt,
               id: kept?.id,
               position: 0,
+              paused: false,
               forAgents: true,
             },
           ],
@@ -986,6 +987,7 @@ it.layer(getTestDB())("the provider keys route", (it) => {
           addedAt: savedAt,
           status: PROVIDER_KEY_STATUS.VERIFIED,
           statusAt: savedAt,
+          paused: false,
           forAgents: true,
           id: keysOf(saved).subscriptions?.[0]?.id ?? "",
           position: 0,
@@ -1024,43 +1026,56 @@ it.layer(getTestDB())("the provider keys route", (it) => {
         keysOf(yield* ask(saveToken(owner, PROVIDER_KEY_PROVIDER.ANTHROPIC, SETUP_TOKEN)));
         keysOf(yield* ask(saveToken(other, PROVIDER_KEY_PROVIDER.ANTHROPIC, SETUP_TOKEN)));
 
-        const defaults = (answer: ReturnType<typeof keysOf>) =>
-          answer.subscriptions?.map(({ kind, forAgents }) => [kind, forAgents]);
+        const pausedOf = (answer: ReturnType<typeof keysOf>) =>
+          answer.subscriptions?.map(({ kind, paused, forAgents }) => [kind, paused, forAgents]);
 
-        const off = keysOf(yield* ask(turnForAgents(owner, false)));
+        const off = keysOf(yield* ask(turnPaused(owner, { paused: true })));
         const othersRead = keysOf(yield* ask(request(other)));
-        const backOn = keysOf(yield* ask(turnForAgents(owner, true)));
+        const backOn = keysOf(yield* ask(turnPaused(owner, { paused: false })));
+        const olderOff = keysOf(yield* ask(turnPaused(owner, { forAgents: false })));
+        const olderOn = keysOf(yield* ask(turnPaused(owner, { forAgents: true })));
         keysOf(
           yield* ask(
             remove(other, PROVIDER_KEY_PROVIDER.ANTHROPIC, PROVIDER_KEY_KIND.CLAUDE_SETUP_TOKEN),
           ),
         );
-        const noPlan = keysOf(yield* ask(turnForAgents(other, false)));
+        const noPlan = keysOf(yield* ask(turnPaused(other, { paused: true })));
 
         const [ownersKey] = keysOf(
           yield* ask(save(owner, PROVIDER_KEY_PROVIDER.ANTHROPIC, KEY.ANTHROPIC)),
         ).keys;
 
         assert.ok(ownersKey?.id !== undefined);
-        keysOf(yield* ask(turnForAgents(other, false, PROVIDER_KEY_KIND.API_KEY, ownersKey.id)));
+        keysOf(
+          yield* ask(turnPaused(other, { paused: true }, PROVIDER_KEY_KIND.API_KEY, ownersKey.id)),
+        );
         const afterOther = keysOf(yield* ask(request(owner)));
-        const keyOff = keysOf(yield* ask(turnForAgents(owner, false, PROVIDER_KEY_KIND.API_KEY)));
+
+        const keyOff = keysOf(
+          yield* ask(turnPaused(owner, { paused: true }, PROVIDER_KEY_KIND.API_KEY)),
+        );
 
         const token = PROVIDER_KEY_KIND.CLAUDE_SETUP_TOKEN;
-        assert.deepEqual(defaults(off), [[token, false]]);
-        assert.deepEqual(defaults(othersRead), [[token, true]], "another account's stands");
-        assert.deepEqual(defaults(backOn), [[token, true]]);
+        assert.deepEqual(pausedOf(off), [[token, true, false]]);
+        assert.deepEqual(pausedOf(othersRead), [[token, false, true]], "another account's stands");
+        assert.deepEqual(pausedOf(backOn), [[token, false, true]]);
+        assert.deepEqual(pausedOf(olderOff), [[token, true, false]], "a released client's words");
+        assert.deepEqual(pausedOf(olderOn), [[token, false, true]]);
         assert.deepEqual(noPlan, { keys: [] }, "a plan not held is turned nowhere");
         assert.deepEqual(
-          afterOther.keys.map(({ forAgents }) => forAgents),
-          [true],
+          afterOther.keys.map(({ paused }) => paused),
+          [false],
           "another account naming the key pauses nothing",
         );
         assert.deepEqual(
-          keyOff.keys.map(({ forAgents }) => forAgents),
-          [false],
+          keyOff.keys.map(({ paused }) => paused),
+          [true],
         );
-        assert.deepEqual(defaults(keyOff), [[token, true]], "the plan beside the key stands");
+        assert.deepEqual(
+          pausedOf(keyOff),
+          [[token, false, true]],
+          "the plan beside the key stands",
+        );
       }),
   );
 

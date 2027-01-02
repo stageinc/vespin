@@ -56,7 +56,7 @@ function planReading(ring: KeyRing, userId: string, row: ProviderKeyRow, now: nu
     ...(row.label === null ? undefined : { label: row.label }),
     ...(row.accountEmail === null ? undefined : { accountEmail: row.accountEmail }),
     status,
-    forAgents: row.forAgents,
+    paused: row.paused,
     ...(row.stopAtPercent === null ? undefined : { stopAtPercent: row.stopAtPercent }),
     ...(limitResetsAt === undefined ? undefined : { limitResetsAt: isoOf(limitResetsAt) }),
     usageWindows: usageOf(row, now).map(({ usedPercent, windowMins, model, resetsAt }) => ({

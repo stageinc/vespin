@@ -37,7 +37,7 @@ function ownKeysOf(
 
     const own = order.flatMap((provider) => {
       const row = rows.find(
-        (each) => each.forAgents && each.provider === provider && each.baseUrl === null,
+        (each) => !each.paused && each.provider === provider && each.baseUrl === null,
       );
 
       const key =

@@ -18,7 +18,7 @@ import {
   reorderSubscriptions,
   saveProviderKey,
   saveWorkspaceProviderKey,
-  setProviderKeyForAgents,
+  setProviderKeyPaused,
   setSubscriptionLabel,
   setSubscriptionStopAt,
 } from "@repo/database/models/provider-key-store";
@@ -131,7 +131,8 @@ function summaryOf(ring: KeyRing, userId: string, row: ProviderKeyRow, now: numb
     statusAt: row.statusAt.getTime(),
     id: row.id,
     position: row.position,
-    forAgents: row.forAgents,
+    paused: row.paused,
+    forAgents: !row.paused,
     ...(row.label === null ? undefined : { label: row.label }),
     ...(limitResetsAt === undefined ? undefined : { limitResetsAt }),
     ...(row.baseUrl === null ? undefined : { baseUrl: row.baseUrl }),
@@ -635,12 +636,12 @@ export function providerKeysProcedures(seams: ProviderKeysProcedureSeams) {
       function* ({ input, db }) {
         const reader = yield* readerOf(db, input.workspaceId);
         yield* hostedStoreOrUnavailable(
-          setProviderKeyForAgents(
+          setProviderKeyPaused(
             reader.db,
             reader.workspaceId,
             input.provider,
             input.kind,
-            input.forAgents,
+            input.paused,
             input.subscriptionId,
           ),
         );

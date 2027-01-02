@@ -1107,7 +1107,7 @@ it.layer(getTestDB())("the developer's inbox: settings and setup tools", (it) =>
         const resetsAt = now + Duration.toMillis(Duration.hours(2));
         const heardAt = new Date(now - Duration.toMillis(Duration.hours(1)));
 
-        const savePlan = (userId: string, label: string, forAgents = true) =>
+        const savePlan = (userId: string, label: string, paused = false) =>
           Effect.gen(function* () {
             const provider = PROVIDER_KEY_PROVIDER.ANTHROPIC;
             const kind = PROVIDER_KEY_KIND.CLAUDE_SETUP_TOKEN;
@@ -1127,7 +1127,7 @@ it.layer(getTestDB())("the developer's inbox: settings and setup tools", (it) =>
               .update(accountProviderKey)
               .set({
                 accountEmail: `${label}@plans.test`,
-                forAgents,
+                paused,
                 usageWindows: [{ usedPercent: 40, windowMins: 300, resetsAt }],
                 usageHeardAt: heardAt,
                 stopAtPercent: 80,
@@ -1140,7 +1140,7 @@ it.layer(getTestDB())("the developer's inbox: settings and setup tools", (it) =>
 
         yield* savePlan(owner, "answered");
         yield* savePlan(owner, "unreachable");
-        yield* savePlan(owner, "withheld", false);
+        yield* savePlan(owner, "withheld", true);
         yield* savePlan(other, "theirs");
 
         const network = recordingHttpClient((request) =>
@@ -1183,7 +1183,7 @@ it.layer(getTestDB())("the developer's inbox: settings and setup tools", (it) =>
           label,
           accountEmail: `${label}@plans.test`,
           status: PROVIDER_KEY_STATUS.VERIFIED,
-          forAgents: true,
+          paused: false,
           stopAtPercent: 80,
           usageWindows: [
             { usedPercent, windowMins: 300, resetsAt: new Date(resetsAt).toISOString() },
@@ -1197,7 +1197,7 @@ it.layer(getTestDB())("the developer's inbox: settings and setup tools", (it) =>
         ).toStrictEqual([
           plan("answered", 50, now),
           { ...plan("unreachable", 40, heardAt.getTime()), status: PROVIDER_KEY_STATUS.UNVERIFIED },
-          { ...plan("withheld", 50, now), forAgents: false },
+          { ...plan("withheld", 50, now), paused: true },
         ]);
 
         const said = JSON.stringify(got);
@@ -1310,7 +1310,7 @@ it.layer(getTestDB())("the developer's inbox: settings and setup tools", (it) =>
           db
             .select({ label: accountProviderKey.label })
             .from(accountProviderKey)
-            .where(and(inWorkspace, eq(accountProviderKey.forAgents, false))),
+            .where(and(inWorkspace, eq(accountProviderKey.paused, true))),
           (paused) => paused.map(({ label }) => label).toSorted(),
         );
 
