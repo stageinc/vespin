@@ -11,6 +11,7 @@ import {
   type VoiceCallState,
   voiceCallSession,
 } from "@repo/features/voice-call-session";
+import { CALL_FAILURE_WORDS } from "@repo/features/voice-call-words";
 import { VOICE_CALL_STAGE } from "@repo/features/voice-wire";
 import { DEFAULT_LIVE_VOICE } from "@repo/features/voices";
 import { ACT_KIND } from "@repo/host/acts";
@@ -80,7 +81,7 @@ export type CallWhenStarted = (into: VoiceCallInto | undefined) => void;
 const VOICE_CALL_NOTE: Record<VoiceCallFailure, string> = {
   [VOICE_CALL_FAILURE.MICROPHONE_DENIED]:
     "The microphone is not allowed. Allow it in System Settings › Privacy & Security › Microphone.",
-  [VOICE_CALL_FAILURE.MICROPHONE_FAILED]: "Couldn't open the microphone.",
+  [VOICE_CALL_FAILURE.MICROPHONE_FAILED]: CALL_FAILURE_WORDS.MICROPHONE_FAILED,
   [VOICE_CALL_FAILURE.OPENAI_KEY_MISSING]: OPENAI_KEY_MISSING_NOTE,
   [VOICE_CALL_FAILURE.NOT_STARTED]: "Couldn't start the call.",
   [VOICE_CALL_FAILURE.DROPPED]: "The call dropped.",
