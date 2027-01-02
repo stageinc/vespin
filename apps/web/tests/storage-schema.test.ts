@@ -124,7 +124,6 @@ const DECLARED_TABLES = [
   "description_revision",
   "push_device",
   "read_state",
-  "red_pull_request_notice",
   "queued_message",
   "runner_line",
   "sandbox_firewall",
