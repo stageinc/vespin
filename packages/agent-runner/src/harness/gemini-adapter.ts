@@ -89,7 +89,7 @@ const JSON_RPC_INTERNAL = -32603;
 
 const STEER_REFUSED = /^Can't add this prompt to session /u;
 
-const AGY_ERROR = /^\n⚠ [^\n]+\n?$/u;
+const AGY_ERROR = /^\n⚠ [^\n]/u;
 
 const AGY_LOG_FILE = `${AGY_FOLDER.IN_HOME}/vespin-acp.log`;
 
