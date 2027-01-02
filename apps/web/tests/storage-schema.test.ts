@@ -31,7 +31,6 @@ const DECLARED_TABLES = [
   "account_sound_choice",
   "agent",
   "agent_approval",
-  "agent_boot",
   "agent_browser_tab",
   "agent_delegation",
   "agent_follower",
