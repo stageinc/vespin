@@ -98,6 +98,7 @@ import { type AccountFastOffer, providerModelOf } from "../../providers/model-ca
 import { SUPPORTED_MODELS } from "../../providers/supported-models.js";
 import { LaunchRefused } from "../machine/agent-machine.js";
 import { runsInSandbox, runsOnHostVm, type SandboxedAgent } from "../machine/in-sandbox.js";
+import { isProxiedProvider } from "../sandbox-llm-proxy-token.js";
 import { KEY_REFUSAL, PLAN_REFUSAL, type PlanRefusal } from "../sessions/agent-sessions.js";
 import type { NativeRuntime } from "./native-runtime.js";
 
@@ -162,6 +163,17 @@ const HANDED_TO_MACHINE: ReadonlySet<ProviderKeyKind> = new Set([
   PROVIDER_KEY_KIND.API_KEY,
   PROVIDER_KEY_KIND.CLAUDE_SETUP_TOKEN,
 ]);
+
+const handedToMachine = (row: ProviderKeyRow, reach: KeyReach): boolean => {
+  if (!HANDED_TO_MACHINE.has(row.kind)) return false;
+
+  if (row.kind !== PROVIDER_KEY_KIND.API_KEY || row.baseUrl !== null) return true;
+
+  const hostHonorsProxy = reach !== KEY_REACH.NO_GATEWAY;
+  const membersOwnKey = row.userId !== null;
+
+  return isProxiedProvider(row.provider) ? hostHonorsProxy : membersOwnKey;
+};
 
 const UNUSABLE_STATUS: ReadonlyMap<string, PlanRefusal> = new Map([
   [PROVIDER_KEY_STATUS.INVALID, PLAN_REFUSAL.SIGNED_OUT],
@@ -935,7 +947,7 @@ const machineOrderOf = Effect.fnUntraced(function* (
     undefined,
   );
 
-  const handed = ordered.filter((row) => HANDED_TO_MACHINE.has(row.kind));
+  const handed = ordered.filter((row) => handedToMachine(row, reach));
 
   return { loginLimitedUntil, handed, rows, now };
 });
