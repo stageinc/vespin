@@ -55,7 +55,7 @@ test("useInvitees sends all emails in one batch request and updates accepted and
     refused: [{ email: "bob@example.com", reason: WORKSPACE_INVITE_REFUSAL.ALREADY_INVITED }],
   };
 
-  handState({}, signedInAs({ id: "owner-1", email: "owner@example.com", name: "Owner" }));
+  handState(signedInAs({ id: "owner-1", email: "owner@example.com", name: "Owner" }));
   fakeActs({
     act: async (called) => {
       sent.push(called);
@@ -127,7 +127,7 @@ test("useInviteDialog sends one batch request and shows one unified toast for pa
     ],
   };
 
-  handState({}, signedInAs({ id: "owner-1", email: "owner@example.com", name: "Owner" }));
+  handState(signedInAs({ id: "owner-1", email: "owner@example.com", name: "Owner" }));
   fakeActs({
     act: async (called) => {
       sent.push(called);
@@ -202,7 +202,7 @@ test("useInviteDialog sends one batch request and shows one unified toast for pa
 
 test("the invite field lights the chip a repeated address names, and its chips take the arrow keys", async () => {
   installScrollIntoView();
-  handState({}, signedInAs({ id: "owner-1", email: "owner@example.com", name: "Owner" }));
+  handState(signedInAs({ id: "owner-1", email: "owner@example.com", name: "Owner" }));
 
   let inviteAsk: InviteAsk | undefined;
 
@@ -281,7 +281,7 @@ test("useInvitees chunks submissions larger than the batch maximum", async () =>
     (_, index) => `user${index}@example.com`,
   );
 
-  handState({}, signedInAs({ id: "owner-1", email: "owner@example.com", name: "Owner" }));
+  handState(signedInAs({ id: "owner-1", email: "owner@example.com", name: "Owner" }));
   fakeActs({
     act: async (called) => {
       sent.push(called);

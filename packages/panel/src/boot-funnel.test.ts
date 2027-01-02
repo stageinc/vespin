@@ -94,9 +94,8 @@ async function pass(ms: number): Promise<void> {
 }
 
 async function boot(tasks: WrittenTasksView, signedOut = false): Promise<void> {
-  const { run } = stateWith({}, {});
+  const { run } = stateWith();
   handState(
-    {},
     signedOut ? { tasks, account: SIGNED_OUT, run: { ...run, accountRequired: true } } : { tasks },
   );
   uninstall = installBootFunnel({ client: testQueryClientNow(), evaluatedAt: 300 });

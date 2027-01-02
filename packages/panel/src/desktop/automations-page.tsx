@@ -76,6 +76,7 @@ import {
   SuggestionCard,
   SuggestionCards,
   type SuggestionNeeds,
+  TabBar,
   TOOLBAR_INSET,
   Toolbar,
   type ToolbarProps,
@@ -630,21 +631,20 @@ function ListPage({
           ordering={{ order, onOrder }}
         />
       }
+      tabs={<AutomationsTabs tasks={tasks} />}
       filters={
-        <AutomationsTabs tasks={tasks}>
-          {narrow ? (
-            <div className="automations-search basis-full">
-              <SearchField
-                label={AUTOMATION_PHONE_WORDS.SEARCH}
-                placeholder={AUTOMATION_PHONE_WORDS.SEARCH}
-                value={typed}
-                onChange={setTyped}
-                onClear={() => setTyped("")}
-                onEscape={() => setTyped("")}
-              />
-            </div>
-          ) : null}
-        </AutomationsTabs>
+        narrow ? (
+          <div className="automations-search basis-full">
+            <SearchField
+              label={AUTOMATION_PHONE_WORDS.SEARCH}
+              placeholder={AUTOMATION_PHONE_WORDS.SEARCH}
+              value={typed}
+              onChange={setTyped}
+              onClear={() => setTyped("")}
+              onEscape={() => setTyped("")}
+            />
+          </div>
+        ) : undefined
       }
       intro={<PageIntro intro={INTRO.AUTOMATIONS} />}
       state={listState(workspacesUnread, read)}
@@ -702,13 +702,7 @@ function ListPage({
 
 type AutomationsTabKind = typeof AUTOMATIONS_PAGE.LIST | typeof AUTOMATIONS_PAGE.RUNS;
 
-function AutomationsTabs({
-  tasks,
-  children,
-}: {
-  tasks: TasksControl;
-  children?: React.ReactNode;
-}): React.JSX.Element {
+function AutomationsTabs({ tasks }: { tasks: TasksControl }): React.JSX.Element {
   const door = useAutomationsDoor(tasks);
   const standing = useAutomationsPlace();
   const { read } = useWorkspaceRuns(tasks.workspace?.id);
@@ -726,16 +720,12 @@ function AutomationsTabs({
   ] as const;
 
   return (
-    <>
-      <ChoiceBar<AutomationsTabKind>
-        label={AUTOMATIONS_TABS_HEARD.TABS}
-        items={tabs}
-        value={tab}
-        look={CHOICE_BAR_LOOK.UNDERLINE}
-        onChange={(kind) => door.open({ kind })}
-      />
-      {children}
-    </>
+    <TabBar<AutomationsTabKind>
+      label={AUTOMATIONS_TABS_HEARD.TABS}
+      items={tabs}
+      value={tab}
+      onChange={(kind) => door.open({ kind })}
+    />
   );
 }
 
@@ -803,21 +793,20 @@ function RunsPage({
       subject={workspace?.id}
       label={AUTOMATIONS}
       toolbar={<AutomationsHead tasks={tasks} room={room} phoneStart={phoneStart} />}
+      tabs={<AutomationsTabs tasks={tasks} />}
       filters={
-        <AutomationsTabs tasks={tasks}>
-          <ChoiceBar<RunsShown>
-            label={AUTOMATIONS_TABS_HEARD.RUNS_SHOWN}
-            items={runsShownChoices(read !== undefined && "runs" in read ? read.runs : [])}
-            value={shown}
-            look={CHOICE_BAR_LOOK.SEGMENTED}
-            onChange={(next) => {
-              const under = route.standingInNow();
+        <ChoiceBar<RunsShown>
+          label={AUTOMATIONS_TABS_HEARD.RUNS_SHOWN}
+          items={runsShownChoices(read !== undefined && "runs" in read ? read.runs : [])}
+          value={shown}
+          look={CHOICE_BAR_LOOK.SEGMENTED}
+          onChange={(next) => {
+            const under = route.standingInNow();
 
-              if (under !== undefined)
-                route.onOpen({ kind: AUTOMATIONS_PAGE.RUNS, shown: next }, under, true);
-            }}
-          />
-        </AutomationsTabs>
+            if (under !== undefined)
+              route.onOpen({ kind: AUTOMATIONS_PAGE.RUNS, shown: next }, under, true);
+          }}
+        />
       }
       state={runsState(workspacesUnread, read)}
       loadingLabel={READING_RUNS}

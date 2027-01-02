@@ -10,7 +10,6 @@ import {
   inboxWaitsOn,
   type SetupDestination,
 } from "@repo/features/inbox-wire";
-import { SKILL_SETUP_KEY } from "@repo/features/installed-skill-wire";
 import {
   INTEGRATION_REFUSED,
   INTEGRATION_ROW_WORDS,
@@ -18,7 +17,6 @@ import {
 import {
   INTEGRATION_NAME,
   INTEGRATION_PROVIDER,
-  INTEGRATION_STATUS,
   type IntegrationProvider,
   integrationProviderFromWire,
 } from "@repo/features/integration-wire";
@@ -37,6 +35,7 @@ import {
   type SetupNamed,
   type SetupPress,
   setupActPrimary,
+  setupConnectedAccountName,
   setupManagerFace,
   setupManagerId,
   setupManagerLock,
@@ -45,7 +44,6 @@ import {
 } from "@repo/features/setup-card-model";
 import { PROPOSAL_SETUP_KEY } from "@repo/features/setup-proposal-wire";
 import { SETUP_RESULT, setupResultOf } from "@repo/features/tool-call-model";
-import { WORKSPACE_SETUP_KEY } from "@repo/features/workspace-setup-wire";
 import { heldValue } from "@repo/host/held-read";
 import { installedSkillsQuery, useRead } from "@repo/host/react";
 import {
@@ -59,10 +57,11 @@ import {
   isPreferenceSettingKey,
   settingActLabel,
   settingValueLabel,
+  setupPageOf,
   setupPlaceOf,
 } from "@repo/settings/setting-tiers";
 import { SETTINGS_SEARCH_ROW } from "@repo/settings/settings-anchors";
-import { SETTINGS_VIEW, type SettingsView, settingsViewNamed } from "@repo/settings/settings-views";
+import { SETTINGS_VIEW } from "@repo/settings/settings-views";
 import { appSettingsView } from "@repo/settings/wire";
 import {
   BUTTON_SIZE,
@@ -123,30 +122,6 @@ const SETTLED: ReadonlySet<string> = new Set([
   SETUP_STANDING.DONE,
 ]);
 
-const SETUP_KEY_PAGE: ReadonlyMap<string, SettingsView> = new Map([
-  [SKILL_SETUP_KEY.INSTALL_PERSONAL, SETTINGS_VIEW.SKILLS],
-  [SKILL_SETUP_KEY.INSTALL_WORKSPACE, SETTINGS_VIEW.SKILLS],
-  [SKILL_SETUP_KEY.REMOVE, SETTINGS_VIEW.SKILLS],
-  [WORKSPACE_SETUP_KEY.MEMBER_REMOVE, SETTINGS_VIEW.WORKSPACE],
-  [WORKSPACE_SETUP_KEY.MEMBER_ROLE, SETTINGS_VIEW.WORKSPACE],
-  [WORKSPACE_SETUP_KEY.INVITE, SETTINGS_VIEW.WORKSPACE],
-  [WORKSPACE_SETUP_KEY.INVITATION_CANCEL, SETTINGS_VIEW.WORKSPACE],
-  [WORKSPACE_SETUP_KEY.INTEGRATION_DISCONNECT, SETTINGS_VIEW.CONNECTED_ACCOUNTS],
-  [WORKSPACE_SETUP_KEY.SENTRY_DISCONNECT, SETTINGS_VIEW.CONNECTED_ACCOUNTS],
-  [WORKSPACE_SETUP_KEY.VARIABLE_DELETE, SETTINGS_VIEW.ENVIRONMENT],
-  [WORKSPACE_SETUP_KEY.MCP_SERVER_DELETE, SETTINGS_VIEW.CONNECTED_ACCOUNTS],
-  [WORKSPACE_SETUP_KEY.MCP_CLIENT_REVOKE, SETTINGS_VIEW.MCP],
-  [WORKSPACE_SETUP_KEY.APP_REPOSITORY, SETTINGS_VIEW.CONNECTED_ACCOUNTS],
-  [WORKSPACE_SETUP_KEY.TOKEN_REPOSITORY, SETTINGS_VIEW.CONNECTED_ACCOUNTS],
-  [WORKSPACE_SETUP_KEY.SLACK_CHANNEL, SETTINGS_VIEW.CONNECTED_ACCOUNTS],
-]);
-
-const SETUP_KEY_APP: ReadonlyMap<string, IntegrationProvider> = new Map([
-  [WORKSPACE_SETUP_KEY.SENTRY_DISCONNECT, INTEGRATION_PROVIDER.SENTRY],
-  [WORKSPACE_SETUP_KEY.APP_REPOSITORY, INTEGRATION_PROVIDER.GITHUB],
-  [WORKSPACE_SETUP_KEY.TOKEN_REPOSITORY, INTEGRATION_PROVIDER.GITHUB],
-]);
-
 interface SetupDestined {
   readonly key: string;
   readonly destination?: SetupDestination | undefined;
@@ -164,11 +139,9 @@ function connectedAccount(
   statuses: IntegrationStatuses,
   provider: IntegrationProvider | undefined,
 ): string | undefined {
-  if (provider === undefined) return undefined;
-
-  return statuses
-    .accountsOf(provider)
-    .find((account) => account.status === INTEGRATION_STATUS.CONNECTED)?.label;
+  return provider === undefined
+    ? undefined
+    : setupConnectedAccountName(statuses.accountsOf(provider));
 }
 
 const selectSettingsVisibility = memoizedSelect(
@@ -189,39 +162,27 @@ function rowDrawn(anchor: string | undefined, view: SettingsRowsInput | undefine
   return view !== undefined && settingIdVisible(anchor, view);
 }
 
-function setupPageOf(asked: SetupDestined): SettingsView | undefined {
-  return (
-    setupPlaceOf(asked)?.link.page ?? settingsViewNamed(asked.key) ?? SETUP_KEY_PAGE.get(asked.key)
-  );
-}
-
 function useGear(asked: SetupDestined): (() => void) | undefined {
   const openSettings = useOpenSettings();
   const view = useAppStateSlice(selectSettingsVisibility);
   const workspaces = useAppStateSlice(selectWorkspaces);
   const place = setupPlaceOf(asked);
-  const page = setupPageOf(asked);
-  const workspaceId = place?.link.workspaceId;
+
+  if (place === undefined) return undefined;
+  const workspaceId = place.link.workspaceId;
 
   if (workspaceId !== undefined && !workspaces?.some((each) => each.id === workspaceId)) {
     return undefined;
   }
 
-  if (place !== undefined) {
-    const { anchor } = place;
-    const drawn = rowDrawn(anchor, view);
+  const { anchor } = place;
+  const drawn = rowDrawn(anchor, view);
 
-    return () => {
-      openSettings(place.link);
+  return () => {
+    openSettings(place.link);
 
-      if (drawn && anchor !== undefined) landOnSettingsRow(anchor);
-    };
-  }
-
-  if (page === undefined) return undefined;
-  const sub = SETUP_KEY_APP.get(asked.key);
-
-  return () => openSettings({ page, ...(sub === undefined ? undefined : { sub }) });
+    if (drawn && anchor !== undefined) landOnSettingsRow(anchor);
+  };
 }
 
 function leadingOf(

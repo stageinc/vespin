@@ -36,20 +36,17 @@ function mountRow(
   slack: { configured: boolean; team?: typeof ACME_SLACK.team } = ACME_SLACK,
   room: ShellRoom = SHELL_ROOM.WIDE,
 ): HTMLElement {
-  handState(
-    {},
-    {
-      [LIVE_READ.WORKSPACE_INTEGRATIONS]: {
-        [WORKSPACE_ID]: {
-          rows: {
-            linear: { configured: false, organizations: [] },
-            slack,
-            sentry: { configured: false, installations: [] },
-          },
+  handState({
+    [LIVE_READ.WORKSPACE_INTEGRATIONS]: {
+      [WORKSPACE_ID]: {
+        rows: {
+          linear: { configured: false, organizations: [] },
+          slack,
+          sentry: { configured: false, installations: [] },
         },
       },
     },
-  );
+  });
 
   const container = document.createElement("div");
   document.body.append(container);

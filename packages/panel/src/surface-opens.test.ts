@@ -58,7 +58,7 @@ function opensOf(recorded: ReturnType<typeof recordedSpans>, kind: string) {
 
 test("each settings page opened times its own open, and says nothing of which page it was", async () => {
   const recorded = recordedInWindow(SURFACE_PLATFORM.DESKTOP);
-  handState({}, { tasks: TASKS });
+  handState({ tasks: TASKS });
   const visit = await drawAppWindow();
 
   await visit(`/${ACME.slug}/settings/shortcuts`);
@@ -81,7 +81,7 @@ test("each settings page opened times its own open, and says nothing of which pa
 test("an admin page times its open from its read's answer, and a page read before from the one it holds", async () => {
   const recorded = recordedInWindow(SURFACE_PLATFORM.DESKTOP);
   fakeActPort({ [ACT_KIND.ADMIN_READ]: (params) => Promise.resolve(fixtureAdminRead(params)) });
-  handState({}, { tasks: TASKS, access: { admin: true } });
+  handState({ tasks: TASKS, access: { admin: true } });
   const visit = await drawAppWindow();
 
   await visit(`/${ACME.slug}/admin`);
@@ -99,7 +99,7 @@ test("an admin page times its open from its read's answer, and a page read befor
 
 test("the command palette times each open from the key that opened it, with the rows it lists", async () => {
   const recorded = recordedInWindow(SURFACE_PLATFORM.DESKTOP);
-  handState({}, { tasks: TASKS });
+  handState({ tasks: TASKS });
   await drawAppWindow();
   const key = new KeyboardEvent("keydown", { key: "k", bubbles: true });
   const pressedAt = performance.now() - 200;
@@ -139,7 +139,7 @@ const SCREEN: TerminalModule = {
 };
 
 async function drawnTerminal() {
-  handState({}, { tasks: TASKS });
+  handState({ tasks: TASKS });
 
   const bundles = await Effect.runPromise(
     landedBundles({ terminal: () => Promise.resolve(SCREEN) }),

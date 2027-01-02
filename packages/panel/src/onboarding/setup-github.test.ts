@@ -81,47 +81,44 @@ function mountDrawn(
   onToken: readonly WorkspaceTokenRepository[] = [],
   tokensFailed = false,
 ): void {
-  handState(
-    {},
-    {
-      account: {
-        status: ACCOUNT_STATUS.SIGNED_IN,
-        id: ACCOUNT_ID,
-        email: "ada@example.com",
-        provider: "github",
-      },
-      [LIVE_READ.GITHUB_TOKEN]: {
-        [ACCOUNT_ID]: {
-          rows: {
-            token: {
-              login: "ada",
-              hint: "…7f2c",
-              status: GITHUB_TOKEN_STATUS.VERIFIED,
-              statusAt: 1,
-              addedAt: 1,
-              expiresAt: null,
-            },
+  handState({
+    account: {
+      status: ACCOUNT_STATUS.SIGNED_IN,
+      id: ACCOUNT_ID,
+      email: "ada@example.com",
+      provider: "github",
+    },
+    [LIVE_READ.GITHUB_TOKEN]: {
+      [ACCOUNT_ID]: {
+        rows: {
+          token: {
+            login: "ada",
+            hint: "…7f2c",
+            status: GITHUB_TOKEN_STATUS.VERIFIED,
+            statusAt: 1,
+            addedAt: 1,
+            expiresAt: null,
           },
         },
       },
-      [LIVE_READ.REPOSITORY_LISTS]: {
-        [WORKSPACE_ID]:
-          listing === undefined
-            ? { failed: true }
-            : {
-                rows: {
-                  installed: false,
-                  repositories: [],
-                  installationUrl: "https://github.com/apps/vespin-agent/installations/new",
-                  ...listing,
-                },
-              },
-      },
-      [LIVE_READ.TOKEN_REPOSITORIES]: {
-        [WORKSPACE_ID]: tokensFailed ? { failed: true } : { rows: onToken },
-      },
     },
-  );
+    [LIVE_READ.REPOSITORY_LISTS]: {
+      [WORKSPACE_ID]:
+        listing === undefined
+          ? { failed: true }
+          : {
+              rows: {
+                installed: false,
+                repositories: [],
+                installationUrl: "https://github.com/apps/vespin-agent/installations/new",
+                ...listing,
+              },
+            },
+    },
+    [LIVE_READ.TOKEN_REPOSITORIES]: {
+      [WORKSPACE_ID]: tokensFailed ? { failed: true } : { rows: onToken },
+    },
+  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -602,18 +599,15 @@ function mountInstall(workspaces: readonly Workspace[], onTokenInstead?: () => v
 }
 
 function mountWorkspaces(workspaces: readonly Workspace[], page: React.ReactElement): Root {
-  handState(
-    {},
-    {
-      account: {
-        status: ACCOUNT_STATUS.SIGNED_IN,
-        id: ACCOUNT_ID,
-        email: "ada@example.com",
-        provider: "github",
-      },
-      tasks: { ...IDLE_TASKS_VIEW, workspaces },
+  handState({
+    account: {
+      status: ACCOUNT_STATUS.SIGNED_IN,
+      id: ACCOUNT_ID,
+      email: "ada@example.com",
+      provider: "github",
     },
-  );
+    tasks: { ...IDLE_TASKS_VIEW, workspaces },
+  });
 
   const container = document.createElement("div");
   document.body.append(container);

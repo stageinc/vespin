@@ -59,20 +59,17 @@ function mountSlack(
 ) {
   const slack = INTEGRATION_PROVIDER.SLACK;
 
-  handState(
-    {},
-    {
-      [LIVE_READ.WORKSPACE_INTEGRATIONS]: {
-        [WORKSPACE_ID]: {
-          rows: {
-            linear: { configured: false, organizations: [] },
-            slack: { configured, ...team },
-            sentry: { configured: false, installations: [] },
-          },
+  handState({
+    [LIVE_READ.WORKSPACE_INTEGRATIONS]: {
+      [WORKSPACE_ID]: {
+        rows: {
+          linear: { configured: false, organizations: [] },
+          slack: { configured, ...team },
+          sentry: { configured: false, installations: [] },
         },
       },
     },
-  );
+  });
   holdIntegrations(() => ({
     rows: { integrations: { ...offeredWithoutSlack(), [slack]: status } },
   }));
@@ -346,7 +343,7 @@ test("why an account could not connect stays out of session replay", async () =>
 
 test("an account's name beside its sign-in status stays out of session replay", async () => {
   const provider = INTEGRATION_PROVIDER.NOTION;
-  handState({});
+  handState();
   holdIntegrations(() => ({
     rows: {
       integrations: { ...offeredWithoutSlack(), [provider]: INTEGRATION_STATUS.CONNECTED },
@@ -395,7 +392,7 @@ function named(container: HTMLElement, words: string): HTMLElement | undefined {
 test("the list marks an expired app and offers no button, and an app's page connects it from the header", async () => {
   const provider = INTEGRATION_PROVIDER.NOTION;
   const connect = vi.fn(() => Promise.resolve({ opened: true as const }));
-  handState({});
+  handState();
   holdIntegrations(() => ({
     rows: {
       integrations: {
@@ -446,7 +443,7 @@ test("the list marks an expired app and offers no button, and an app's page conn
 
 test("a waiting sign-in reads Connecting in the list, and the app's page reopens or cancels it", async () => {
   const provider = INTEGRATION_PROVIDER.NOTION;
-  handState({});
+  handState();
   holdIntegrations(() => ({
     rows: { integrations: { ...offeredWithoutSlack(), [provider]: INTEGRATION_STATUS.PENDING } },
   }));
@@ -484,7 +481,7 @@ test("a waiting sign-in reads Connecting in the list, and the app's page reopens
 
 test("a connected app's page adds an account from the header and disconnects from the row's menu", async () => {
   const provider = INTEGRATION_PROVIDER.NOTION;
-  handState({});
+  handState();
   holdIntegrations(() => ({
     rows: {
       integrations: { ...offeredWithoutSlack(), [provider]: INTEGRATION_STATUS.CONNECTED },
@@ -569,7 +566,7 @@ function mountApp(
   } = {},
   acts: Parameters<typeof fakeActPort>[0] = {},
 ) {
-  handState({}, { [LIVE_READ.WORKSPACE_INTEGRATIONS]: { [WORKSPACE_ID]: { rows: TEAM_READS } } });
+  handState({ [LIVE_READ.WORKSPACE_INTEGRATIONS]: { [WORKSPACE_ID]: { rows: TEAM_READS } } });
   holdIntegrations(() =>
     unread
       ? undefined

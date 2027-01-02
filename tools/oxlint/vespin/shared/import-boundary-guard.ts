@@ -24,7 +24,7 @@ const IMPORT_BOUNDARIES: readonly ImportBoundary[] = [
   },
   {
     within: /^packages\/(?:device|features|gateway|host|service|sync|wire)\//u,
-    outside: /^packages\/(?:sync\/src\/operation-hooks\.ts$|host\/src\/react\/)/u,
+    outside: /^packages\/host\/src\/react\//u,
     refuses: /^react(?:\/|$)/u,
     instead:
       "This package draws nothing: keep the logic here and the component in a package that draws.",

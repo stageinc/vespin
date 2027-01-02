@@ -18,6 +18,11 @@ export const COMBOBOX_ITEM_DETAIL =
 
 export const COMBOBOX_ITEM_TALL = "h-auto min-h-menu-row items-start py-ui-6 whitespace-normal";
 
+export const COMBOBOX_ITEM_NOTED = "h-auto min-h-menu-row flex-wrap gap-y-ui-2 py-ui-6";
+
+export const COMBOBOX_ITEM_NOTE =
+  "block min-w-0 basis-full text-caption font-sans text-muted-foreground whitespace-normal";
+
 export const COMBOBOX_ITEM_LABEL_STACKED = "flex flex-col gap-ui-2";
 
 export const COMBOBOX_ITEM_DETAIL_UNDER =

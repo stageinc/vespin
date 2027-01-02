@@ -58,8 +58,8 @@ import {
   PROVIDER_KEY_PROVIDER,
   PROVIDER_KEY_QUERY,
   planUsageRefreshRequestSchema,
-  providerKeyForAgentsRequestSchema,
   providerKeyKindSchema,
+  providerKeyPausedInputSchema,
   providerKeyResetCreditRequestSchema,
   providerKeySaveRequestSchema,
   providerKeyScopeSchema,
@@ -237,12 +237,12 @@ export const accountOperations = [
     since: SINCE,
     method: HTTP_METHOD.PATCH,
     path: ACCOUNT_PATH.PROVIDER_KEYS,
-    input: exactInput(providerKeyForAgentsRequestSchema),
+    input: exactInput(providerKeyPausedInputSchema),
     output: providerKeysAnswerSchema,
     expose: {
       cli: {
         command: ["keys", "for-agents"],
-        description: "Turn whether your plan pays for your coding agents by default on or off",
+        description: "Turn whether your plan pays for your coding agents on or off",
         flagByInput: {
           provider: CLI_INPUT.KEY_PROVIDER,
           subscriptionId: {

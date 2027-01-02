@@ -303,35 +303,32 @@ function handInbox(
   landed = true,
   tasks: ListedTasksView = TASKS,
   chat: readonly ManagerChatLiveMessage[] = [],
-  reads: Parameters<typeof handState>[1] = {},
+  reads: Parameters<typeof handState>[0] = {},
 ): void {
   const { account } = signedInAs({ id: READER, email: "dana@example.com", name: "Dana Reyes" });
 
-  handState(
-    {},
-    {
-      account,
-      tasks,
-      inbox: {
-        waiting: [],
-        tasks: [
-          {
-            taskId: TASK_ID,
-            items: items.length,
-            updatedAt: Math.max(...items.map(({ updatedAt }) => updatedAt)),
-          },
-        ],
-        failedRuns: [],
-      },
-      ...(landed ? { [LIVE_READ.INBOX_ITEMS]: itemsRead(items) } : undefined),
-      ...stagedChatReads({
-        chats: { [MANAGER.id]: { rows: { messages: chat }, kept: true } },
-        readerThreads: { [READER]: { rows: { threads } } },
-        items,
-      }),
-      ...reads,
+  handState({
+    account,
+    tasks,
+    inbox: {
+      waiting: [],
+      tasks: [
+        {
+          taskId: TASK_ID,
+          items: items.length,
+          updatedAt: Math.max(...items.map(({ updatedAt }) => updatedAt)),
+        },
+      ],
+      failedRuns: [],
     },
-  );
+    ...(landed ? { [LIVE_READ.INBOX_ITEMS]: itemsRead(items) } : undefined),
+    ...stagedChatReads({
+      chats: { [MANAGER.id]: { rows: { messages: chat }, kept: true } },
+      readerThreads: { [READER]: { rows: { threads } } },
+      items,
+    }),
+    ...reads,
+  });
 }
 
 function showMail(): void {
@@ -2898,24 +2895,21 @@ test("a card answering a reader's ask pick in a thread labels the pill with the 
 
   const { account } = signedInAs({ id: READER, email: "dana@example.com", name: "Dana Reyes" });
 
-  handState(
-    {},
-    {
-      account,
-      tasks: TASKS,
-      inbox: {
-        waiting: [],
-        tasks: [{ taskId: TASK_ID, items: 2, updatedAt: 10_000 }],
-        failedRuns: [],
-      },
-      [LIVE_READ.INBOX_ITEMS]: itemsRead([pickedCard, fileCard]),
-      ...stagedChatReads({
-        chats: { [MANAGER.id]: { rows: { messages: [attachmentOnly] }, kept: true } },
-        threads: { [MANAGER.id]: { [rootId]: { rows: { messages: [reply] }, kept: true } } },
-        readerThreads: { [READER]: { rows: { threads: [] }, kept: true } },
-      }),
+  handState({
+    account,
+    tasks: TASKS,
+    inbox: {
+      waiting: [],
+      tasks: [{ taskId: TASK_ID, items: 2, updatedAt: 10_000 }],
+      failedRuns: [],
     },
-  );
+    [LIVE_READ.INBOX_ITEMS]: itemsRead([pickedCard, fileCard]),
+    ...stagedChatReads({
+      chats: { [MANAGER.id]: { rows: { messages: [attachmentOnly] }, kept: true } },
+      threads: { [MANAGER.id]: { [rootId]: { rows: { messages: [reply] }, kept: true } } },
+      readerThreads: { [READER]: { rows: { threads: [] }, kept: true } },
+    }),
+  });
 
   const visit = await drawAppWindow();
   await visit(`/${ACME.slug}/inbox`);

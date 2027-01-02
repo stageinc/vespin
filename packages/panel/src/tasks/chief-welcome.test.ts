@@ -91,8 +91,8 @@ const TEAM: Workspace = {
 };
 
 async function startRead(workspaces: Workspace[], status: TasksRead): Promise<ChiefStart> {
-  const tasks = { ...stateWith({}, {}).tasks, workspaces, workspacesStatus: status };
-  handState({}, { tasks });
+  const tasks = { ...stateWith().tasks, workspaces, workspacesStatus: status };
+  handState({ tasks });
   let start: ChiefStart | undefined;
 
   function Reader(): null {

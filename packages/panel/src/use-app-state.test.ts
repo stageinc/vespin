@@ -85,7 +85,7 @@ async function window(first: AppStateSnapshot): Promise<{
 }
 
 test("a delivery older than the document held is dropped", async () => {
-  const first = stateWith({}, { version: 3 });
+  const first = stateWith({ version: 3 });
   const { drawn, push } = await window(first);
   const held = drawn.at(-1);
 
@@ -141,7 +141,7 @@ test("a delivery heard after the window's second read is refused asks for the wh
 });
 
 test("a slice whose select answers an equal value after a write keeps the value it drew", async () => {
-  const first = stateWith({}, { version: 1, network: { online: true, reachable: true } });
+  const first = stateWith({ version: 1, network: { online: true, reachable: true } });
   const onlineOf = (state: AppStateSnapshot) => ({ online: state.network.online });
   const drawn: { readonly online: boolean }[] = [];
 
@@ -174,7 +174,7 @@ test("a slice draws nothing once the document is removed", async () => {
     return null;
   }
 
-  writeAppState(stateWith({}, { version: 1, network: { online: true, reachable: true } }));
+  writeAppState(stateWith({ version: 1, network: { online: true, reachable: true } }));
   root = createRoot(document.createElement("div"));
   act(() => root?.render(withQueryClient(createElement(Reader))));
   await settle();
@@ -198,7 +198,7 @@ test("a window following the host reads the whole document once, so no second re
   const following = followAppState(new QueryClient());
 
   await settle();
-  answer.resolve(stateWith({}, { version: 3 }));
+  answer.resolve(stateWith({ version: 3 }));
   await following.written;
   await settle();
   following.stop();
@@ -242,7 +242,7 @@ async function following(read: AppStateRead, early?: AppStateDelivery): Promise<
 }
 
 function listRead(listStatus: AppStateSnapshot["tasks"]["listStatus"]): AppStateSnapshot {
-  const state = stateWith({}, { version: 3 });
+  const state = stateWith({ version: 3 });
 
   return { ...state, tasks: { ...state.tasks, listStatus } };
 }

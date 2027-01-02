@@ -43,20 +43,17 @@ function described(body: string, updatedAt: number): Task {
 }
 
 function mountDocument(held: Task | undefined, kept: boolean | undefined) {
-  const document = stateWith(
-    {},
-    {
-      [LIVE_READ.HELD_TASK]:
-        held === undefined
-          ? {}
-          : { [held.id]: { rows: { task: held }, ...(kept === true && { kept }) } },
-      [LIVE_READ.POOL_ROWS]: {
-        [POOL_KIND.TASK_RECORD]: {
-          [POOL_INDEX.TASK]: { [DOCUMENT_TASK.id]: { rows: [described(KEPT, 2)] } },
-        },
+  const document = stateWith({
+    [LIVE_READ.HELD_TASK]:
+      held === undefined
+        ? {}
+        : { [held.id]: { rows: { task: held }, ...(kept === true && { kept }) } },
+    [LIVE_READ.POOL_ROWS]: {
+      [POOL_KIND.TASK_RECORD]: {
+        [POOL_INDEX.TASK]: { [DOCUMENT_TASK.id]: { rows: [described(KEPT, 2)] } },
       },
     },
-  );
+  });
 
   fakeAppBridge({
     requestAppState: () => Promise.resolve(structuredClone(document)),

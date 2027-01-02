@@ -24,7 +24,7 @@ const LOADING = "Loading your experiments";
 const roots: Root[] = [];
 
 function StartupWork(): null {
-  const { run } = stateWith({}, {});
+  const { run } = stateWith();
   useSessionReplay(run, { permitted: true, halted: false, accountId: "user-1" }, true, undefined);
 
   return null;

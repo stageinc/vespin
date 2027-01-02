@@ -53,13 +53,7 @@ type OperationClient<Table extends OperationTable, Failure, Requirements> = {
   ) => Effect.Effect<Table[Name]["output"]["Type"], Failure | OperationMismatch, Requirements>;
 };
 
-export function operationCall<
-  Kind extends AnsweredOnce["kind"],
-  Input,
-  Output,
-  Failure,
-  Requirements,
->(
+function operationCall<Kind extends AnsweredOnce["kind"], Input, Output, Failure, Requirements>(
   operation: AnsweredOnce & {
     readonly kind: Kind;
     readonly input?: Schema.Codec<Input, unknown> | undefined;

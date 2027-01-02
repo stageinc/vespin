@@ -42,6 +42,50 @@ it.effect(
 );
 
 it.effect(
+  "a credential quoted in an error, a message, a breadcrumb, or a log line is redacted before it is sent, its ids and paths kept",
+  () =>
+    Effect.gen(function* () {
+      const sentry = recordingSentry();
+      const apiKey = ["sk", "fixture0001"].join("-");
+      const bearer = ["fixture", "bearer"].join(".");
+      const grant = `${"fixture".repeat(6)}.tail`;
+
+      const kept =
+        "agent 1b480a3c-828f-4dee-b9e3-444eafa20fe3 at /workspace/acme/app/packages/service/src/index.ts";
+
+      const quoted = `${kept} refused ${apiKey} with Bearer ${bearer} at https://store.test/a?vercel-blob-signature=${grant}&b=1`;
+
+      const redacted = `${kept} refused [redacted] with [redacted] at https://store.test/a?vercel-blob-signature=[redacted]&b=1`;
+
+      yield* Effect.gen(function* () {
+        yield* Effect.sync(() =>
+          Sentry.withIsolationScope(() => {
+            Sentry.addBreadcrumb({ message: quoted });
+            Sentry.captureMessage(quoted);
+          }),
+        );
+        yield* Effect.logWarning(quoted);
+        yield* Effect.exit(Effect.withErrorReporting(Effect.fail(new TypeError(quoted))));
+      }).pipe(Effect.provide(Logger.layer([sentryLogger])), Effect.provide(sentry.layer));
+
+      const events = sentOfType(sentry.sent, "event").map((item) => JSON.parse(item.text));
+      const message = events.find((event) => event.message !== undefined);
+      const failure = events.find((event) => event.message === undefined);
+      const [logs] = sentOfType(sentry.sent, "log").map((item) => JSON.parse(item.text));
+
+      assert.deepEqual(
+        {
+          message: message.message,
+          breadcrumb: message.breadcrumbs[0].message,
+          exception: failure.exception.values[0].value,
+          log: logs.items[0].body,
+        },
+        { message: redacted, breadcrumb: redacted, exception: redacted, log: redacted },
+      );
+    }),
+);
+
+it.effect(
   "a request's address reaches Sentry with its query's values and its credentials redacted",
   () =>
     Effect.gen(function* () {

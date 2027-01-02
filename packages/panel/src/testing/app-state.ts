@@ -24,7 +24,7 @@ import {
 } from "@repo/host/app-state";
 import { AGENT_ACT_KIND, AUTOMATION_ACT_KIND, INTEGRATION_ACT_KIND } from "@repo/host/contract";
 import { deviceTurnsOf } from "@repo/host/fixture-device-turns";
-import { type ExperimentChoices, HOST_CAPABILITY, type HostCapability } from "@repo/settings";
+import { HOST_CAPABILITY, type HostCapability } from "@repo/settings";
 import { MICROPHONE_STATUS } from "@repo/settings/microphone";
 import { NOTIFICATIONS_STATUS } from "@repo/settings/settings-controls";
 import { appSettingsWire, settingsView } from "@repo/settings/testing";
@@ -79,7 +79,7 @@ function withCaseWorkspaces(view: TasksView): TasksView {
   };
 }
 
-function idleDocument(experiments: ExperimentChoices): AppStateSnapshot {
+function idleDocument(): AppStateSnapshot {
   return {
     version: 1,
     run: {
@@ -92,7 +92,7 @@ function idleDocument(experiments: ExperimentChoices): AppStateSnapshot {
       fixtureMode: false,
       accountRequired: false,
     },
-    settings: appSettingsWire(settingsView({ experiments })),
+    settings: appSettingsWire(settingsView()),
     account: {
       status: ACCOUNT_STATUS.SIGNED_IN,
       email: "dev@example.com",
@@ -130,11 +130,8 @@ export function deliveryOf(snapshot: AppStateSnapshot): AppStateDelivery {
   return { version, entries };
 }
 
-export function stateWith(
-  experiments: ExperimentChoices,
-  patch: Partial<ListedAppState>,
-): AppStateSnapshot {
-  return { ...idleDocument(experiments), ...patch };
+export function stateWith(patch: Partial<ListedAppState> = {}): AppStateSnapshot {
+  return { ...idleDocument(), ...patch };
 }
 
 export function signedInAs(account: {
@@ -142,16 +139,13 @@ export function signedInAs(account: {
   readonly email: string;
   readonly name: string;
 }): AppStateSnapshot {
-  const snapshot = idleDocument({});
+  const snapshot = idleDocument();
 
   return { ...snapshot, account: { ...snapshot.account, ...account } };
 }
 
-export function handState(
-  experiments: ExperimentChoices,
-  patch: Partial<ListedAppState> = {},
-): void {
-  handDocument(stateWith(experiments, patch));
+export function handState(patch: Partial<ListedAppState> = {}): void {
+  handDocument(stateWith(patch));
 }
 
 function handDocument(snapshot: AppStateSnapshot): void {
@@ -162,11 +156,8 @@ function handDocument(snapshot: AppStateSnapshot): void {
   });
 }
 
-export function writeExperiments(
-  experiments: ExperimentChoices,
-  patch: Partial<ListedAppState> = {},
-): void {
-  writeAppState(withAccountId(stateWith(experiments, patch)));
+export function writeStateWith(patch: Partial<ListedAppState> = {}): void {
+  writeAppState(withAccountId(stateWith(patch)));
 }
 
 export interface HostReadsHanded {
@@ -202,7 +193,7 @@ export function handHostReads(first: {
     ...fakeAppBridgeCalls(),
     requestAppState: async () => {
       const asked = version;
-      const snapshot = withAccountId(handed === undefined ? idleDocument({}) : await handed());
+      const snapshot = withAccountId(handed === undefined ? idleDocument() : await handed());
 
       if (snapshot.account.status === ACCOUNT_STATUS.SIGNED_IN && snapshot.account.id) {
         account = snapshot.account.id;
@@ -410,7 +401,7 @@ function heldForWorkspaces<Rows>(
   fakeAppBridge({
     ...fakeAppBridgeCalls(),
     requestAppState: async () => {
-      const snapshot = handed === undefined ? idleDocument({}) : await handed();
+      const snapshot = handed === undefined ? idleDocument() : await handed();
       version = Math.max(version, snapshot.version);
       const { account } = snapshot;
 

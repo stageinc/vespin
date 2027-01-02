@@ -17,7 +17,7 @@ afterEach(() => {
 test("the demo draws a GitHub account by its initials and opens the invite for Copy GitHub link, while other copies still copy", () => {
   const copied: string[] = [];
   const uninstall = fakeAppPlatform(copyingInto(copied));
-  const idle = stateWith({}, {});
+  const idle = stateWith();
 
   writeAppState({ ...idle, run: { ...idle.run, fixtureMode: true, ...PUBLIC_DEMO_RUN } });
 

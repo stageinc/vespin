@@ -11,6 +11,14 @@ env:
 - extendedWaitUntil:
     visible: "Chief of Staff|Weekly digest email"
     timeout: 30000
+- runFlow:
+    when:
+      true: ${FLOATING_TABS != 'true'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "home-usage-strip"
+          timeout: 15000
 - runFlow: subflows/account-settings.yaml
 - waitForAnimationToEnd
 - scrollUntilVisible:
@@ -76,6 +84,8 @@ env:
       - tapOn: "Done"
       - waitForAnimationToEnd
       - assertVisible: "Chief of Staff"
+      - assertNotVisible:
+          id: "home-usage-strip"
       - assertNotVisible:
           id: "home-tile-usage"
       - takeScreenshot: settings-usage-home-without

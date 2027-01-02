@@ -17,6 +17,8 @@ import {
   COMBOBOX_ITEM_LABEL,
   COMBOBOX_ITEM_LABEL_STACKED,
   COMBOBOX_ITEM_LEAD,
+  COMBOBOX_ITEM_NOTE,
+  COMBOBOX_ITEM_NOTED,
   COMBOBOX_ITEM_TALL,
   COMBOBOX_LIST,
 } from "../../shadcn/combobox.js";
@@ -67,6 +69,7 @@ export interface ComboboxOption {
   readonly before?: ReactNode;
   readonly detail?: ReactNode;
   readonly detailUnder?: boolean | undefined;
+  readonly below?: ReactNode;
   readonly replayMasked?: boolean | undefined;
   readonly detailWords?: string | undefined;
   readonly hint?: ReactNode;
@@ -142,6 +145,7 @@ export function ComboboxOptionItem({
         "ui-combobox-option",
         COMBOBOX_ITEM,
         under && COMBOBOX_ITEM_TALL,
+        option.below !== undefined && COMBOBOX_ITEM_NOTED,
         option.replayMasked === true && REPLAY_PRIVATE,
       )}
       style={place?.style}
@@ -171,6 +175,7 @@ export function ComboboxOptionItem({
           "ui-combobox-option-label",
           COMBOBOX_ITEM_LABEL,
           under && COMBOBOX_ITEM_LABEL_STACKED,
+          option.below !== undefined && "flex-1",
         )}
       >
         <OneLine words={Predicate.isString(option.label) ? undefined : option.words}>
@@ -233,6 +238,9 @@ export function ComboboxOptionItem({
           ) : null}
         </span>
       ) : null}
+      {option.below === undefined ? null : (
+        <span className={cn("ui-combobox-option-below", COMBOBOX_ITEM_NOTE)}>{option.below}</span>
+      )}
     </div>
   );
 }

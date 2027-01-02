@@ -18,8 +18,6 @@ import type { AppInboxItems } from "@repo/host/app-state";
 import { inboxItemAt } from "@repo/host/app-state-reads";
 import { heldValue } from "@repo/host/held-read";
 import {
-  CHOICE_BAR_LOOK,
-  ChoiceBar,
   COLLECTION_STATE,
   CollectionPage,
   type CollectionState,
@@ -30,6 +28,7 @@ import {
   SKELETON_KIND,
   Skeleton,
   STATUS_TONE,
+  TabBar,
   Toolbar,
 } from "@repo/ui";
 import { GLYPH } from "@repo/ui/icons";
@@ -123,15 +122,7 @@ function DraftsTabs({
     { value: DRAFTS_TAB.SENT, label: TAB_WORDS[DRAFTS_TAB.SENT] },
   ] as const;
 
-  return (
-    <ChoiceBar<DraftsTab>
-      label={WORDS.TABS}
-      items={tabs}
-      value={tab}
-      look={CHOICE_BAR_LOOK.UNDERLINE}
-      onChange={onTab}
-    />
-  );
+  return <TabBar<DraftsTab> label={WORDS.TABS} items={tabs} value={tab} onChange={onTab} />;
 }
 
 function DraftsHead({
@@ -414,7 +405,7 @@ export function DraftsPage({
             label={DRAFTS_AND_SENT_WORDS}
             subject={workspaceId}
             toolbar={<DraftsHead room={room} phoneStart={phoneStart} />}
-            filters={<DraftsTabs tab={tab} drafts={drafts} onTab={onTab} />}
+            tabs={<DraftsTabs tab={tab} drafts={drafts} onTab={onTab} />}
             state={tab === DRAFTS_TAB.DRAFTS ? COLLECTION_STATE.READY : sentState(sent)}
             loadingLabel={WORDS.READING_SENT}
             skeleton={<SentListSkeleton />}

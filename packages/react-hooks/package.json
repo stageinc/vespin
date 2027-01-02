@@ -1,0 +1,21 @@
+{
+  "name": "@repo/react-hooks",
+  "version": "0.24.0",
+  "private": true,
+  "type": "module",
+  "description": "React hooks both kits share",
+  "exports": {
+    "./use-async-action": "./src/use-async-action.js"
+  },
+  "scripts": {
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "react": ">=19"
+  }
+}

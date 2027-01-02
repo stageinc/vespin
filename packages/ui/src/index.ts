@@ -456,6 +456,8 @@ export * from "./components/sidebar/sidebar.js";
 
 export * from "./components/sidebar-card/sidebar-card.js";
 
+export * from "./components/sidebar-meters/sidebar-meters.js";
+
 export * from "./components/skeleton/skeleton.js";
 
 export * from "./components/slider/slider.js";
@@ -475,6 +477,8 @@ export * from "./components/subject-line/subject-line.js";
 export * from "./components/suggestion-card/suggestion-card.js";
 
 export * from "./components/switch/switch.js";
+
+export * from "./components/tab-bar/tab-bar.js";
 
 export * from "./components/tab-notice/tab-notice.js";
 

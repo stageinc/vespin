@@ -67,7 +67,7 @@ async function chipsOf(text: string) {
 }
 
 test("a GitHub comment or review link is a comment chip whose card names the pull request it is on", async () => {
-  handState({});
+  handState();
 
   expect(
     await chipsOf(`See ${PULL}#discussion_r1893, ${PULL}#pullrequestreview-7781, and ${PULL}.`),

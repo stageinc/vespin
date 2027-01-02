@@ -122,7 +122,7 @@ test.each([
   "a comment on $on names $names and asks the service for $to",
   async ({ subject, task = MANAGED, manager = MANAGER, shownBy, names, to }) => {
     const sent: unknown[] = [];
-    handState({});
+    handState();
     fakeActPort({
       [ACT_KIND.TASKS_COMMENT_START]: ({ start }) => {
         sent.push(start.to);

@@ -114,14 +114,11 @@ function Writing({
 
 async function writing(mentions: TaskMentionsValue | undefined): Promise<MentionNode[]> {
   quiet = fakeAppPlatform(QUIET_PANEL);
-  const idle = stateWith({}, {});
-  handState(
-    {},
-    {
-      account: signedInAs(ADA).account,
-      tasks: { ...idle.tasks, workspaces: [WORKSPACE], tasks: [TASK] },
-    },
-  );
+  const idle = stateWith();
+  handState({
+    account: signedInAs(ADA).account,
+    tasks: { ...idle.tasks, workspaces: [WORKSPACE], tasks: [TASK] },
+  });
   fakeActPort({});
   testQueryClientNow().setQueryData(customMcpServersQuery(ADA.id, WORKSPACE.id).queryKey, {
     servers: [

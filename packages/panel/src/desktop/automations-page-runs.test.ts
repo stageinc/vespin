@@ -126,7 +126,8 @@ test("a proposal made into a webhook shows its secret, with nothing left to save
     { proposal: "proposal-1", trigger: { kind: AUTOMATION_TRIGGER.WEBHOOK } },
   ]);
   expect(copyFieldValue(document.body, "secret")?.textContent).toBe(MADE_SECRET);
-  expect(page.textContent).not.toContain("Unsaved changes");
+  expect(barActs(page)).toContain("Run now");
+  expect(barActs(page)).not.toContain("Save");
 });
 
 test("a new secret, asked for first, is shown once on the page that asked, and is gone once the page is left", async () => {
@@ -733,6 +734,50 @@ const barActs = (page: HTMLElement) =>
   [...page.querySelectorAll<HTMLElement>(".automation-editor-screen .ui-toolbar button")].map(
     (each) => each.getAttribute("aria-label") ?? each.textContent,
   );
+
+const titleSwitch = (page: HTMLElement) =>
+  page.querySelector<HTMLElement>(".ui-page-header [role=switch]");
+
+test("a wide editor's bar offers Save only while there are changes to save", async () => {
+  const page = mountPages({ kind: AUTOMATIONS_PAGE.EDIT, automationId: SWEEP.id });
+  await settle();
+  const atRest = ["Automations", "Run now", "Automation actions", "Hide runs"];
+  expect(barActs(page)).toEqual(atRest);
+  expect(page.querySelector(".automation-editor-status")).toBeNull();
+
+  type(nameField(page), "Morning sweep");
+  expect(barActs(page)).toEqual(atRest.toSpliced(1, 0, "Save"));
+  expect(page.querySelector(".automation-editor-status")).toBeNull();
+
+  act(() => button("Save").click());
+  expect(barActs(page)).toEqual(atRest.toSpliced(1, 0, "Saving"));
+  expect(page.querySelector(".automation-editor-status")?.textContent).toBe("Saving");
+  await settle();
+  expect(world.changes).toEqual([{ automationId: SWEEP.id, change: { name: "Morning sweep" } }]);
+  expect(barActs(page)).toEqual(atRest);
+  expect(page.querySelector(".automation-editor-status")).toBeNull();
+});
+
+test("a wide editor turns its automation off from beside its name, leaving nothing to save", async () => {
+  const page = mountPages({ kind: AUTOMATIONS_PAGE.EDIT, automationId: SWEEP.id });
+  await settle();
+  expect(titleSwitch(page)?.getAttribute("aria-checked")).toBe("true");
+
+  act(() => titleSwitch(page)?.click());
+  await settle();
+
+  expect(world.changes).toEqual([{ automationId: SWEEP.id, change: { enabled: false } }]);
+  expect(titleSwitch(page)?.getAttribute("aria-checked")).toBe("false");
+  expect(barActs(page)).not.toContain("Save");
+});
+
+test("a new automation's bar offers Create automation, with nothing yet to turn on", async () => {
+  const page = mountPages({ kind: AUTOMATIONS_PAGE.NEW });
+  await settle();
+
+  expect(barActs(page)).toEqual(["Automations", "Create automation", "Hide runs"]);
+  expect(titleSwitch(page)).toBeNull();
+});
 
 test("a phone's editor bar holds only Back and Save, which returns to the read-only page", async () => {
   const page = mountPages(...NARROW_LIST);
