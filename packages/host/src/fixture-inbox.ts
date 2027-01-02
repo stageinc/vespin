@@ -461,7 +461,7 @@ export {
 } from "./fixture-usage-limit-agent.js";
 
 export {
-  forAgentsOver,
+  pausedOver,
   removedOver,
   renamedOver,
   reorderedOver,

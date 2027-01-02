@@ -114,6 +114,7 @@ const providerKeySummarySchema = EffectSchema.Struct({
   position: EffectSchema.optionalKey(countedNumber),
   label: EffectSchema.optionalKey(EffectSchema.String),
   baseUrl: EffectSchema.optionalKey(EffectSchema.String),
+  paused: EffectSchema.optionalKey(EffectSchema.Boolean),
   forAgents: EffectSchema.optionalKey(EffectSchema.Boolean),
 });
 
@@ -435,13 +436,30 @@ export const subscriptionOrderRequestSchema = EffectSchema.Struct({
   ),
 });
 
-export const providerKeyForAgentsRequestSchema = EffectSchema.Struct({
+const pausedKeyFields = {
   ...keysWorkspaceField,
   provider: providerSchema,
   kind: providerKeyKindSchema,
   subscriptionId: EffectSchema.optionalKey(subscriptionIdSchema),
-  forAgents: EffectSchema.Boolean,
+};
+
+export const providerKeyPausedRequestSchema = EffectSchema.Struct({
+  ...pausedKeyFields,
+  paused: EffectSchema.Boolean,
 });
+
+export const providerKeyPausedInputSchema = EffectSchema.Union([
+  providerKeyPausedRequestSchema,
+  EffectSchema.Struct({ ...pausedKeyFields, forAgents: EffectSchema.Boolean }).pipe(
+    EffectSchema.decodeTo(
+      providerKeyPausedRequestSchema,
+      SchemaTransformation.transform({
+        decode: ({ forAgents, ...key }) => ({ ...key, paused: !forAgents }),
+        encode: ({ paused, ...key }) => ({ ...key, forAgents: !paused }),
+      }),
+    ),
+  ),
+]);
 
 export const CHATGPT_DEVICE_LOGIN = {
   PENDING: "pending",

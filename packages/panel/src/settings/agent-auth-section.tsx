@@ -994,20 +994,20 @@ interface Pausing {
 }
 
 function usePausing(credential: ProviderKeySummary, kind: ProviderKeyKind, name: string): Pausing {
-  const turning = useMutation(actMutation(ACT_KIND.PROVIDER_KEY_FOR_AGENTS));
+  const turning = useMutation(actMutation(ACT_KIND.PROVIDER_KEY_PAUSE));
   const workspaceId = useKeysWorkspace();
-  const active = credential.forAgents !== false;
+  const active = credential.paused !== true;
 
   const write = rowWrite(turning, {
-    ask: (forAgents: boolean) => ({
+    ask: (on: boolean) => ({
       provider: credential.provider,
       kind,
       ...(credential.id === undefined ? undefined : { subscriptionId: credential.id }),
-      forAgents,
+      paused: !on,
       workspaceId,
     }),
     refused: (answer) => ("failure" in answer ? WORDS.PAUSE_FAILED : undefined),
-    drawn: ({ forAgents }) => forAgents,
+    drawn: ({ paused }) => !paused,
   });
 
   useSettledWrite(write, active);

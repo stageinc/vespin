@@ -749,11 +749,11 @@ test.each([
       statusAt: 1,
     };
 
-    const state = (forAgents?: boolean) => ({
+    const state = (paused?: boolean) => ({
       account: signedInAs(ACCOUNT).account,
       [LIVE_READ.PROVIDER_KEYS]: {
         [ACCOUNT.id]: inShown({
-          rows: rows(forAgents === undefined ? row : { ...row, forAgents }),
+          rows: rows(paused === undefined ? row : { ...row, paused }),
         }),
       },
     });
@@ -764,7 +764,7 @@ test.each([
 
     fakeActs({
       act: (request: AnyAct): Promise<FakeActAnswer> => {
-        if (request.kind !== ACT_KIND.PROVIDER_KEY_FOR_AGENTS)
+        if (request.kind !== ACT_KIND.PROVIDER_KEY_PAUSE)
           return Promise.resolve({ status: FAKE_ANSWER.DONE, value: undefined });
 
         sent.push(request);
@@ -772,11 +772,11 @@ test.each([
         if (failing)
           return Promise.resolve({ status: FAKE_ANSWER.DONE, value: { failure: "unanswered" } });
 
-        const { forAgents } = request.payload;
+        const { paused } = request.payload;
 
-        if (landing) writeExperiments({}, state(forAgents));
+        if (landing) writeExperiments({}, state(paused));
 
-        return Promise.resolve({ status: FAKE_ANSWER.DONE, value: rows({ ...row, forAgents }) });
+        return Promise.resolve({ status: FAKE_ANSWER.DONE, value: rows({ ...row, paused }) });
       },
     });
     handState({}, state());
@@ -803,13 +803,13 @@ test.each([
         ["Reconnect", "Replace key"].includes(each.textContent ?? ""),
       ).length;
 
-    const turned = (forAgents: boolean) => ({
-      kind: ACT_KIND.PROVIDER_KEY_FOR_AGENTS,
+    const turned = (paused: boolean) => ({
+      kind: ACT_KIND.PROVIDER_KEY_PAUSE,
       payload: {
         provider: PROVIDER_KEY_PROVIDER.OPENAI,
         kind,
         subscriptionId: "credential",
-        forAgents,
+        paused,
         workspaceId: SHOWN_WORKSPACE,
       },
     });
@@ -823,13 +823,13 @@ test.each([
 
     await act(async () => toggle.click());
     await vi.waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
-    expect(sent).toEqual([turned(false), turned(true)]);
+    expect(sent).toEqual([turned(true), turned(false)]);
 
     landing = false;
     await act(async () => toggle.click());
     await vi.waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
     await act(async () => toggle.click());
-    expect(sent.slice(2)).toEqual([turned(false), turned(true)]);
+    expect(sent.slice(2)).toEqual([turned(true), turned(false)]);
     await vi.waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
 
     failing = true;

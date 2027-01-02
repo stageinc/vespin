@@ -224,11 +224,11 @@ it.effect("a pause turns the one key it names at once, and back where the servic
     yield* keysFollowed(acts, "workspace-a");
 
     const pause = yield* Effect.forkChild(
-      acts.PROVIDER_KEY_FOR_AGENTS({
+      acts.PROVIDER_KEY_PAUSE({
         provider: ANTHROPIC,
         kind: PROVIDER_KEY_KIND.API_KEY,
         subscriptionId: "second",
-        forAgents: false,
+        paused: true,
         workspaceId: "workspace-a",
       }),
     );
@@ -239,7 +239,7 @@ it.effect("a pause turns the one key it names at once, and back where the servic
     yield* Fiber.join(pause);
 
     expect(heldRows(whilePausing, "workspace-a")).toEqual({
-      keys: [kept[0], { ...kept[1], forAgents: false }],
+      keys: [kept[0], { ...kept[1], paused: true }],
     });
     expect(heldRows(providerKeys().at(-1), "workspace-a")).toEqual({ keys: kept });
   }),
@@ -262,7 +262,7 @@ it.effect(
       vi.spyOn(client, "setProviderKeyForAgents").mockImplementation((turn) =>
         Effect.gen(function* () {
           kept = kept.map((key) =>
-            key.id === turn.subscriptionId ? { ...key, forAgents: turn.forAgents } : key,
+            key.id === turn.subscriptionId ? { ...key, paused: turn.paused } : key,
           );
           const answer = { keys: kept };
 
@@ -279,11 +279,11 @@ it.effect(
         id: string,
       ) =>
         Effect.forkChild(
-          acts.PROVIDER_KEY_FOR_AGENTS({
+          acts.PROVIDER_KEY_PAUSE({
             provider,
             kind: PROVIDER_KEY_KIND.API_KEY,
             subscriptionId: id,
-            forAgents: false,
+            paused: true,
             workspaceId: "workspace-a",
           }),
         );
@@ -299,8 +299,8 @@ it.effect(
 
       const paused = {
         keys: [
-          { id: "claude", forAgents: false },
-          { id: "codex", forAgents: false },
+          { id: "claude", paused: true },
+          { id: "codex", paused: true },
         ],
       };
 

@@ -25,7 +25,7 @@ import {
   memorySaveAnswerViewSchema,
   memorySaveParamsSchema,
   planUsageRefreshParamsSchema,
-  providerKeyForAgentsParamsSchema,
+  providerKeyPausedParamsSchema,
   providerKeyRemoveParamsSchema,
   providerKeyResetCreditParamsSchema,
   providerKeySaveParamsSchema,
@@ -133,8 +133,8 @@ export const ACCOUNT_ASK_ACTS = declaredActs({
     door: ACT.REMOTE_WORK,
     unanswered: UNANSWERED,
   }),
-  PROVIDER_KEY_FOR_AGENTS: hostAct({
-    input: providerKeyForAgentsParamsSchema,
+  PROVIDER_KEY_PAUSE: hostAct({
+    input: providerKeyPausedParamsSchema,
     output: providerKeysAnswerViewSchema,
     refusal: "Couldn't pause or resume this on this system.",
     panelOnly: true,

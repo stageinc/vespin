@@ -7,7 +7,7 @@ import type {
   GitHubTokenAnswerView,
   GitHubTokenSaveParams,
   MemorySaveParams,
-  ProviderKeyForAgentsParams,
+  ProviderKeyPausedParams,
   ProviderKeyRemoveParams,
   ProviderKeySaveParams,
   ProviderKeysAnswerView,
@@ -106,7 +106,7 @@ import {
   githubTokenSaved,
   heldToAccount,
   PROVIDER_KEYS_KIND,
-  providerKeyForAgentsSet,
+  providerKeyPausedSet,
   providerKeyRemoved,
   providerKeySaved,
   subscriptionRenamed,
@@ -727,7 +727,7 @@ function actsOf(
   const rename = (label: SubscriptionLabelParams) =>
     keysWritten(label, (sent) => asked(client.renameSubscription(sent)));
 
-  const setForAgents = (turn: ProviderKeyForAgentsParams) =>
+  const setPaused = (turn: ProviderKeyPausedParams) =>
     keysWritten(turn, (sent) => asked(client.setProviderKeyForAgents(sent)));
 
   const tokenSave = (save: GitHubTokenSaveParams) =>
@@ -756,7 +756,7 @@ function actsOf(
     SUBSCRIPTION_RENAME: instantly(subscriptionRenamed(rename), SIGNED_OUT_SINCE),
     SUBSCRIPTION_STOP_AT: (stopAt) =>
       keysWritten(stopAt, (sent) => asked(client.setSubscriptionStopAt(sent))),
-    PROVIDER_KEY_FOR_AGENTS: instantly(providerKeyForAgentsSet(setForAgents), SIGNED_OUT_SINCE),
+    PROVIDER_KEY_PAUSE: instantly(providerKeyPausedSet(setPaused), SIGNED_OUT_SINCE),
     SUBSCRIPTIONS_REORDER: instantly(subscriptionsReordered(reorder), SIGNED_OUT_SINCE),
     CHATGPT_DEVICE_START: (start) =>
       Effect.tap(asked(client.startChatGptDeviceLogin(start)), (answer) =>

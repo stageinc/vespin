@@ -1,7 +1,7 @@
 import type {
   GitHubTokenAnswerView,
   GitHubTokenSaveParams,
-  ProviderKeyForAgentsParams,
+  ProviderKeyPausedParams,
   ProviderKeyRemoveParams,
   ProviderKeySaveParams,
   ProviderKeysAnswerView,
@@ -340,10 +340,10 @@ export function subscriptionRenamed(
   };
 }
 
-export function forAgentsOver(turn: ProviderKeyForAgentsParams): FetchedChange<AppProviderKeyList> {
+export function pausedOver(turn: ProviderKeyPausedParams): FetchedChange<AppProviderKeyList> {
   const turned = <Row extends ProviderKeySummary>(row: Row): Row =>
     row.provider === turn.provider && row.id === turn.subscriptionId
-      ? { ...row, forAgents: turn.forAgents }
+      ? { ...row, paused: turn.paused }
       : row;
 
   return (rows) => ({
@@ -353,17 +353,17 @@ export function forAgentsOver(turn: ProviderKeyForAgentsParams): FetchedChange<A
   });
 }
 
-export function providerKeyForAgentsSet(
-  send: (turn: InWorkspace<ProviderKeyForAgentsParams>) => Effect.Effect<ProviderKeysAnswerView>,
+export function providerKeyPausedSet(
+  send: (turn: InWorkspace<ProviderKeyPausedParams>) => Effect.Effect<ProviderKeysAnswerView>,
 ): KeyedFetchedWrite<
   AppProviderKeyList,
-  InWorkspace<ProviderKeyForAgentsParams>,
+  InWorkspace<ProviderKeyPausedParams>,
   ProviderKeysAnswerView
 > {
   return {
     kind: PROVIDER_KEYS_KIND,
     keys: (turn) => [turn.provider, turn.workspaceId],
-    change: (turn) => ({ key: turn.workspaceId, change: forAgentsOver(turn) }),
+    change: (turn) => ({ key: turn.workspaceId, change: pausedOver(turn) }),
     send: (turn) => Effect.map(send(turn), keysAnswered),
   };
 }

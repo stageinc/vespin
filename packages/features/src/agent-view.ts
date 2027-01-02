@@ -88,8 +88,8 @@ import {
   geminiPlanLoginStartRequestSchema,
   PROVIDER_KEY_PROVIDER,
   planUsageRefreshRequestSchema,
-  providerKeyForAgentsRequestSchema,
   providerKeyKindSchema,
+  providerKeyPausedRequestSchema,
   providerKeyResetCreditRequestSchema,
   providerKeySaveInWorkspaceSchema,
   providerKeyScopeSchema,
@@ -519,9 +519,9 @@ export const subscriptionStopAtParamsSchema = inWorkspace(subscriptionStopAtRequ
 
 export type SubscriptionStopAtParams = typeof subscriptionStopAtParamsSchema.Type;
 
-export const providerKeyForAgentsParamsSchema = inWorkspace(providerKeyForAgentsRequestSchema);
+export const providerKeyPausedParamsSchema = inWorkspace(providerKeyPausedRequestSchema);
 
-export type ProviderKeyForAgentsParams = typeof providerKeyForAgentsParamsSchema.Type;
+export type ProviderKeyPausedParams = typeof providerKeyPausedParamsSchema.Type;
 
 export const subscriptionOrderParamsSchema = inWorkspace(subscriptionOrderRequestSchema);
 
