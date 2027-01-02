@@ -1,5 +1,5 @@
 import type { RunnerTrace } from "@repo/agent-runner/protocol";
-import { redactCredentials } from "@repo/features/credential-redaction";
+import { redactCredentialsKeepingPaths } from "@repo/features/credential-redaction";
 import {
   scrubbedAttributes,
   scrubbedQueryParams,
@@ -277,7 +277,7 @@ function dropAnsweredToolRefusals(event: ErrorEvent, hint: EventHint): ErrorEven
 }
 
 function scrubbedText(text: string): string {
-  return redactCredentials(withoutPresignedGrants(text));
+  return redactCredentialsKeepingPaths(withoutPresignedGrants(text));
 }
 
 function scrubbedEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent {

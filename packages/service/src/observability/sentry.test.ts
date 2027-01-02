@@ -42,17 +42,20 @@ it.effect(
 );
 
 it.effect(
-  "a credential quoted in an error, a message, a breadcrumb, or a log line is redacted before it is sent",
+  "a credential quoted in an error, a message, a breadcrumb, or a log line is redacted before it is sent, its ids and paths kept",
   () =>
     Effect.gen(function* () {
       const sentry = recordingSentry();
       const apiKey = ["sk", "fixture0001"].join("-");
       const bearer = ["fixture", "bearer"].join(".");
       const grant = `${"fixture".repeat(6)}.tail`;
-      const quoted = `refused ${apiKey} with Bearer ${bearer} at https://store.test/a?vercel-blob-signature=${grant}&b=1`;
 
-      const redacted =
-        "refused [redacted] with [redacted] at https://store.test/a?vercel-blob-signature=[redacted]&b=1";
+      const kept =
+        "agent 1b480a3c-828f-4dee-b9e3-444eafa20fe3 at /workspace/acme/app/packages/service/src/index.ts";
+
+      const quoted = `${kept} refused ${apiKey} with Bearer ${bearer} at https://store.test/a?vercel-blob-signature=${grant}&b=1`;
+
+      const redacted = `${kept} refused [redacted] with [redacted] at https://store.test/a?vercel-blob-signature=[redacted]&b=1`;
 
       yield* Effect.gen(function* () {
         yield* Effect.sync(() =>
