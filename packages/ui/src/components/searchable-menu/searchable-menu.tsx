@@ -70,6 +70,7 @@ export interface MenuRow {
   terms?: readonly string[];
   detail?: React.ReactNode;
   detailUnder?: boolean | undefined;
+  below?: React.ReactNode;
   section?: string | undefined;
   ruled?: boolean | undefined;
   keys?: ShortcutKeys | undefined;
@@ -408,6 +409,7 @@ export function menuOptionGroups(
       detail: rowWords(row, unmasked, row.detail),
       detailWords: Predicate.isString(row.detail) ? row.detail : undefined,
       detailUnder: row.detailUnder,
+      below: rowWords(row, unmasked, row.below),
       hint: rowWords(row, unmasked, rowHint(row)),
       replayMasked: row.replayMasked,
       disabled: row.disabled !== undefined,

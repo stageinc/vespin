@@ -8,6 +8,9 @@
   "references": [
     {
       "path": "../brand"
+    },
+    {
+      "path": "../react-hooks"
     }
   ]
 }

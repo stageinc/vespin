@@ -1,6 +1,7 @@
 import type {
   GitHubTokenAnswerView,
   GitHubTokenSaveParams,
+  ProviderKeyPausedParams,
   ProviderKeyRemoveParams,
   ProviderKeySaveParams,
   ProviderKeysAnswerView,
@@ -336,6 +337,34 @@ export function subscriptionRenamed(
     keys: (rename) => [rename.provider],
     change: (rename) => ({ key: rename.workspaceId, change: renamedOver(rename) }),
     send: (rename) => Effect.map(send(rename), keysAnswered),
+  };
+}
+
+export function pausedOver(turn: ProviderKeyPausedParams): FetchedChange<AppProviderKeyList> {
+  const turned = <Row extends ProviderKeySummary>(row: Row): Row =>
+    row.provider === turn.provider && row.id === turn.subscriptionId
+      ? { ...row, paused: turn.paused }
+      : row;
+
+  return (rows) => ({
+    ...rows,
+    keys: rows.keys.map(turned),
+    ...(rows.subscriptions !== undefined && { subscriptions: rows.subscriptions.map(turned) }),
+  });
+}
+
+export function providerKeyPausedSet(
+  send: (turn: InWorkspace<ProviderKeyPausedParams>) => Effect.Effect<ProviderKeysAnswerView>,
+): KeyedFetchedWrite<
+  AppProviderKeyList,
+  InWorkspace<ProviderKeyPausedParams>,
+  ProviderKeysAnswerView
+> {
+  return {
+    kind: PROVIDER_KEYS_KIND,
+    keys: (turn) => [turn.provider, turn.workspaceId],
+    change: (turn) => ({ key: turn.workspaceId, change: pausedOver(turn) }),
+    send: (turn) => Effect.map(send(turn), keysAnswered),
   };
 }
 

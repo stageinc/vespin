@@ -11,6 +11,7 @@ import { wholeWordsHint } from "../tooltip/hint.js";
 export const PANE_BAR_FRAME = {
   RULED: "ruled",
   BARE: "bare",
+  TABS: "tabs",
 } as const;
 
 export type PaneBarFrame = (typeof PANE_BAR_FRAME)[keyof typeof PANE_BAR_FRAME];
@@ -20,6 +21,8 @@ const BAR = {
     "ui-pane-bar box-border flex min-h-pane-bar min-w-0 flex-none items-center gap-control-gap border-b border-border px-list-inset py-tight-gap font-sans text-caption text-muted-foreground",
   [PANE_BAR_FRAME.BARE]:
     "ui-pane-bar-bare flex min-w-0 flex-auto items-center gap-control-gap font-sans text-caption text-muted-foreground",
+  [PANE_BAR_FRAME.TABS]:
+    "ui-pane-bar ui-tab-bar box-border flex min-h-tab-bar min-w-0 flex-none items-stretch gap-control-gap border-b border-border ps-tab-bar-inset pe-list-inset pt-tight-gap pb-0 font-sans text-caption text-muted-foreground",
 } as const satisfies Record<PaneBarFrame, string>;
 
 export const PANE_BAR_SIZE = {
@@ -41,7 +44,9 @@ const START = "ui-pane-bar-start flex flex-none items-center";
 
 const END = "ui-pane-bar-end flex flex-none items-center";
 const MARK = "ui-pane-bar-mark flex flex-none items-center [&>svg]:size-control-icon";
-const MIDDLE = "ui-pane-bar-middle flex min-w-0 flex-auto items-center gap-control-gap";
+
+const MIDDLE =
+  "ui-pane-bar-middle flex min-w-0 flex-auto items-center gap-control-gap [.ui-tab-bar>&]:items-stretch";
 
 const ACTIONS = "ui-pane-bar-actions ml-auto flex flex-none items-center gap-tight-gap";
 

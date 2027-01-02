@@ -55,7 +55,7 @@ import { COPY_BAR_PADDING, CopyPress } from "./copy-press.js";
 import { DiagramBlock, DiagramRenderer } from "./diagram.js";
 import { type ExcerptRow, excerptGutter, excerptRowHeard } from "./diff-excerpt-model.js";
 import { DraftCard } from "./draft-card.js";
-import { ENTITY_GLYPH } from "./entity-glyph.js";
+import { entityGlyph } from "./entity-glyph.js";
 import { FileChip } from "./file-chip.js";
 import { ALERT_GLYPH, GLYPH, glyphSymbol } from "./glyph.js";
 import {
@@ -458,7 +458,7 @@ function useDrawnChip(chip: MarkdownChip, drawing: Drawing) {
     lead: (size: number) =>
       mark === undefined ? (
         <ChipSymbol
-          glyph={closed ? GLYPH.CLOSED_CHIP : (standing?.glyph ?? ENTITY_GLYPH[chip.entity])}
+          glyph={closed ? GLYPH.CLOSED_CHIP : (standing?.glyph ?? entityGlyph(chip.entity))}
           size={size}
           color={standing === undefined ? colors.TEXT_MUTED : toneColor(colors, standing.tone)}
         />

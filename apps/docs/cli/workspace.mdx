@@ -1034,7 +1034,7 @@ vespin keys remove anthropic --plan --yes
 
 ## vespin keys for-agents
 
-Turn whether your plan pays for your coding agents by default on or off
+Turn whether your plan pays for your coding agents on or off
 
 ```sh
 vespin keys for-agents [flags] <provider> <on|off>
@@ -1043,13 +1043,13 @@ vespin keys for-agents [flags] <provider> <on|off>
 | Argument or flag | What it does |
 | --- | --- |
 | `provider choice` | anthropic, openai, google, or cursor |
-| `on\|off choice` | on to pay for your coding agents with the plan by default, off not to |
+| `on\|off choice` | on to let your coding agents run on the plan, off to pause it |
 | `--id string` | Which one, by the id keys list prints, where several are set (default: the first) |
 
 ```sh
-# Run agents on your Claude plan
+# Let agents run on your Claude plan
 vespin keys for-agents anthropic on
 
-# Stop defaulting to ChatGPT
+# Pause your ChatGPT plan
 vespin keys for-agents openai off
 ```

@@ -75,15 +75,12 @@ async function draw(element: ReactElement): Promise<readonly AnyAct[]> {
       return new Promise(() => {});
     },
   });
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      [LIVE_READ.PROVIDER_KEYS]: {
-        [ACCOUNT.id]: inShown({ rows: { keys: [], subscriptions: [CLAUDE, CHATGPT] } }),
-      },
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    [LIVE_READ.PROVIDER_KEYS]: {
+      [ACCOUNT.id]: inShown({ rows: { keys: [], subscriptions: [CLAUDE, CHATGPT] } }),
     },
-  );
+  });
 
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await redraw(element);

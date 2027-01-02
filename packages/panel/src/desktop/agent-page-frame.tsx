@@ -7,17 +7,15 @@ import { SURFACE_KIND } from "@repo/features/surface-open";
 import { loadingWords } from "@repo/features/words";
 import {
   CallButton,
-  CHOICE_BAR_LOOK,
-  ChoiceBar,
   type ChoiceItem,
   type CountPart,
   DeveloperMark,
   FILL_ELEMENT,
   Fill,
   MoreButton,
-  PaneBar,
   SKELETON_KIND,
   Skeleton,
+  TabBar,
   Toolbar,
 } from "@repo/ui";
 import { GLYPH } from "@repo/ui/icons";
@@ -118,17 +116,12 @@ function ManagerPageSkeleton({ back }: { back: React.ReactNode | undefined }): R
               </>
             }
           />
-          <PaneBar
-            middle={
-              <ChoiceBar
-                label={MANAGER_VIEWS_LABEL}
-                items={managerViews(NO_COUNTS)}
-                value={MANAGER_VIEW.MESSAGES}
-                look={CHOICE_BAR_LOOK.UNDERLINE}
-                disabled
-                onChange={holdView}
-              />
-            }
+          <TabBar
+            label={MANAGER_VIEWS_LABEL}
+            items={managerViews(NO_COUNTS)}
+            value={MANAGER_VIEW.MESSAGES}
+            disabled
+            onChange={holdView}
           />
         </>
       ) : (

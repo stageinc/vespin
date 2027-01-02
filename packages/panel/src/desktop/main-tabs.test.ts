@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 function topbar() {
-  writeAppState(stateWith({}, {}));
+  writeAppState(stateWith());
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   roots.push(root);

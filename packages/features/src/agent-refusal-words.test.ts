@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   callRefusalWords,
   keptRefusedAgent,
+  messageFailureWords,
   messageRefusalWords,
   startFailureWords,
   startRefusalWords,
@@ -96,5 +97,16 @@ describe("a refused agent kept across deliveries", () => {
     const built = { ...held, taskId: "task-2" };
 
     expect(keptRefusedAgent(held, built)).toBe(built);
+  });
+});
+
+describe("messageFailureWords", () => {
+  it("says Vespin was not reached only when nothing answered", () => {
+    expect(messageFailureWords(AGENT_CALL_FAILURE.UNANSWERED)).toBe(
+      "Couldn't reach Vespin. Try again.",
+    );
+    expect(messageFailureWords(AGENT_CALL_FAILURE.PERMISSION_MODE_REFUSED)).toBe(
+      "The message could not be sent. Try again.",
+    );
   });
 });

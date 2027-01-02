@@ -63,11 +63,9 @@ import {
 } from "@repo/features/automation-editor-words";
 import { type AutomationPresetName, automationPreset } from "@repo/features/automation-presets";
 import { readSchedule, SCHEDULE_REFUSAL } from "@repo/features/automation-schedule";
-import {
-  AUTOMATION_CALL_FAILURE,
-  type AutomationChangeParams,
-  type AutomationCreateParams,
-  type AutomationView,
+import type {
+  AutomationChangeParams,
+  AutomationCreateParams,
 } from "@repo/features/automation-view";
 import {
   AUTOMATION_SCOPE,
@@ -671,7 +669,7 @@ const SCHEDULED_ROWS = {
 
 const SKELETON_NAME = { TITLE: "160px" } as const;
 
-const SKELETON_ACTS = { STATUS: "34px", RUN_NOW: "100px", SAVE: "56px" } as const;
+const SKELETON_ACTS = { RUN_NOW: "100px", SAVE: "56px" } as const;
 
 const ICON_PRESS_WIDTH = "var(--ui-control-height)";
 
@@ -799,10 +797,6 @@ function EditorToolbarFrame({
   );
 }
 
-function EditorStatus({ children }: { children: ReactNode }): React.JSX.Element {
-  return <span className="automation-editor-status whitespace-nowrap">{children}</span>;
-}
-
 interface RunsControl {
   readonly shown: boolean;
   readonly screen: string | undefined;
@@ -839,7 +833,6 @@ function EditorToolbar({
   backName,
   onBack,
   onSave,
-  onToggle,
   onDelete,
   running,
   onRunNow,
@@ -854,7 +847,6 @@ function EditorToolbar({
   backName: string | undefined;
   onBack: () => void;
   onSave: () => void;
-  onToggle: (enabled: boolean) => Promise<AutomationWriteAnswer>;
   onDelete: () => void;
   running: boolean;
   onRunNow: () => void;
@@ -863,14 +855,7 @@ function EditorToolbar({
 }): React.JSX.Element {
   const runsLabel = runs.shown ? "Hide runs" : "Show runs";
 
-  const status =
-    automation === undefined
-      ? "Not created yet"
-      : saving
-        ? "Saving"
-        : dirty
-          ? "Unsaved changes"
-          : "Saved";
+  const status = automation === undefined ? "Not created yet" : saving ? "Saving" : undefined;
 
   const save = (
     <Button
@@ -878,7 +863,7 @@ function EditorToolbar({
       busy={saving}
       busyLabel="Saving"
       succeeded={!saveRefused}
-      disabled={!(automation === undefined || dirty)}
+      disabled={!dirty}
       onClick={onSave}
     >
       {automation !== undefined ? "Save" : narrow ? "Create" : "Create automation"}
@@ -899,11 +884,14 @@ function EditorToolbar({
 
   return (
     <EditorToolbarFrame pickUp={pickUp} onBack={onBack}>
-      <EditorStatus>
-        <Text variant={TEXT_VARIANT.CAPTION} tone={TEXT_TONE.MUTED} as={TEXT_ELEMENT.SPAN}>
-          {status}
-        </Text>
-      </EditorStatus>
+      {status === undefined ? null : (
+        <span className="automation-editor-status whitespace-nowrap">
+          <Text variant={TEXT_VARIANT.CAPTION} tone={TEXT_TONE.MUTED} as={TEXT_ELEMENT.SPAN}>
+            {status}
+          </Text>
+        </span>
+      )}
+      {dirty || saving ? save : null}
       {automation === undefined ? null : (
         <FoldingButton
           label="Run now"
@@ -914,12 +902,8 @@ function EditorToolbar({
           onClick={onRunNow}
         />
       )}
-      {save}
       {automation === undefined ? null : (
-        <>
-          <AutomationSwitch automation={automation} write={onToggle} />
-          <AutomationActions automation={automation} onDelete={onDelete} />
-        </>
+        <AutomationActions automation={automation} onDelete={onDelete} />
       )}
       {runs.screen === undefined ? (
         <Tooltip label={runsLabel} keys={commandKeys(APP_COMMAND.TOGGLE_SIDE_PANEL)} fixedCopy>
@@ -2317,6 +2301,7 @@ export function AutomationPageFrame({
   hidden,
   subject,
   title,
+  actions,
   toolbar,
   setup,
   beside,
@@ -2327,6 +2312,7 @@ export function AutomationPageFrame({
   hidden?: boolean | undefined;
   subject?: string | undefined;
   title: ReactNode;
+  actions?: ReactNode;
   toolbar: (pickUp: ToolbarPickUp) => ReactNode;
   setup: ReactNode;
   beside: ReactNode;
@@ -2339,7 +2325,13 @@ export function AutomationPageFrame({
       <Fill className="automation-editor-screen [&[hidden]]:hidden" hidden={hidden}>
         {toolbar(pickUp)}
         <div ref={layoutRef} className="automation-editor-layout relative flex min-h-0 flex-1">
-          <DetailPage frame={PAGE_FRAME.PAGE} title={title} onPickUp={setPickUp} subject={subject}>
+          <DetailPage
+            frame={PAGE_FRAME.PAGE}
+            title={title}
+            actions={actions}
+            onPickUp={setPickUp}
+            subject={subject}
+          >
             {setup}
           </DetailPage>
           {beside}
@@ -2407,14 +2399,7 @@ function EditorSkeleton({ offersOwner }: { offersOwner: boolean }): React.JSX.El
 function EditorActsSkeleton(): React.JSX.Element {
   return (
     <>
-      <EditorStatus>
-        <Text variant={TEXT_VARIANT.CAPTION} as={TEXT_ELEMENT.SPAN}>
-          <Skeleton width={SKELETON_ACTS.STATUS} />
-        </Text>
-      </EditorStatus>
       <Skeleton kind={SKELETON_KIND.CONTROL} width={SKELETON_ACTS.RUN_NOW} />
-      <Skeleton kind={SKELETON_KIND.CONTROL} width={SKELETON_ACTS.SAVE} />
-      <SettingsControlSkeleton control={SETTINGS_SKELETON_CONTROL.SWITCH} />
       <Skeleton kind={SKELETON_KIND.CONTROL} width={ICON_PRESS_WIDTH} />
       <Skeleton kind={SKELETON_KIND.CONTROL} width={ICON_PRESS_WIDTH} />
     </>
@@ -2439,6 +2424,11 @@ export function AutomationPageSkeleton({
           <Skeleton kind={SKELETON_KIND.CIRCLE} width={actorMarkWidth(ACTOR_SIZE.PAGE)} />
           <Skeleton width={SKELETON_NAME.TITLE} />
         </Inline>
+      }
+      actions={
+        room === SHELL_ROOM.NARROW ? undefined : (
+          <SettingsControlSkeleton control={SETTINGS_SKELETON_CONTROL.SWITCH} />
+        )
       }
       toolbar={(pickUp) =>
         room === SHELL_ROOM.NARROW ? (
@@ -2740,11 +2730,6 @@ export function AutomationEditor({
     if (onFinished !== undefined) placeLeave.pass(onFinished);
   }, [written, shownSecret, onFinished, placeLeave]);
 
-  const toggle = (enabled: boolean) =>
-    automation === undefined
-      ? Promise.resolve<AutomationView>({ failure: AUTOMATION_CALL_FAILURE.NOT_FOUND })
-      : writes.toggle(automation.id, enabled);
-
   const deletion = useAutomationDeletion(automation?.id, (automationId) =>
     placeLeave.pass(() => onDeleted(automationId)),
   );
@@ -2789,6 +2774,14 @@ export function AutomationEditor({
           onName={(name) => editDraft({ name })}
         />
       }
+      actions={
+        automation === undefined || narrow ? undefined : (
+          <AutomationSwitch
+            automation={automation}
+            write={(enabled) => writes.toggle(automation.id, enabled)}
+          />
+        )
+      }
       toolbar={(pickUp) => (
         <EditorToolbar
           automation={automation}
@@ -2804,7 +2797,6 @@ export function AutomationEditor({
           backName={backName}
           onBack={onBack}
           onSave={save}
-          onToggle={toggle}
           onDelete={deletion.ask}
           running={starting.running}
           onRunNow={runNow}

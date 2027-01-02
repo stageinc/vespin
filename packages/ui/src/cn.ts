@@ -158,6 +158,8 @@ const ROWS_NAVIGATION = {
     "over-pane",
     "over-pane-column",
     "pane-bar",
+    "tab-bar",
+    "tab-bar-inset",
     "submenu",
     "submenu-reach",
   ],

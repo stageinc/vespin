@@ -750,6 +750,11 @@
   --color-count-tile-accent-edge: color-mix(in srgb, var(--ui-color-accent) 25%, transparent);
   --spacing-bar-action: calc(var(--ui-space-48) + 2 * var(--ui-space-4));
   --spacing-pane-bar: var(--ui-pane-bar-height);
+  --spacing-tab-bar: calc(var(--ui-control-height) + 2 * var(--ui-tight-gap) + 1px);
+  --spacing-tab-bar-inset: var(
+    --ui-tab-bar-inset,
+    calc(var(--ui-list-inset) + var(--ui-row-inset))
+  );
   --spacing-workspace-tile: calc(var(--ui-space-32) + var(--ui-space-4));
   --shadow-workspace-tile-current:
     0 0 0 var(--ui-space-2) var(--ui-color-frame), 0 0 0 var(--ui-space-4) var(--ui-color-text);

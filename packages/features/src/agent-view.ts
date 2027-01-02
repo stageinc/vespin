@@ -89,6 +89,7 @@ import {
   PROVIDER_KEY_PROVIDER,
   planUsageRefreshRequestSchema,
   providerKeyKindSchema,
+  providerKeyPausedRequestSchema,
   providerKeyResetCreditRequestSchema,
   providerKeySaveInWorkspaceSchema,
   providerKeyScopeSchema,
@@ -517,6 +518,10 @@ export type SubscriptionLabelParams = typeof subscriptionLabelParamsSchema.Type;
 export const subscriptionStopAtParamsSchema = inWorkspace(subscriptionStopAtRequestSchema);
 
 export type SubscriptionStopAtParams = typeof subscriptionStopAtParamsSchema.Type;
+
+export const providerKeyPausedParamsSchema = inWorkspace(providerKeyPausedRequestSchema);
+
+export type ProviderKeyPausedParams = typeof providerKeyPausedParamsSchema.Type;
 
 export const subscriptionOrderParamsSchema = inWorkspace(subscriptionOrderRequestSchema);
 

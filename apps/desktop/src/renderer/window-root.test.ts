@@ -43,7 +43,7 @@ test("the app's window counts a boot not ready, then ready, its launch's load, a
   vi.stubGlobal("cancelIdleCallback", () => undefined);
 
   const tasks = { ...IDLE_TASKS_VIEW, listStatus: TASKS_READ.READING };
-  const state: AppStateSnapshot = stateWith({}, { tasks });
+  const state: AppStateSnapshot = stateWith({ tasks });
 
   vi.spyOn(window, "postMessage").mockImplementation((...args: readonly unknown[]) => {
     // SAFETY: `mountWindow` posts its two ports as the transfer list.

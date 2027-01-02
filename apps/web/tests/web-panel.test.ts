@@ -53,7 +53,7 @@ test("the tab's panel counts a boot not ready, then ready, its launch's load, an
   );
 
   const tasks = { ...IDLE_TASKS_VIEW, listStatus: TASKS_READ.READING };
-  const state = stateWith({}, { tasks });
+  const state = stateWith({ tasks });
   const quiet = () => () => undefined;
 
   const bridge: Partial<AppBridge> = {
