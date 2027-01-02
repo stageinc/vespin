@@ -10,7 +10,11 @@ import {
   recordAgentRunnerToken,
 } from "@repo/database/models/agent-store";
 import { sealProviderKey } from "@repo/database/models/provider-key-seal";
-import { removeProviderKey, saveProviderKey } from "@repo/database/models/provider-key-store";
+import {
+  removeProviderKey,
+  saveProviderKey,
+  setProviderKeyPaused,
+} from "@repo/database/models/provider-key-store";
 import { agentTable } from "@repo/database/schemas/agent";
 import { CONVERSATION_RUNTIME } from "@repo/database/storage-vocabulary";
 import { getTestDB, openAccount, startTask } from "@repo/database/testing";
@@ -68,6 +72,7 @@ interface Forwarded {
 const standing = (
   provider: ProxiedProvider = ANTHROPIC,
   answer: () => Response = () => Response.json({ ok: true }),
+  key = KEY,
 ) =>
   Effect.gen(function* () {
     const userId = yield* openAccount;
@@ -87,14 +92,17 @@ const standing = (
     const { agent } = Option.getOrThrow(started);
     const owner = { userId, provider, kind: PROVIDER_KEY_KIND.API_KEY };
 
-    const keyId = yield* saveProviderKey({
-      ...owner,
-      workspaceId: agent.organizationId,
-      sealed: sealProviderKey(rigKeyRing(), owner, Redacted.make(KEY)),
-      hint: "…-key",
-      fastAccess: null,
-      now: new Date(0),
-    });
+    const saveKey = (saved: string) =>
+      saveProviderKey({
+        ...owner,
+        workspaceId: agent.organizationId,
+        sealed: sealProviderKey(rigKeyRing(), owner, Redacted.make(saved)),
+        hint: "…-key",
+        fastAccess: null,
+        now: new Date(0),
+      });
+
+    const keyId = yield* saveKey(key);
 
     const runnerTokenHash = runnerTokenDigest(randomUUID());
 
@@ -172,7 +180,20 @@ const standing = (
     const statusOf = (...asked: Parameters<typeof ask>) =>
       Effect.map(ask(...asked), (response) => response.status);
 
-    return { agent, userId, owner, claims, token, box, forwarded, logs, ask, statusOf };
+    return {
+      agent,
+      userId,
+      owner,
+      keyId,
+      saveKey,
+      claims,
+      token,
+      box,
+      forwarded,
+      logs,
+      ask,
+      statusOf,
+    };
   });
 
 it.layer(getTestDB())("the LLM proxy", (it) => {
@@ -310,45 +331,82 @@ it.layer(getTestDB())("the LLM proxy", (it) => {
     ),
   );
 
-  it.effect.each(["launch ended", "launched again", "archived", "sandbox stopped", "key removed"])(
-    "answers 401 once the launch no longer stands: %s",
-    (ended) =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const proxy = yield* standing();
-          const { agent, userId, owner } = proxy;
-          expect(yield* proxy.statusOf()).toBe(200);
+  it.effect.each([
+    "launch ended",
+    "launched again",
+    "archived",
+    "sandbox stopped",
+    "key removed",
+    "key paused",
+  ])("answers 401 once the launch no longer stands: %s", (ended) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const proxy = yield* standing();
+        const { agent, userId, owner, keyId } = proxy;
+        yield* proxy.saveKey("sk-fixture-another-key");
+        expect(yield* proxy.statusOf()).toBe(200);
 
-          if (ended === "launch ended") yield* recordAgentRunnerToken(userId, agent.id, null);
+        if (ended === "launch ended") yield* recordAgentRunnerToken(userId, agent.id, null);
 
-          if (ended === "launched again") {
-            yield* recordAgentRunnerToken(userId, agent.id, runnerTokenDigest(randomUUID()));
-          }
+        if (ended === "launched again") {
+          yield* recordAgentRunnerToken(userId, agent.id, runnerTokenDigest(randomUUID()));
+        }
 
-          if (ended === "archived") {
-            yield* Database.use((db) =>
-              db
-                .update(agentTable)
-                .set({ archivedAt: new Date(0) })
-                .where(eq(agentTable.id, agent.id)),
-            );
-          }
+        if (ended === "archived") {
+          yield* Database.use((db) =>
+            db
+              .update(agentTable)
+              .set({ archivedAt: new Date(0) })
+              .where(eq(agentTable.id, agent.id)),
+          );
+        }
 
-          if (ended === "sandbox stopped") proxy.box.status = "stopped";
+        if (ended === "sandbox stopped") proxy.box.status = "stopped";
 
-          if (ended === "key removed") {
-            yield* removeProviderKey(
-              yield* memberDb(userId),
-              agent.organizationId,
-              owner.provider,
-              owner.kind,
-            );
-          }
+        if (ended === "key removed") {
+          yield* removeProviderKey(
+            yield* memberDb(userId),
+            agent.organizationId,
+            owner.provider,
+            owner.kind,
+            keyId,
+          );
+        }
 
-          expect(yield* proxy.statusOf()).toBe(401);
-          expect(proxy.forwarded).toHaveLength(1);
-        }),
-      ),
+        if (ended === "key paused") {
+          yield* setProviderKeyPaused(
+            yield* memberDb(userId),
+            agent.organizationId,
+            owner.provider,
+            owner.kind,
+            true,
+            keyId,
+          );
+        }
+
+        expect(yield* proxy.statusOf()).toBe(401);
+        expect(proxy.forwarded).toHaveLength(1);
+      }),
+    ),
+  );
+
+  it.effect("spends no other member's key", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const theirKey = "sk-fixture-another-member";
+        const mine = yield* standing();
+        const theirs = yield* standing(ANTHROPIC, undefined, theirKey);
+
+        const reaching = yield* tokenUnder(SESSION_SECRET, { ...mine.claims, keyId: theirs.keyId });
+        expect(yield* mine.statusOf(MESSAGES, { headers: { "x-api-key": reaching } })).toBe(401);
+        expect(mine.forwarded).toHaveLength(0);
+
+        expect(yield* mine.statusOf()).toBe(200);
+        expect(yield* theirs.statusOf()).toBe(200);
+        expect(mine.forwarded[0]?.headers.get("x-api-key")).toBe(KEY);
+        expect(theirs.forwarded[0]?.headers.get("x-api-key")).toBe(theirKey);
+      }),
+    ),
   );
 
   it.effect("follows no redirect and repeats nothing a provider says about the key", () =>

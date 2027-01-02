@@ -114,7 +114,7 @@ function homeOf(layout: Pick<MachineLayout, "codexHome">): Readonly<Record<strin
 }
 
 function apiKeyLaunch(
-  { key, baseUrl }: AgentApiKey,
+  { key, baseUrl }: Omit<AgentApiKey, "id">,
   layout: Pick<MachineLayout, "codexHome">,
 ): HarnessLaunch {
   if (baseUrl === undefined) {

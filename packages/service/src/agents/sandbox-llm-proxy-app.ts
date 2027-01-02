@@ -167,11 +167,10 @@ const providerKey = (agent: Agent, { provider, keyId }: LlmProxyClaims) =>
       ),
     );
 
-    const movedToGateway = !(own instanceof LaunchRefused) && own.baseUrl !== undefined;
+    const stillLaunchKey =
+      !(own instanceof LaunchRefused) && own.id === keyId && own.baseUrl === undefined;
 
-    return own instanceof LaunchRefused || movedToGateway
-      ? yield* Effect.fail(HOSTED_REFUSAL.INVALID_TOKEN)
-      : own.key;
+    return stillLaunchKey ? own.key : yield* Effect.fail(HOSTED_REFUSAL.INVALID_TOKEN);
   });
 
 const llmProxyEndpoint = /* @__PURE__ */ Effect.fn("web/llmProxyEndpoint")(function* (
