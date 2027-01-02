@@ -11,6 +11,7 @@
   --color-primary: var(--ui-color-text);
   --color-primary-foreground: var(--ui-color-ink-inverse);
   --color-border: var(--ui-color-border);
+  --color-meter-track: var(--ui-color-meter-track);
   --color-switch-track: var(--ui-color-switch-track);
   --color-switch-on: var(--ui-color-switch-on);
   --color-switch-thumb: var(--ui-color-switch-thumb);

@@ -1,7 +1,7 @@
 import { cssCustomProperties } from "../../css.js";
 
 const METER =
-  "ui-upload-meter pointer-events-none absolute right-ui-8 bottom-ui-6 left-ui-8 h-upload-meter overflow-hidden rounded-ui-full bg-fill-strong";
+  "ui-upload-meter pointer-events-none absolute right-ui-8 bottom-ui-6 left-ui-8 h-upload-meter overflow-hidden rounded-ui-full bg-meter-track";
 
 const METER_FILL = "ui-upload-meter-fill block h-full rounded-ui-full bg-working";
 
