@@ -19,6 +19,8 @@ export function managerFaceAsset(face: ManagerFace, working: boolean): string {
 
 export const MANAGER_FACE_EMOJI_SCALE = 0.84;
 
+export const MANAGER_FACE_EMOJI_FRAME_SCALE = 1.5;
+
 export function managerColorFill(color: ManagerFaceColor, dark: boolean): string {
   const fill = MANAGER_FACE_FILL[color];
 

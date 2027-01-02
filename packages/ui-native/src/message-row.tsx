@@ -25,6 +25,7 @@ import { GLYPH, glyphSymbol } from "./glyph.js";
 import { HarnessPhoto } from "./harness-photo.js";
 import { MessageWashProvider } from "./held-menu.js";
 import {
+  MANAGER_FACE_EMOJI_FRAME_SCALE,
   MANAGER_FACE_EMOJI_SCALE,
   MANAGER_FACE_GLYPH_SCALE,
   managerFaceAsset,
@@ -173,9 +174,19 @@ export function NativeManagerFace({
   }
 
   if (face.emoji !== undefined) {
+    const frame = size * MANAGER_FACE_EMOJI_FRAME_SCALE;
+
     return (
       <View accessibilityElementsHidden style={[styles.centered, { width: size, height: size }]}>
-        <RawText allowFontScaling={false} style={{ fontSize: size * MANAGER_FACE_EMOJI_SCALE }}>
+        <RawText
+          allowFontScaling={false}
+          style={{
+            width: frame,
+            lineHeight: frame,
+            fontSize: size * MANAGER_FACE_EMOJI_SCALE,
+            textAlign: "center",
+          }}
+        >
           {emojiPresentation(face.emoji)}
         </RawText>
       </View>
