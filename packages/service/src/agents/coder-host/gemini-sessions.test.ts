@@ -8,7 +8,7 @@ import {
   RUNNER_ENV,
   RUNNER_HARNESS,
 } from "@repo/agent-runner/protocol";
-import { Database } from "@repo/database/core/query";
+import { Database, type DatabaseServices } from "@repo/database/core/query";
 import { memberDb } from "@repo/database/core/scoped-db";
 import {
   type Agent,
@@ -65,7 +65,13 @@ import {
   PROVIDER_KEY_PROVIDER,
   PROVIDER_KEY_STATUS,
 } from "@repo/features/provider-key-wire";
-import { memorySandbox } from "@repo/sandbox/testing";
+import {
+  SANDBOX_STATUS,
+  type Sandbox,
+  type SandboxRegistry,
+  SandboxUnavailable,
+} from "@repo/sandbox";
+import { memorySandbox, memorySandboxEntry } from "@repo/sandbox/testing";
 import {
   ACTION_RESULT_STATUS,
   MESSAGE_ROLE,
@@ -78,7 +84,7 @@ import { sentLineId } from "@repo/wire/host-ids";
 import { fakeHttpClientLayer } from "@repo/wire/testing";
 import { TOOL_PART_STATE, toolPartType } from "@repo/wire/ui-messages";
 import { and, eq, isNull } from "drizzle-orm";
-import { ConfigProvider, Effect, Layer, Option, Redacted, Result, Schema } from "effect";
+import { ConfigProvider, Duration, Effect, Layer, Option, Redacted, Result, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { expect } from "vitest";
 import { sealGeminiPlan } from "../../accounts/gemini-plan-credential.js";
@@ -87,6 +93,11 @@ import { AfterResponse } from "../../http/after-response.js";
 import { localAgentRefused } from "../../http/http-effect.js";
 import { fixtureAgentImage } from "../../testing/agent-image-fake.js";
 import { text, transcriptRow } from "../../testing/agents-app-support.js";
+import {
+  onTwoProviders,
+  placedOn,
+  registrySlowed,
+} from "../../testing/claude-code-sessions-rig.js";
 import { GITHUB_APP_WITH_TOKENS } from "../../testing/github-app-fake.js";
 import { noHostedEnvironment } from "../../testing/hosted-environment.js";
 import { posthogConfigured, posthogServing } from "../../testing/posthog-flags.js";
@@ -98,6 +109,7 @@ import {
   runnerSandboxApi,
   runnerTook,
 } from "../../testing/runner-sandbox-fake.js";
+import { dueSandboxesChecked } from "../../testing/sandbox-due-checks.js";
 import { claimedDeviceAgentLine } from "../device-agent.js";
 import { discardedOrLogged } from "../device-discard.js";
 import { agentMachinesLayer } from "../machine/agent-machines.js";
@@ -112,6 +124,7 @@ import {
   RUNNER_ENDED,
   type RunnerSessionsOptions,
   runnerEnded,
+  runnerIdled,
   runnerSessions,
 } from "./runner-sessions.js";
 import { failedCallRefusal, TURN_HANDOVER } from "./runtime-sessions.js";
@@ -157,8 +170,11 @@ function ring(): KeyRing {
   return parsed.success;
 }
 
-function services(api: ReturnType<typeof runnerSandboxApi>) {
-  const http = Layer.merge(api.sandboxLayer, fakeHttpClientLayer(api.respond));
+function services(
+  api: ReturnType<typeof runnerSandboxApi>,
+  sandboxes: Layer.Layer<Sandbox | SandboxRegistry, never, DatabaseServices> = api.sandboxLayer,
+) {
+  const http = Layer.merge(sandboxes, fakeHttpClientLayer(api.respond));
 
   return Layer.mergeAll(
     http,
@@ -1041,12 +1057,13 @@ const managerHistory = (agent: Agent, turnId: string) =>
 it.layer(SUITE)("a recycled Gemini session's handoff", (it) => {
   const turnStateless = posthogServing(FEATURE_FLAG.STATELESS_MANAGER_SANDBOXES);
 
-  const reopened = (kind: AgentKind, flagged: boolean, ended: TurnStatus) =>
+  const conversed = (
+    sessions: Effect.Success<ReturnType<typeof sessionsFor>>,
+    agent: Agent,
+    ended: TurnStatus,
+  ) =>
     Effect.gen(function* () {
-      const { userId, agent } = yield* openAgent({ key: true }, false, kind);
-      turnStateless(agent.organizationId, flagged);
-      const api = runnerSandboxApi();
-      const sessions = yield* sessionsFor(userId, { next: 1 }).pipe(Effect.provide(services(api)));
+      const { userId } = agent;
       const opened = yield* sessions.open(yield* writtenLine(agent, "First turn."));
       assert.ok(opened.outcome === SESSION_SEND_OUTCOME.ACCEPTED);
       yield* sessions.deliverTurn(opened.sessionId, agent.conversationId);
@@ -1061,30 +1078,46 @@ it.layer(SUITE)("a recycled Gemini session's handoff", (it) => {
           .where(eq(turns.id, turn.id)),
       );
 
-      if (kind === AGENT_KIND.MANAGER) {
+      if (agent.kind === AGENT_KIND.MANAGER) {
         yield* writeWorkingBoard({ userId, agentId: agent.id, body: BOARD });
-        yield* bookAgentWakeup(agent.id, { at: new Date(60_000), prompt: "Read the checks." });
+        yield* bookAgentWakeup(agent.id, {
+          at: new Date(Duration.toMillis(Duration.days(1))),
+          prompt: "Read the checks.",
+        });
       }
 
       yield* recordAgentNativeSession(userId, agent.id, AGY_SESSION);
-      yield* markSessionBroken({ userId, conversationId: agent.conversationId }, AGY_SESSION);
-      api.idleStop();
 
-      const line = yield* writtenLine(agent, "What is next?");
-      const sent = yield* sessions.send(opened.sessionId, line);
-      assert.equal(sent.outcome, SESSION_SEND_OUTCOME.ACCEPTED);
+      return opened.sessionId;
+    });
 
+  const wordsOffered = (lineId: string) =>
+    Effect.gen(function* () {
       const offered = yield* Database.use((db) =>
-        db
-          .select({ text: runnerLine.text })
-          .from(runnerLine)
-          .where(eq(runnerLine.lineId, line.lineId)),
+        db.select({ text: runnerLine.text }).from(runnerLine).where(eq(runnerLine.lineId, lineId)),
       );
 
       const [message] = pulledInputLines(offered.map((each) => each.text));
       assert.ok(message?.type === INPUT_LINE.MESSAGE);
 
       return textOf(message.content);
+    });
+
+  const reopened = (kind: AgentKind, flagged: boolean, ended: TurnStatus) =>
+    Effect.gen(function* () {
+      const { userId, agent } = yield* openAgent({ key: true }, false, kind);
+      turnStateless(agent.organizationId, flagged);
+      const api = runnerSandboxApi();
+      const sessions = yield* sessionsFor(userId, { next: 1 }).pipe(Effect.provide(services(api)));
+      const sessionId = yield* conversed(sessions, agent, ended);
+      yield* markSessionBroken({ userId, conversationId: agent.conversationId }, AGY_SESSION);
+      api.idleStop();
+
+      const line = yield* writtenLine(agent, "What is next?");
+      const sent = yield* sessions.send(sessionId, line);
+      assert.equal(sent.outcome, SESSION_SEND_OUTCOME.ACCEPTED);
+
+      return yield* wordsOffered(line.lineId);
     }).pipe(Effect.provide(posthogConfigured));
 
   it.effect(
@@ -1127,6 +1160,86 @@ it.layer(SUITE)("a recycled Gemini session's handoff", (it) => {
 
         expect(body.split("<working-state>\n")).toHaveLength(2);
         expect(body.split(`<working-board>${BOARD}</working-board>`)).toHaveLength(2);
+      }),
+  );
+
+  it.effect.each([
+    { name: "deleted", deletes: true },
+    { name: "still waiting on its delete", deletes: false },
+  ])(
+    "a flagged manager whose idle sandbox is $name wakes on a fresh one with its recent messages, working state, and board",
+    ({ deletes }) =>
+      Effect.gen(function* () {
+        const { userId, agent } = yield* openAgent({ key: true }, false, AGENT_KIND.MANAGER);
+        turnStateless(agent.organizationId, true);
+        yield* placedOn(agent.id, SANDBOX_PROVIDER.INSTABOX);
+        const api = runnerSandboxApi({ pauses: true, pauseKeepsMemory: true });
+
+        const provided = services(
+          api,
+          onTwoProviders(runnerSandboxApi(), api, {
+            ...memorySandboxEntry(SANDBOX_PROVIDER.INSTABOX, api.memory, true),
+            pausedSavedAfter: Duration.minutes(30),
+            sessionOf: (_instance, info) => String(info.createdAt.getTime()),
+          }),
+        );
+
+        const sessions = yield* sessionsFor(userId, { next: 1 }).pipe(Effect.provide(provided));
+        const sessionId = yield* conversed(sessions, agent, TURN_STATUS.SETTLED);
+
+        yield* runnerIdled({
+          target: { userId, conversationId: agent.conversationId },
+          sessionId,
+          sequence: 1,
+        }).pipe(Effect.provide(provided));
+        yield* TestClock.adjust(Duration.minutes(31));
+
+        const undeleting = registrySlowed((sandbox) => ({
+          ...sandbox,
+          ...(deletes
+            ? undefined
+            : {
+                delete: () =>
+                  Effect.fail(new SandboxUnavailable({ retryable: true, detail: "timed out" })),
+              }),
+        }));
+
+        yield* dueSandboxesChecked.pipe(
+          Effect.provide(undeleting),
+          Effect.provide(provided),
+          Effect.provide(posthogConfigured),
+        );
+        assert.deepEqual(
+          api.sandboxes.map((each) => each.deleted),
+          [deletes],
+        );
+
+        const line = yield* writtenLine(agent, "What is next?");
+
+        const woken = yield* Effect.gen(function* () {
+          const sent = yield* sessions.send(sessionId, line);
+
+          return sent.outcome === SESSION_SEND_OUTCOME.RETIRED ? yield* sessions.open(line) : sent;
+        }).pipe(Effect.provide(posthogConfigured));
+
+        assert.ok(woken.outcome === SESSION_SEND_OUTCOME.ACCEPTED);
+        const body = yield* wordsOffered(line.lineId);
+        yield* sessions.deliverTurn(woken.sessionId, agent.conversationId);
+
+        expect(body).toContain(OPENED_COMPACT);
+        expect(body).not.toContain(OPENED_FULL);
+        expect(body).toContain("The invitations are in review.");
+        expect(body).not.toContain("RAW_COMMAND");
+        expect(body.split("<working-state>\n")).toHaveLength(2);
+        expect(body.split(`<working-board>${BOARD}</working-board>`)).toHaveLength(2);
+
+        const { config } = yield* launchRead(api.commands.at(-1), readGeminiConfig);
+        assert.equal(config.session, undefined);
+        assert.equal(api.memory.state.snapshots.length, 0);
+        assert.deepEqual(
+          api.sandboxes.map((each) => (each.deleted ? "gone" : each.status)),
+          ["gone", SANDBOX_STATUS.RUNNING],
+        );
       }),
   );
 
