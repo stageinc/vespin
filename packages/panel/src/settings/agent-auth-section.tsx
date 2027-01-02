@@ -56,6 +56,7 @@ import {
   PROVIDER_KEY_KIND,
   PROVIDER_KEY_PROVIDER,
   PROVIDER_KEY_SCOPE,
+  type ProviderKeyKind,
   type ProviderKeyRejection,
   type ProviderKeySummary,
   type ProviderKeysAnswer,
@@ -115,6 +116,7 @@ import {
   SettingsSection,
   SettingsSectionsSkeleton,
   Stack,
+  Switch,
   TEXT_FIELD_AUTO_COMPLETE,
   TEXT_FIELD_TYPE,
   TEXT_TONE,
@@ -127,6 +129,7 @@ import {
 } from "@repo/ui";
 import type { ConfirmSurroundings } from "@repo/ui/confirm-state";
 import { GLYPH, PlusIcon } from "@repo/ui/icons";
+import type { ShownError } from "@repo/ui/reported-failure";
 import { ReplayPrivate } from "@repo/ui/session-replay-marks";
 import { type InlineRename, type RenameWrite, useInlineRename } from "@repo/ui/use-inline-rename";
 import { ACTION_RESULT_STATUS, type ActionResult } from "@repo/wire";
@@ -139,7 +142,7 @@ import { ANSWER_ACCEPTED, useConfirmAtOnce } from "../confirm-act.js";
 import { copyThroughShell } from "../copy-feedback.js";
 import { ActionMenu, type MenuAction, type MenuEntry } from "../desktop/action-menu.js";
 import { type RowMove, useRowDrag } from "../desktop/use-row-drag.js";
-import { refusalCause, refusedShown } from "../failure-report.js";
+import { refusalCause, refusalShown, refusedShown } from "../failure-report.js";
 import { HarnessMark } from "../harness-mark.js";
 import { renameWrite } from "../rename-write.js";
 import { ResetCreditCard, useResetCreditOffer } from "../reset-credit.js";
@@ -159,6 +162,7 @@ import { GeminiPlanLogin } from "./gemini-plan-login.js";
 import { rejectedWith, useRefusalToast } from "./instant-writes.js";
 import { KeysWorkspaceProvider, useKeysWorkspace } from "./keys-workspace.js";
 import { ReadFailed } from "./marks.js";
+import { rowWrite, useSettledWrite } from "./row-write.js";
 import { SECTION, settingsSectionHead } from "./settings-sections.js";
 
 type SettingsProvider = CredentialProvider;
@@ -948,6 +952,38 @@ function PlanSteps({
   }
 }
 
+interface Pausing {
+  readonly error: ShownError | undefined;
+  readonly toggle: React.JSX.Element;
+}
+
+function usePausing(credential: ProviderKeySummary, kind: ProviderKeyKind, name: string): Pausing {
+  const turning = useMutation(actMutation(ACT_KIND.PROVIDER_KEY_PAUSE));
+  const workspaceId = useKeysWorkspace();
+  const active = credential.paused !== true;
+
+  const write = rowWrite(turning, {
+    ask: (on: boolean) => ({
+      provider: credential.provider,
+      kind,
+      ...(credential.id === undefined ? undefined : { subscriptionId: credential.id }),
+      paused: !on,
+      workspaceId,
+    }),
+    refused: (answer) => ("failure" in answer ? WORDS.PAUSE_FAILED : undefined),
+    drawn: ({ paused }) => !paused,
+  });
+
+  useSettledWrite(write, active);
+
+  return {
+    error: refusalShown(write.refusal, FAILURE_SURFACE.SETTING_WRITE),
+    toggle: (
+      <Switch checked={write.ahead?.value ?? active} label={`Use ${name}`} onChange={write.run} />
+    ),
+  };
+}
+
 function renameIn(rename: InlineRename, onClose: () => void): void {
   onClose();
   rename.begin();
@@ -978,6 +1014,7 @@ function PlanRow({
   const acts = PLAN_ACTS[provider];
   const removal = usePlanRemoval(provider, plan, onUnconfirmed);
   const door = useRef<HTMLButtonElement | null>(null);
+  const pausing = usePausing(plan, plan.kind, name);
   const reconnecting = open === STEPS.REPLACE && !standing(plan);
   const words = standing(plan) ? undefined : planProblemWords(provider, plan, Date.now());
   const offer = useResetCreditOffer(acts.chatGpt ? plan : undefined);
@@ -1011,6 +1048,7 @@ function PlanRow({
             onEnd={({ value }) => rename.end(value === name ? undefined : value)}
           />
         }
+        error={pausing.error}
         description={
           reconnecting ? undefined : (
             <>
@@ -1040,21 +1078,24 @@ function PlanRow({
           plan.sending === true
             ? undefined
             : () => (
-                <CredentialMenu
-                  thing={name}
-                  door={door}
-                  groups={[
-                    ...(own.length === 0 ? [] : [own]),
-                    [
-                      {
-                        label: WORDS.DISCONNECT,
-                        icon: <GLYPH.DISCONNECT />,
-                        danger: true,
-                        onSelect: removal.ask,
-                      },
-                    ],
-                  ]}
-                />
+                <>
+                  {pausing.toggle}
+                  <CredentialMenu
+                    thing={name}
+                    door={door}
+                    groups={[
+                      ...(own.length === 0 ? [] : [own]),
+                      [
+                        {
+                          label: WORDS.DISCONNECT,
+                          icon: <GLYPH.DISCONNECT />,
+                          danger: true,
+                          onSelect: removal.ask,
+                        },
+                      ],
+                    ]}
+                  />
+                </>
               )
         }
         below={
@@ -1110,6 +1151,7 @@ function KeyRow({
   const door = useRef<HTMLButtonElement | null>(null);
   const name = apiKeyName(apiKey);
   const words = keyLineWords(provider, apiKey, Date.now());
+  const pausing = usePausing(apiKey, PROVIDER_KEY_KIND.API_KEY, name);
   const named = apiKey.id !== undefined && apiKey.sending !== true;
   const rename = useInlineRename(apiKey.id, renames);
   const wasOpen = useRef(open);
@@ -1137,6 +1179,7 @@ function KeyRow({
             onEnd={({ value }) => rename.end(value === name ? undefined : value)}
           />
         }
+        error={pausing.error}
         description={
           words === undefined ? undefined : <State ok={keyStanding(apiKey.status)}>{words}</State>
         }
@@ -1146,26 +1189,29 @@ function KeyRow({
           apiKey.sending === true
             ? undefined
             : () => (
-                <CredentialMenu
-                  thing={name}
-                  door={door}
-                  groups={[
-                    [
-                      ...(named
-                        ? [{ label: WORDS.RENAME, onSelect: () => renameIn(rename, onClose) }]
-                        : []),
-                      { label: WORDS.REPLACE_KEY, onSelect: () => onOpen(STEPS.REPLACE) },
-                    ],
-                    [
-                      {
-                        label: WORDS.DELETE_KEY,
-                        icon: <GLYPH.DELETE />,
-                        danger: true,
-                        onSelect: removal.ask,
-                      },
-                    ],
-                  ]}
-                />
+                <>
+                  {pausing.toggle}
+                  <CredentialMenu
+                    thing={name}
+                    door={door}
+                    groups={[
+                      [
+                        ...(named
+                          ? [{ label: WORDS.RENAME, onSelect: () => renameIn(rename, onClose) }]
+                          : []),
+                        { label: WORDS.REPLACE_KEY, onSelect: () => onOpen(STEPS.REPLACE) },
+                      ],
+                      [
+                        {
+                          label: WORDS.DELETE_KEY,
+                          icon: <GLYPH.DELETE />,
+                          danger: true,
+                          onSelect: removal.ask,
+                        },
+                      ],
+                    ]}
+                  />
+                </>
               )
         }
         below={

@@ -131,6 +131,7 @@ import {
   type PostedComments,
   type PullRequestMoves,
   pairedHostAppState,
+  pausedOver,
   postedCommentOf,
   pullRequestChipsAppState,
   pullRequestMovedBy,
@@ -846,6 +847,8 @@ function providerAccountsAfter(
       return removedOver(act.payload)(accounts);
     case ACT_KIND.SUBSCRIPTION_RENAME:
       return renamedOver(act.payload)(accounts);
+    case ACT_KIND.PROVIDER_KEY_PAUSE:
+      return pausedOver(act.payload)(accounts);
     case ACT_KIND.SUBSCRIPTIONS_REORDER:
       return reorderedOver(act.payload)(accounts);
     case ACT_KIND.SUBSCRIPTION_STOP_AT:

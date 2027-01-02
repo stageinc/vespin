@@ -11,6 +11,7 @@ import {
   PROVIDER_KEY_PROVIDER,
   PROVIDER_KEY_REJECTION,
   PROVIDER_KEY_STATUS,
+  type ProviderKeySummary,
   type ProviderKeysAnswer,
 } from "@repo/features/provider-key-wire";
 import { type ShownFailureSentry, sendShownFailure } from "@repo/features/shown-failure";
@@ -46,6 +47,8 @@ const ACCOUNT = { id: "user-dana", email: "dana@example.com", name: "Dana" };
 const SYNTHETIC_CLAUDE_SETUP_TOKEN = "sk-ant-oat01-fixture-setup-token-0000000000000000wxyz";
 const SYNTHETIC_ANTHROPIC_API_KEY = "sk-ant-api03-fixture-api-key-00000000000000000000wxyz";
 const SYNTHETIC_CURSOR_API_KEY = "crsr_fixture-api-key-00000000000000000000000mnop";
+
+type PausedRow = ProviderKeySummary & { readonly id: string; readonly position: number };
 
 const roots: Root[] = [];
 const cleanups: (() => void)[] = [];
@@ -617,6 +620,126 @@ test("a plain API key opens without a base URL field", async () => {
   expect(container.textContent).not.toContain("Auth token");
 });
 
+test.each([
+  {
+    what: "a plan",
+    name: "Codex plan",
+    kind: PROVIDER_KEY_KIND.CHATGPT_OAUTH,
+    rows: (row: PausedRow) => ({
+      keys: [],
+      subscriptions: [{ ...row, kind: PROVIDER_KEY_KIND.CHATGPT_OAUTH, usageHeardAt: 1 }],
+    }),
+  },
+  {
+    what: "an API key",
+    name: "Builds",
+    kind: PROVIDER_KEY_KIND.API_KEY,
+    rows: (row: PausedRow) => ({ keys: [{ ...row, label: "Builds" }] }),
+  },
+])(
+  "$what pauses and resumes from its switch and keeps its reconnect or replace button",
+  async ({ name, kind, rows }) => {
+    const row: PausedRow = {
+      provider: PROVIDER_KEY_PROVIDER.OPENAI,
+      id: "credential",
+      position: 0,
+      hint: "…1234",
+      addedAt: 1,
+      status: PROVIDER_KEY_STATUS.INVALID,
+      statusAt: 1,
+    };
+
+    const state = (paused?: boolean) => ({
+      account: signedInAs(ACCOUNT).account,
+      [LIVE_READ.PROVIDER_KEYS]: {
+        [ACCOUNT.id]: inShown({
+          rows: rows(paused === undefined ? row : { ...row, paused }),
+        }),
+      },
+    });
+
+    const sent: AnyAct[] = [];
+    let failing = false;
+    let landing = true;
+
+    fakeActs({
+      act: (request: AnyAct): Promise<FakeActAnswer> => {
+        if (request.kind !== ACT_KIND.PROVIDER_KEY_PAUSE)
+          return Promise.resolve({ status: FAKE_ANSWER.DONE, value: undefined });
+
+        sent.push(request);
+
+        if (failing)
+          return Promise.resolve({ status: FAKE_ANSWER.DONE, value: { failure: "unanswered" } });
+
+        const { paused } = request.payload;
+
+        if (landing) writeExperiments({}, state(paused));
+
+        return Promise.resolve({ status: FAKE_ANSWER.DONE, value: rows({ ...row, paused }) });
+      },
+    });
+    handState({}, state());
+
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    roots.push(root);
+    act(() =>
+      root.render(
+        withQueryClient(inShownWorkspace(createElement(AgentAuthSection, { signedIn: true }))),
+      ),
+    );
+
+    const toggle = await vi.waitFor(() =>
+      requireElement(
+        container.querySelector<HTMLElement>(`[role="switch"][aria-label="Use ${name}"]`),
+        `the switch of ${name}`,
+      ),
+    );
+
+    const fixes = () =>
+      [...container.querySelectorAll("button")].filter((each) =>
+        ["Reconnect", "Replace key"].includes(each.textContent ?? ""),
+      ).length;
+
+    const turned = (paused: boolean) => ({
+      kind: ACT_KIND.PROVIDER_KEY_PAUSE,
+      payload: {
+        provider: PROVIDER_KEY_PROVIDER.OPENAI,
+        kind,
+        subscriptionId: "credential",
+        paused,
+        workspaceId: SHOWN_WORKSPACE,
+      },
+    });
+
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    expect(fixes()).toBe(1);
+
+    await act(async () => toggle.click());
+    await vi.waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
+    expect(fixes()).toBe(1);
+
+    await act(async () => toggle.click());
+    await vi.waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+    expect(sent).toEqual([turned(true), turned(false)]);
+
+    landing = false;
+    await act(async () => toggle.click());
+    await vi.waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
+    await act(async () => toggle.click());
+    expect(sent.slice(2)).toEqual([turned(true), turned(false)]);
+    await vi.waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+
+    failing = true;
+    await act(async () => toggle.click());
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("Couldn't pause or resume it. Try again."),
+    );
+  },
+);
+
 test("a Gemini plan whose usage was never read is read once, and its menu offers no usage cap and no refresh", async () => {
   const plan = {
     provider: PROVIDER_KEY_PROVIDER.GOOGLE,
@@ -756,7 +879,7 @@ test.each([
 
     const code = await act(() =>
       vi.waitFor(() =>
-        requireElement(container.querySelector<HTMLInputElement>("input"), "the code field"),
+        requireElement(container.querySelector<HTMLInputElement>("form input"), "the code field"),
       ),
     );
 
