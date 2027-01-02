@@ -2057,7 +2057,7 @@ const PLACED_MANAGERS: readonly AgentSummary[] = [
     kind: AGENT_KIND.MANAGER,
     isPrivate: true,
     fromMessage: fromManagerChat(MANAGER_ASKED.DOCS),
-    face: { character: MANAGER_FACE_CHARACTER.MUG, color: MANAGER_FACE_COLOR.GREEN },
+    face: { character: MANAGER_FACE_CHARACTER.MUG, color: MANAGER_FACE_COLOR.GREEN, emoji: "🧭" },
   },
   {
     ...agentOn(AGENT.TRIAGE_MANAGER, "", "Triage manager", AGENT_STATUS.COMPLETED, 2 * DAY),
@@ -5866,6 +5866,9 @@ const PULL_REQUEST_CHIPS_MESSAGE = agentSaid(
     "[@relay#128 Invite a teammate by email](https://github.com/stageinc/vespin/pull/128) is up for your review.",
     "",
     "[@relay#131 Let an owner resend an expired invite](https://github.com/stageinc/vespin/pull/131) follows it once it merges.",
+    "",
+    `- [@Docs manager](https://vespin.dev/relay/agent/${AGENT.DOCS_MANAGER}) has the invite copy.`,
+    `- [@Triage manager](https://vespin.dev/relay/agent/${AGENT.TRIAGE_MANAGER}) has the bug list.`,
   ].join("\n"),
 );
 
