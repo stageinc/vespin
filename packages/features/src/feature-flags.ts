@@ -10,6 +10,7 @@ export const FEATURE_FLAG = {
   MANAGER_PERSONAL_NAME: "manager-personal-name",
   RESOLVE_MANAGER_THREADS: "resolve-manager-threads",
   MANAGER_CHAT_BACKGROUNDS: "manager-chat-backgrounds",
+  STATELESS_MANAGER_SANDBOXES: "stateless-manager-sandboxes",
 } as const;
 
 export type FeatureFlag = (typeof FEATURE_FLAG)[keyof typeof FEATURE_FLAG];

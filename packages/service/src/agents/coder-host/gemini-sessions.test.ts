@@ -20,6 +20,9 @@ import {
   runnerLaunchOf,
   updateAgentPermissionModeCommitted,
 } from "@repo/database/models/agent-store";
+import { bookAgentWakeup } from "@repo/database/models/agent-wakeups";
+import { writeWorkingBoard } from "@repo/database/models/agent-working-boards";
+import { markSessionBroken } from "@repo/database/models/claude-session-segments";
 import {
   deviceAgentLinesWaiting,
   settleDeviceAgentLine,
@@ -38,25 +41,42 @@ import {
 import { runnerLinesPast } from "@repo/database/models/runner-line-store";
 import { storeWriter } from "@repo/database/models/writer";
 import { user } from "@repo/database/schemas/auth";
-import { turns } from "@repo/database/schemas/storage";
+import { runnerLine } from "@repo/database/schemas/runner-line";
+import { messages, turns } from "@repo/database/schemas/storage";
 import { CONVERSATION_RUNTIME, MESSAGE_SENDER } from "@repo/database/storage-vocabulary";
 import { DEVICE_LAYOUT, deviceDb, getTestDB, startTask } from "@repo/database/testing";
 import { AGENT_PERMISSION_MODE } from "@repo/features/agent-approval-wire";
-import { AGENT_MACHINE, AGENT_PAYER, LOCAL_AGENT_REFUSAL } from "@repo/features/agent-wire";
+import { AGENT_TOOL } from "@repo/features/agent-tools";
+import {
+  AGENT_KIND,
+  AGENT_MACHINE,
+  AGENT_PAYER,
+  type AgentKind,
+  LOCAL_AGENT_REFUSAL,
+} from "@repo/features/agent-wire";
 import {
   DEVICE_AGENT_LINE_KIND,
   DEVICE_CAPABILITY,
   deviceAgentLaunchSecretsSchema,
 } from "@repo/features/device-agent-wire";
+import { FEATURE_FLAG } from "@repo/features/feature-flags";
 import {
   PROVIDER_KEY_KIND,
   PROVIDER_KEY_PROVIDER,
   PROVIDER_KEY_STATUS,
 } from "@repo/features/provider-key-wire";
 import { memorySandbox } from "@repo/sandbox/testing";
-import { SANDBOX_PROVIDER, TURN_STATUS } from "@repo/wire";
+import {
+  ACTION_RESULT_STATUS,
+  MESSAGE_ROLE,
+  SANDBOX_PROVIDER,
+  TURN_STATUS,
+  type TurnStatus,
+  type WireRecord,
+} from "@repo/wire";
 import { sentLineId } from "@repo/wire/host-ids";
 import { fakeHttpClientLayer } from "@repo/wire/testing";
+import { TOOL_PART_STATE, toolPartType } from "@repo/wire/ui-messages";
 import { and, eq, isNull } from "drizzle-orm";
 import { ConfigProvider, Effect, Layer, Option, Redacted, Result, Schema } from "effect";
 import { TestClock } from "effect/testing";
@@ -66,8 +86,10 @@ import { HostedEnvironment, type HostedEnvironmentValues } from "../../environme
 import { AfterResponse } from "../../http/after-response.js";
 import { localAgentRefused } from "../../http/http-effect.js";
 import { fixtureAgentImage } from "../../testing/agent-image-fake.js";
+import { text, transcriptRow } from "../../testing/agents-app-support.js";
 import { GITHUB_APP_WITH_TOKENS } from "../../testing/github-app-fake.js";
 import { noHostedEnvironment } from "../../testing/hosted-environment.js";
+import { posthogConfigured, posthogServing } from "../../testing/posthog-flags.js";
 import { instructionsHolding } from "../../testing/runner-rig.js";
 import {
   launchRead,
@@ -84,6 +106,7 @@ import { llmProxyClaims } from "../sandbox-llm-proxy-token.js";
 import { PLAN_REFUSAL, RUNTIME_REFUSAL, SESSION_SEND_OUTCOME } from "../sessions/agent-sessions.js";
 import { AgentImage } from "./agent-image.js";
 import { geminiAdapter } from "./gemini-sessions.js";
+import { RECENT_TAIL } from "./replay.js";
 import { textOf } from "./runner-message.js";
 import {
   RUNNER_ENDED,
@@ -148,7 +171,11 @@ function services(api: ReturnType<typeof runnerSandboxApi>) {
   );
 }
 
-const openAgent = (credentials: Credentials = { key: true }, onHostVm = false) =>
+const openAgent = (
+  credentials: Credentials = { key: true },
+  onHostVm = false,
+  kind: AgentKind = AGENT_KIND.CODER,
+) =>
   Effect.gen(function* () {
     const userId = `user-${randomUUID()}`;
     yield* Effect.flatMap(Database, (db) =>
@@ -166,12 +193,14 @@ const openAgent = (credentials: Credentials = { key: true }, onHostVm = false) =
       });
     }
 
+    const manages = kind === AGENT_KIND.MANAGER;
+
     const started = yield* createAgent(userId, {
-      taskId: task.id,
+      ...(manages ? { taskId: null, workspaceId: task.workspaceId, kind } : { taskId: task.id }),
       idempotencyKey: "start-key",
       model: "google/gemini-4-neon",
       effort: "xhigh",
-      descriptionSnapshot: "# Teammate invitations\n",
+      descriptionSnapshot: manages ? null : "# Teammate invitations\n",
       prompt: null,
       repository: null,
       runtime: CONVERSATION_RUNTIME.GEMINI,
@@ -949,5 +978,185 @@ it.layer(SUITE)("a coding agent's sessions on Gemini", (it) => {
           localAgentRefused(LOCAL_AGENT_REFUSAL.NO_HARNESS),
         );
       }),
+  );
+});
+
+const OPENED_FULL = "Your session was opened afresh on this same conversation";
+const OPENED_COMPACT = "This is a fresh session: your last one ended with nothing in flight";
+const BOARD = "## In flight\n\n- Invitations: waiting on review\n";
+
+const called = (tool: string, input: WireRecord, output: WireRecord) => ({
+  type: toolPartType(tool),
+  toolCallId: randomUUID(),
+  state: TOOL_PART_STATE.OUTPUT_AVAILABLE,
+  input,
+  output,
+});
+
+const managerHistory = (agent: Agent, turnId: string) =>
+  Effect.gen(function* () {
+    const asked = (seq: number, words: string) =>
+      Effect.flatMap(
+        transcriptRow(agent, seq, MESSAGE_ROLE.USER, [
+          text(words),
+          {
+            type: "file",
+            mediaType: "image/png",
+            filename: "shot.png",
+            url: "https://a.test/a.png",
+          },
+        ]),
+        (id) =>
+          Database.use((db) => db.update(messages).set({ turnId }).where(eq(messages.id, id))),
+      );
+
+    yield* asked(1_000, "OLDEST_ASK");
+
+    for (let at = 0; at < 20; at += 1) {
+      yield* transcriptRow(agent, 1_001 + at, MESSAGE_ROLE.ASSISTANT, [text("é".repeat(1_500))]);
+    }
+
+    yield* asked(1_100, "Ship the invitations.");
+    yield* transcriptRow(agent, 1_101, MESSAGE_ROLE.ASSISTANT, [
+      { type: "reasoning", text: "PRIVATE_REASONING" },
+      called(AGENT_TOOL.BASH, { command: "RAW_COMMAND" }, { stdout: "RAW_OUTPUT" }),
+      called(
+        AGENT_TOOL.MESSAGE_AGENT,
+        { agentId: "agent-1", text: "Build the invitations." },
+        { status: ACTION_RESULT_STATUS.ACCEPTED },
+      ),
+      called(
+        AGENT_TOOL.SEND_TO_USER,
+        { text: "REFUSED_REPLY" },
+        { status: ACTION_RESULT_STATUS.REJECTED },
+      ),
+      called(
+        AGENT_TOOL.SEND_TO_USER,
+        { text: "The invitations are in review." },
+        { status: ACTION_RESULT_STATUS.ACCEPTED },
+      ),
+    ]);
+  });
+
+it.layer(SUITE)("a recycled Gemini session's handoff", (it) => {
+  const turnStateless = posthogServing(FEATURE_FLAG.STATELESS_MANAGER_SANDBOXES);
+
+  const reopened = (kind: AgentKind, flagged: boolean, ended: TurnStatus) =>
+    Effect.gen(function* () {
+      const { userId, agent } = yield* openAgent({ key: true }, false, kind);
+      turnStateless(agent.organizationId, flagged);
+      const api = runnerSandboxApi();
+      const sessions = yield* sessionsFor(userId, { next: 1 }).pipe(Effect.provide(services(api)));
+      const opened = yield* sessions.open(yield* writtenLine(agent, "First turn."));
+      assert.ok(opened.outcome === SESSION_SEND_OUTCOME.ACCEPTED);
+      yield* sessions.deliverTurn(opened.sessionId, agent.conversationId);
+      yield* runnerTook(agent.id);
+      const turn = yield* latestTurnOf(userId, agent.conversationId);
+      assert.ok(turn !== undefined);
+      yield* managerHistory(agent, turn.id);
+      yield* Database.use((db) =>
+        db
+          .update(turns)
+          .set({ status: ended, startedAt: new Date(0), settledAt: new Date(1) })
+          .where(eq(turns.id, turn.id)),
+      );
+
+      if (kind === AGENT_KIND.MANAGER) {
+        yield* writeWorkingBoard({ userId, agentId: agent.id, body: BOARD });
+        yield* bookAgentWakeup(agent.id, { at: new Date(60_000), prompt: "Read the checks." });
+      }
+
+      yield* recordAgentNativeSession(userId, agent.id, AGY_SESSION);
+      yield* markSessionBroken({ userId, conversationId: agent.conversationId }, AGY_SESSION);
+      api.idleStop();
+
+      const line = yield* writtenLine(agent, "What is next?");
+      const sent = yield* sessions.send(opened.sessionId, line);
+      assert.equal(sent.outcome, SESSION_SEND_OUTCOME.ACCEPTED);
+
+      const offered = yield* Database.use((db) =>
+        db
+          .select({ text: runnerLine.text })
+          .from(runnerLine)
+          .where(eq(runnerLine.lineId, line.lineId)),
+      );
+
+      const [message] = pulledInputLines(offered.map((each) => each.text));
+      assert.ok(message?.type === INPUT_LINE.MESSAGE);
+
+      return textOf(message.content);
+    }).pipe(Effect.provide(posthogConfigured));
+
+  it.effect(
+    "a flagged manager recycled while idle is handed its recent messages within the bound, oldest first, beside one working state and board",
+    () =>
+      Effect.gen(function* () {
+        const body = yield* reopened(AGENT_KIND.MANAGER, true, TURN_STATUS.SETTLED);
+
+        const replay = /## The work you continue from[\s\S]*<!-- \/agent:replay -->/u.exec(
+          body,
+        )?.[0];
+
+        assert.ok(replay !== undefined, body.slice(0, 2_000));
+
+        expect(replay).toContain(OPENED_COMPACT);
+        expect(body).not.toContain(OPENED_FULL);
+        expect(Buffer.byteLength(replay)).toBeLessThanOrEqual(RECENT_TAIL.BYTES);
+        expect(Buffer.byteLength(replay)).toBeGreaterThan(RECENT_TAIL.BYTES / 2);
+
+        const said = [
+          "Ship the invitations.",
+          "To agent agent-1: Build the invitations.",
+          "The invitations are in review.",
+        ].map((words) => replay.indexOf(words));
+
+        expect(said).not.toContain(-1);
+        expect(said).toEqual(said.toSorted((a, b) => a - b));
+
+        for (const left of [
+          "OLDEST_ASK",
+          "RAW_COMMAND",
+          "RAW_OUTPUT",
+          "PRIVATE_REASONING",
+          "REFUSED_REPLY",
+          "shot.png",
+          "What is next?",
+        ]) {
+          expect(replay).not.toContain(left);
+        }
+
+        expect(body.split("<working-state>\n")).toHaveLength(2);
+        expect(body.split(`<working-board>${BOARD}</working-board>`)).toHaveLength(2);
+      }),
+  );
+
+  it.effect.each([
+    {
+      name: "a manager with the flag off",
+      kind: AGENT_KIND.MANAGER,
+      on: false,
+      ended: TURN_STATUS.SETTLED,
+    },
+    {
+      name: "a manager whose last turn failed",
+      kind: AGENT_KIND.MANAGER,
+      on: true,
+      ended: TURN_STATUS.FAILED,
+    },
+    {
+      name: "a manager whose turn is still running",
+      kind: AGENT_KIND.MANAGER,
+      on: true,
+      ended: TURN_STATUS.RUNNING,
+    },
+    { name: "a coding agent", kind: AGENT_KIND.CODER, on: true, ended: TURN_STATUS.SETTLED },
+  ])("$name keeps its full replay, tool calls included", ({ kind, on, ended }) =>
+    Effect.gen(function* () {
+      const body = yield* reopened(kind, on, ended);
+      expect(body).toContain(OPENED_FULL);
+      expect(body).not.toContain(OPENED_COMPACT);
+      expect(body).toContain("RAW_COMMAND");
+      expect(body).toContain("OLDEST_ASK");
+    }),
   );
 });

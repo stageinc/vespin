@@ -19,6 +19,7 @@ import type { RepositoryBranch, StoredStartedFrom } from "@repo/database/schemas
 import { MESSAGE_SENDER } from "@repo/database/storage-vocabulary";
 import {
   firstMessageParts,
+  newestStepsWithin,
   REPLAY_SENDER,
   REPLAY_STEP_KIND,
   REPLAY_TOOL_STATE,
@@ -31,8 +32,9 @@ import {
   START_NOTE_HEADING,
   type StartNoteHeading,
   toolStep,
+  utf8Bytes,
 } from "@repo/features/agent-replay";
-import { AGENT_TOOL, CURSOR_TOOL, GEMINI_TOOL } from "@repo/features/agent-tools";
+import { AGENT_TOOL, CURSOR_TOOL, GEMINI_TOOL, isChatSendTool } from "@repo/features/agent-tools";
 import {
   AGENT_ATTACHMENT_TYPE,
   AGENT_BOUNDS,
@@ -51,9 +53,11 @@ import { PRODUCT_NAME } from "@repo/features/product-name";
 import { shellQuoted } from "@repo/features/shell-quote";
 import { CALL_KIND, CALL_WORDS as ROW_CALL_WORDS } from "@repo/features/turn-rows";
 import { cutMiddle, cutText, type SandboxProviderKey, sameRepository } from "@repo/wire";
+import { storedToolName } from "@repo/wire/ui-messages";
 import { type FileUIPart, isFileUIPart, isTextUIPart } from "ai";
 import { Effect, Option, Schema } from "effect";
 import {
+  ACTION_RESULT_STATUS,
   isRecord,
   isSettledToolPartState,
   isStoredToolPart,
@@ -98,6 +102,8 @@ const REPLAY_BOUNDS = {
 } as const;
 
 const PAGE_ROWS = 200;
+
+export const RECENT_TAIL = { BYTES: 16 * 1024, STEP_CHARS: 4_000 } as const;
 
 interface CallWords {
   readonly verb: string;
@@ -1185,6 +1191,13 @@ interface OwnSteps {
   readonly carried: ReplaySummary | undefined;
 }
 
+function wasTaken(record: StoredMessageRecord, sending: string | undefined): boolean {
+  return (
+    record.message.role !== MESSAGE_ROLE.USER ||
+    (record.turnId !== undefined && record.clientId !== sending)
+  );
+}
+
 const ownStepsOf = (
   agent: Agent,
   sending: string | undefined,
@@ -1195,10 +1208,7 @@ const ownStepsOf = (
     if (read === undefined) return undefined;
 
     const records = read.records.filter(
-      (record, index) =>
-        index === 0 ||
-        record.message.role !== MESSAGE_ROLE.USER ||
-        (record.turnId !== undefined && record.clientId !== sending),
+      (record, index) => index === 0 || wasTaken(record, sending),
     );
 
     const senders = yield* lineSendersOf(
@@ -1281,6 +1291,86 @@ export const restartReplayOf = (
     );
 
     return textOf(held);
+  });
+
+const RECENT_TAIL_PREAMBLE =
+  "This is a fresh session: your last one ended with nothing in flight and was recycled while you were idle. " +
+  "<working-state> and <working-board> carry your live open work, and only your most recent messages follow, as history. " +
+  `Read anything older on demand with \`${AGENT_TOOL.READ_CHAT_THREAD}\`, \`${AGENT_TOOL.SEARCH_CHAT}\`, ` +
+  `\`${AGENT_TOOL.READ_AGENT}\`, and \`${AGENT_TOOL.SEARCH_MEMORY}\`.`;
+
+function sentWords(part: StoredToolPart): string | undefined {
+  // SAFETY: a stored part's input is the JSON the row carried, and each field taken from it is checked.
+  const input = part.input as UnparsedWireValue;
+  // SAFETY: a stored part's output is the JSON the row carried, and its status is checked before it is read.
+  const output = part.output as UnparsedWireValue;
+
+  if (!isRecord(input) || !isWireString(input.text)) return undefined;
+
+  if (!isRecord(output) || output.status !== ACTION_RESULT_STATUS.ACCEPTED) return undefined;
+  const tool = storedToolName(part);
+
+  if (isChatSendTool(tool)) return input.text;
+
+  return tool === AGENT_TOOL.MESSAGE_AGENT && isWireString(input.agentId)
+    ? `To agent ${input.agentId}: ${input.text}`
+    : undefined;
+}
+
+function spokenRecord(record: StoredMessageRecord): StoredMessageRecord {
+  const parts = record.message.parts.flatMap((part): StoredUIMessage["parts"] => {
+    const text = isTextUIPart(part)
+      ? part.text
+      : isStoredToolPart(part)
+        ? sentWords(part)
+        : undefined;
+
+    return text === undefined
+      ? []
+      : [{ type: "text", text: cutMiddle(text, RECENT_TAIL.STEP_CHARS) }];
+  });
+
+  return { ...record, message: { ...record.message, parts } };
+}
+
+export const recentTailOf = (
+  agent: Agent,
+  sending: string,
+): Effect.Effect<string | undefined, StoreFailure, DatabaseServices> =>
+  Effect.gen(function* () {
+    const target = { userId: agent.userId, conversationId: agent.conversationId };
+
+    const read = yield* listMessagesBefore(
+      target.userId,
+      target.conversationId,
+      CODER_TOOL_SET,
+      Number.MAX_SAFE_INTEGER,
+      PAGE_ROWS,
+    );
+
+    if (!read.ok) return undefined;
+    const records = read.value.filter((record) => wasTaken(record, sending));
+
+    const senders = yield* lineSendersOf(
+      target,
+      records.filter((record) => record.message.role === MESSAGE_ROLE.USER).map(({ id }) => id),
+    );
+
+    const steps = records.flatMap((record) =>
+      rowSteps(spokenRecord(record), senders.get(record.id)),
+    );
+
+    const textOf = (kept: readonly ReplayStep[]) =>
+      replayText({
+        agentId: agent.id,
+        preamble: RECENT_TAIL_PREAMBLE,
+        steps: kept,
+        totalSteps: steps.length,
+      });
+
+    const frame = utf8Bytes(textOf([])) + String(steps.length).length;
+
+    return textOf(newestStepsWithin(steps, RECENT_TAIL.BYTES - frame));
   });
 
 export const switchReplayOf = (

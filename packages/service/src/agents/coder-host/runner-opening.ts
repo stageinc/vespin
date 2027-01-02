@@ -2,17 +2,21 @@ import type { ContentBlock } from "@repo/agent-runner/protocol";
 import type { DatabaseServices, StoreFailure } from "@repo/database/core/query";
 import { sessionSourceMissed } from "@repo/database/models/agent-session-sandboxes";
 import type { Agent } from "@repo/database/models/agent-store";
+import { readNativeRewind } from "@repo/database/models/conversation-rewind";
 import { firstWaitingRunnerLine, notedRunnerLine } from "@repo/database/models/runner-line-store";
-import { turnAwaitedByLine } from "@repo/database/models/turn-state";
+import { lastStartedTurnSettled, turnAwaitedByLine } from "@repo/database/models/turn-state";
 import { type ConversationTarget, NOTE_STANDING, storeWriter } from "@repo/database/models/writer";
 import { MESSAGE_SENDER } from "@repo/database/storage-vocabulary";
+import { AGENT_KIND } from "@repo/features/agent-wire";
+import { HARNESS_SPEC } from "@repo/features/harness-spec";
 import { causeKind } from "@repo/runtime/effect";
 import { Clock, Effect, Option, Result } from "effect";
 import { logStoreFailure } from "../../http/store-failure.js";
 import type { AdmittedConversation } from "../sessions/admitted-conversation.js";
+import { statelessManagerSandboxesOn } from "../workspace-experiment-on.js";
 import { contextWindowOf } from "./context.js";
 import { COMMAND_ROUTE, commandRouteOf } from "./harness-commands.js";
-import { restartReplayOf, switchReplayOf } from "./replay.js";
+import { recentTailOf, restartReplayOf, switchReplayOf } from "./replay.js";
 import { REPLAY_FIT, replayWindowTokens } from "./replay-summary.js";
 import type { RunnerContext } from "./runner-context.js";
 import type { OpenedLine } from "./runner-lines.js";
@@ -164,7 +168,7 @@ export const openedLine = <R = never>(
       switched !== undefined
         ? yield* switchReplay(ctx, agent, switched, beside, sent)
         : replayed
-          ? yield* restartReplay(ctx, agent, beside, sent.line.uuid)
+          ? yield* restartReplay(ctx, agent, handed, beside, sent.line.uuid)
           : undefined;
 
     const note = yield* sourceMissedNoted(ctx, agent, sessionId, awaited);
@@ -232,8 +236,32 @@ const switchReplay = (
     sent.line.uuid,
   ).pipe(Effect.tapError(logStoreFailure));
 
-const restartReplay = (ctx: RunnerContext, agent: Agent, beside: number, sending: string) =>
-  restartReplayOf(agent, replayFit(ctx, agent, beside), sending).pipe(
+const recycledIdle = (ctx: RunnerContext, agent: Agent, handed: TurnHanded) =>
+  Effect.gen(function* () {
+    const { inPlace } = HARNESS_SPEC[ctx.harness.harness].sessions;
+
+    if (agent.kind !== AGENT_KIND.MANAGER || !inPlace || handed.moved !== undefined) return false;
+    const target = { userId: ctx.userId, conversationId: agent.conversationId };
+
+    if (Option.isSome(yield* readNativeRewind(target))) return false;
+
+    if (!(yield* lastStartedTurnSettled(agent.conversationId))) return false;
+
+    return yield* statelessManagerSandboxesOn(agent);
+  });
+
+const restartReplay = (
+  ctx: RunnerContext,
+  agent: Agent,
+  handed: TurnHanded,
+  beside: number,
+  sending: string,
+) =>
+  Effect.flatMap(recycledIdle(ctx, agent, handed), (idle) =>
+    idle
+      ? recentTailOf(agent, sending)
+      : restartReplayOf(agent, replayFit(ctx, agent, beside), sending),
+  ).pipe(
     Effect.tapError(logStoreFailure),
     Effect.orElseSucceed(() => undefined),
   );
