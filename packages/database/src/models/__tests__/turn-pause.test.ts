@@ -14,6 +14,7 @@ import {
   holdQueuedTurns,
   holdQueuedTurnsForDevice,
   holdTurn,
+  lastStartedTurnSettled,
   releaseConversationWaitedTurns,
   releaseTurnFromDevice,
   releaseWaitedTurn,
@@ -91,6 +92,25 @@ const pausedIn = (target: Target, columns: Partial<typeof turns.$inferInsert> = 
   turnIn(target, TURN_STATUS.PAUSED, { waitsUntil: RESET, ...columns });
 
 it.layer(getTestDB())("a paused turn", (it) => {
+  it.effect(
+    "the last started turn is the one started last, not queued last, and another user reads none",
+    () =>
+      Effect.gen(function* () {
+        const target = yield* openTarget;
+        const later = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
+
+        yield* turnIn(target, TURN_STATUS.SETTLED, { queuedAt: later(1), startedAt: later(1) });
+        yield* turnIn(target, TURN_STATUS.QUEUED, { queuedAt: later(5) });
+        expect(yield* lastStartedTurnSettled(target)).toBe(true);
+
+        const stranger = yield* openAccount;
+        expect(yield* lastStartedTurnSettled({ ...target, userId: stranger })).toBe(false);
+
+        yield* turnIn(target, TURN_STATUS.RUNNING, { queuedAt: NOW, startedAt: later(2) });
+        expect(yield* lastStartedTurnSettled(target)).toBe(false);
+      }),
+  );
+
   it.effect("goes back to running at its reset where it had started, and only for a relaunch", () =>
     Effect.gen(function* () {
       const target = yield* openTarget;

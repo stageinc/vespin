@@ -468,6 +468,26 @@ const findQueued = SqlSchema.findOneOption({
     ),
 });
 
+const findLastStarted = SqlSchema.findOneOption({
+  Request: Schema.Struct({ userId: Schema.String, conversationId: Schema.String }),
+  Result: Schema.Struct({ status: TurnStatusSchema }),
+  execute: ({ userId, conversationId }) =>
+    Database.use((db) =>
+      db
+        .select({ status: turns.status })
+        .from(turns)
+        .where(
+          and(
+            eq(turns.userId, userId),
+            eq(turns.conversationId, conversationId),
+            isNotNull(turns.startedAt),
+          ),
+        )
+        .orderBy(desc(turns.startedAt), desc(turns.queuedAt), desc(turns.id))
+        .limit(1),
+    ),
+});
+
 const findQueuedInWorkspace = SqlSchema.findOneOption({
   Request: Schema.Struct({ organizationId: Schema.String, at: Schema.Date }),
   Result: IdSchema,
@@ -1415,6 +1435,16 @@ export function hasOpenTurn(conversationId: string): TurnStateEffect<boolean> {
 
 export function hasTurnAtWork(conversationId: string): TurnStateEffect<boolean> {
   return Effect.map(findStanding({ conversationId, statuses: TURN_OPEN }), Option.isSome);
+}
+
+export function lastStartedTurnSettled(target: {
+  readonly userId: string;
+  readonly conversationId: string;
+}): TurnStateEffect<boolean> {
+  return Effect.map(
+    findLastStarted(target),
+    Option.exists(({ status }) => status === TURN_STATUS.SETTLED),
+  );
 }
 
 export function workspaceTurnQueued(organizationId: string, at: Date): TurnStateEffect<boolean> {

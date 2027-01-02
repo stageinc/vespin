@@ -1,8 +1,17 @@
 import type { DatabaseServices } from "@repo/database/core/query";
+import type { Agent } from "@repo/database/models/agent-store";
 import { graduatedOnSince } from "@repo/database/models/workspace-experiment-store";
+import { FEATURE_FLAG } from "@repo/features/feature-flags";
 import { DESCRIPTIONS_GRADUATED_AT, GRADUATED_WORKSPACE_EXPERIMENT } from "@repo/settings";
 import { Effect, Option } from "effect";
 import { logStoreFailure } from "../http/store-failure.js";
+import { featureEnabled } from "../providers/feature-flags.js";
+
+export const statelessManagerSandboxesOn = ({
+  userId,
+  organizationId,
+}: Pick<Agent, "userId" | "organizationId">) =>
+  featureEnabled(FEATURE_FLAG.STATELESS_MANAGER_SANDBOXES, userId, organizationId);
 
 export function descriptionsDatedFrom(
   workspaceId: string,
