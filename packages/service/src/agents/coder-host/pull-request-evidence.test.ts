@@ -18,7 +18,11 @@ import { asMember, getTestDB, startTask } from "@repo/database/testing";
 import { AGENT_TOOL } from "@repo/features/agent-tools";
 import { CHECK_SUMMARY, PULL_REQUEST_STATE } from "@repo/features/agent-wire";
 import { CONVERSATION_MEDIA_TYPE } from "@repo/features/conversation-picture-wire";
-import { RECORDING_MARK_KIND, type RecordingMark } from "@repo/features/recording-wire";
+import {
+  RECORDING_MARK_KIND,
+  type RecordingComparisonWire,
+  type RecordingMark,
+} from "@repo/features/recording-wire";
 import { unparsedWire, type WireBoundaryInput } from "@repo/wire";
 import { m4aBytes, mp4Bytes, pngBytes } from "@repo/wire/testing";
 import { Effect, Layer, Option } from "effect";
@@ -218,6 +222,7 @@ const keptBeside = (
     width: 4,
     height: 3,
   },
+  comparison?: RecordingComparisonWire,
 ) =>
   Effect.gen(function* () {
     const kept = Option.getOrThrow(yield* keepPictureBytesOne(target, picture));
@@ -237,7 +242,7 @@ const keptBeside = (
             toolCallId: `call-${mark}`,
             state: "output-available",
             input: { images: [{ path: "shots/invite.png", caption: "The invite" }] },
-            output: { status: ACTION_RESULT_STATUS.ACCEPTED, pictures: [{ ...kept }] },
+            output: { status: ACTION_RESULT_STATUS.ACCEPTED, pictures: [{ ...kept, comparison }] },
           },
         ] as never,
         placedAt: new Date(),
@@ -683,6 +688,52 @@ it.layer(Layer.merge(getTestDB(), memoryBlobStore().layer))("post_pull_request_e
             ),
         );
       }),
+  );
+
+  it.effect("a recording shown with its before is drawn beside it with no before_id", () =>
+    Effect.gen(function* () {
+      const opened = yield* openAgent(58);
+      const github = repository(ASSETS.STANDS);
+      const video = { contentType: CONVERSATION_MEDIA_TYPE.MP4, width: 16, height: 12 };
+      const before = { ...video, bytes: mp4Bytes(16, 12) };
+      const beforeId = yield* keptBeside(opened.target, 1, false, before);
+
+      const afterId = yield* keptBeside(
+        opened.target,
+        2,
+        true,
+        { ...video, bytes: mp4Bytes(24, 12) },
+        { beforeId, beforeLabel: "main", afterLabel: "this PR" },
+      );
+
+      const labels: (string | undefined)[] = [];
+
+      const sandbox: InboxSandboxDoor = () =>
+        Promise.resolve({
+          checkout: "/workspace/repository",
+          readFile: () => Promise.resolve(null),
+          renderComparison: (options) => {
+            labels.push(options.beforeLabel, options.afterLabel);
+
+            return Promise.resolve({ video: mp4Bytes(48, 12), preview: undefined });
+          },
+        });
+
+      const written = yield* post(
+        opened,
+        github,
+        {
+          repository: RELAY_FULL_NAME,
+          number: NUMBER,
+          lines: LINES,
+          media: [{ id: afterId, caption: "Invite acceptance fix" }],
+        },
+        sandbox,
+      );
+
+      assert.equal(written.status, ACTION_RESULT_STATUS.ACCEPTED, JSON.stringify(written));
+      assert.deepEqual(labels, ["main", "this PR"]);
+    }),
   );
 
   it.effect(

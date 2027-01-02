@@ -5,7 +5,7 @@ import { getTestDB, startTask } from "@repo/database/testing";
 import { CONVERSATION_MEDIA_TYPE } from "@repo/features/conversation-picture-wire";
 import { INBOX_BOUNDS } from "@repo/features/inbox-wire";
 import { unparsedWire, type WireBoundaryInput } from "@repo/wire";
-import { pngBytes } from "@repo/wire/testing";
+import { mp4Bytes, pngBytes } from "@repo/wire/testing";
 import { Effect, Layer, Option } from "effect";
 import { expect } from "vitest";
 import { ACTION_RESULT_STATUS } from "../../core.js";
@@ -120,6 +120,41 @@ it.layer(Layer.merge(getTestDB(), memoryBlobStore().layer))(
         });
 
         expect(github.asked).toEqual([{ path: SHOT, ref: "pr-assets" }]);
+      }),
+    );
+
+    it.effect("a before and after recording pair answers one id, which names its before", () =>
+      Effect.gen(function* () {
+        const opened = yield* openAgent(64);
+
+        const github = repository(
+          new Map([
+            ["pr-12/before.mp4", mp4Bytes(16, 12)],
+            ["pr-12/after.mp4", mp4Bytes(24, 12)],
+          ]),
+        );
+
+        const shown = yield* show(opened, github, {
+          images: [
+            {
+              repository: RELAY_FULL_NAME,
+              path: "pr-12/after.mp4",
+              before_path: "pr-12/before.mp4",
+              before_label: "main",
+              caption: "The invite, before and after",
+            },
+          ],
+        });
+
+        expect(shown).toEqual({
+          status: ACTION_RESULT_STATUS.ACCEPTED,
+          pictures: [
+            expect.objectContaining({
+              width: 24,
+              comparison: { beforeId: expect.any(String), beforeLabel: "main" },
+            }),
+          ],
+        });
       }),
     );
 

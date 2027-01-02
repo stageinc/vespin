@@ -531,34 +531,36 @@ it.layer(Layer.merge(getTestDB(), blobs.layer))("chat_send's pictures", (it) => 
   );
 
   it.effect(
-    "two kept recordings each shown as the other's comparison are both shared side by side",
+    "a comparison embedded beside its own before recording is refused, and alone is shared as one side-by-side video",
     () =>
       Effect.gen(function* () {
         const manager = yield* openManager;
         const worker = yield* workerOf(manager);
-        const one = yield* keptRecording(worker, webmBytes(16, 12), KEPT_MARKS);
-        const other = yield* keptRecording(worker, webmBytes(24, 12), KEPT_MARKS);
-        yield* shownBy(worker, [
-          { id: one, comparison: { beforeId: other } },
-          { id: other, comparison: { beforeId: one } },
-        ]);
+        const after = yield* keptRecording(worker, webmBytes(16, 12), KEPT_MARKS);
+        const before = yield* keptRecording(worker, webmBytes(24, 12), KEPT_MARKS);
+        yield* shownBy(worker, [{ id: after, comparison: { beforeId: before } }]);
         const slack = yield* mirroredSlackThread(manager);
 
         const sandbox = burningSandbox(blobs, BURNED);
 
-        const posted = yield* runSendToUser(
-          callOf(manager, randomUUID()),
-          unparsedWire({
-            ...NEW_QUIET,
-            text: `Both flows.\n\n![One](${one})\n\n![Other](${other})`,
-            thread: MIRRORED_ROOT,
-          }),
-          sandbox,
-        ).pipe(Effect.provideService(SlackBot, slack.bot));
+        const send = (text: string) =>
+          runSendToUser(
+            callOf(manager, randomUUID()),
+            unparsedWire({ ...NEW_QUIET, text, thread: MIRRORED_ROOT }),
+            sandbox,
+          ).pipe(Effect.provideService(SlackBot, slack.bot));
+
+        expect(yield* send(`The flow.\n\n![Before](${before})\n![After](${after})`)).toEqual({
+          status: ACTION_RESULT_STATUS.REJECTED,
+          reason: `Not sent: a picture is the before recording of ${after}, which already plays before and after side by side; embed only ${after}, captioned as a before/after comparison, and leave out: ${before}`,
+        });
+        expect(slack.names).toEqual([]);
+
+        const posted = yield* send(`The flow.\n\n![Before and after](${after})`);
 
         expect(posted.status).toBe(ACTION_RESULT_STATUS.ACCEPTED);
-        expect(slack.names).toEqual(["picture-1.mp4", "picture-2.mp4"]);
-        expect(slack.sent).toEqual([BURNED, BURNED]);
+        expect(slack.names).toEqual(["picture-1.mp4"]);
+        expect(slack.sent).toEqual([BURNED]);
       }),
   );
 

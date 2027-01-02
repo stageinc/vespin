@@ -408,6 +408,12 @@ it.layer(getTestDB())("a transcript's pictures", (it) => {
         const workspaceVideo = yield* readWorkspaceShownPicture(reader, after.value.id);
         const workspaceImage = yield* readWorkspaceShownPicture(reader, image.value.id);
 
+        const stranger = { userId: randomUUID(), organizationId: orgId };
+        const shownBefore = yield* readShownAgentPicture(reader, before.value.id);
+        const strangersBefore = yield* readShownAgentPicture(stranger, before.value.id);
+
+        expect(Option.isSome(shownBefore)).toBe(true);
+        expect(Option.isNone(strangersBefore)).toBe(true);
         expect(Option.isSome(ownVideo) && ownVideo.value.comparison).toEqual(comparison);
         expect(Option.isSome(ownImage) && ownImage.value.comparison).toBeUndefined();
         expect(Option.isSome(shownVideo) && shownVideo.value.comparison).toEqual(comparison);
