@@ -172,6 +172,8 @@ export { CODE_LANGUAGE } from "./code-runs.js";
 
 export { type ColumnWidth, listColumnWidth, PAGE_LEAST_WIDTH } from "./column-width-model.js";
 
+export { CommentRepliesPress, CommentThreadHead } from "./comment-sheet.js";
+
 export {
   COMPOSER_LOOK,
   Composer,
@@ -872,6 +874,8 @@ export {
   WordsRow,
   WordsRowSkeleton,
 } from "./task-rows.js";
+
+export type { CommentedMedia } from "./thread-media-model.js";
 
 export {
   HeldAsk,
