@@ -1319,14 +1319,32 @@ it.layer(SUITE)("a manager whose plan leaves its model out", (it) => {
       }),
   );
 
-  it.effect("stays on the model it was given where an API key pays for it", () =>
+  it.effect.each([
+    { status: PROVIDER_KEY_STATUS.VERIFIED, model: "gemini-4-neon", fallback: null },
+    { status: PROVIDER_KEY_STATUS.INVALID, model: "gemini-4-hydrogen", fallback: HYDROGEN },
+  ])("runs on $model where the account's API key is $status", ({ status, model, fallback }) =>
     Effect.gen(function* () {
-      const { offering, handed, standing, opened } = yield* managerOn(FALLBACK.API_KEY);
+      const run = yield* managerOn(FALLBACK.API_KEY);
+      const { userId, workspaceId, offering, handed, standing, opened } = run;
       yield* offering(["gemini-4-hydrogen"]);
+
+      const [key] = yield* listProviderKeyRows(userId, workspaceId, PROVIDER_KEY_KIND.API_KEY);
+      assert.ok(key !== undefined);
+      const now = yield* DateTime.nowAsDate;
+      yield* setPlanStatus({
+        userId,
+        provider: spec.keyProvider,
+        kind: PROVIDER_KEY_KIND.API_KEY,
+        status,
+        limitResetsAt: undefined,
+        savedBy: now,
+        now,
+        subscriptionId: key.id,
+      });
       yield* opened;
 
-      assert.deepEqual(yield* handed, { launches: 1, model: "gemini-4-neon" });
-      assert.equal((yield* standing).fallback, null);
+      assert.deepEqual(yield* handed, { launches: 1, model });
+      assert.equal((yield* standing).fallback, fallback);
     }),
   );
 });
