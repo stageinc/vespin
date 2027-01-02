@@ -14,6 +14,7 @@ import {
   readAgent,
   updateAgentPermissionModeCommitted,
 } from "@repo/database/models/agent-store";
+import { bookAgentWakeup } from "@repo/database/models/agent-wakeups";
 import { deviceAgentLinesWaiting } from "@repo/database/models/device-agent-store";
 import { beatDevice, registerDevice } from "@repo/database/models/device-store";
 import { DISPATCH_CLAIM, takeDispatchClaim } from "@repo/database/models/dispatch-claim";
@@ -1461,6 +1462,49 @@ it.layer(SUITE)("delivering messages to a coding agent's sessions on Claude Code
         const commanded = yield* launchedOn("/compact");
         assert.equal(commanded.at(-1), "/compact");
         assert.match(commanded.at(-2) ?? "", /^<turn [\s\S]*<\/turn>$/u);
+      }),
+  );
+
+  it.effect(
+    "a Manager whose fresh session opens on a bare command is handed its working state on the next message, and only there",
+    () =>
+      Effect.gen(function* () {
+        const api = runnerSandboxApi();
+        const { userId, agent } = yield* openAgent;
+        yield* madeManagerInPlace(agent.id);
+        const now = yield* Clock.currentTimeMillis;
+        yield* bookAgentWakeup(agent.id, {
+          at: new Date(now + Duration.toMillis(Duration.hours(1))),
+          prompt: "Read the checks.",
+        });
+
+        const sessions = yield* sessionsFor(userId, { next: 0 }).pipe(
+          Effect.provide(services(api)),
+        );
+
+        const opened = yield* deliveredOpen(sessions, yield* memberLine(agent, "/compact", userId));
+        assert.ok(opened.outcome === SESSION_SEND_OUTCOME.ACCEPTED);
+
+        const handedState = Effect.gen(function* () {
+          const [launch] = api.commands;
+          assert.ok(launch !== undefined);
+          const { blocks } = yield* sandboxLaunch(userId, launch);
+          yield* runnerTook(agent.id);
+
+          return blocks.map((line) => line.join("\n").includes("<working-state>"));
+        });
+
+        const sent = (text: string) =>
+          Effect.gen(function* () {
+            yield* sessions.send(opened.sessionId, yield* memberLine(agent, text, userId));
+            yield* sessions.deliverTurn(opened.sessionId, agent.conversationId);
+
+            return yield* handedState;
+          });
+
+        assert.deepEqual(yield* handedState, [false]);
+        assert.deepEqual(yield* sent("Where does this stand?"), [true]);
+        assert.deepEqual(yield* sent("And now?"), [false]);
       }),
   );
 
