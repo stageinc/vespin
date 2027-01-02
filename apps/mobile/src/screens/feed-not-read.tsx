@@ -24,12 +24,25 @@ export function FeedNotRead({
 
 const THREADS_NOT_READ = readFailedWords("your Manager threads");
 
-export function inboxNotRead({ standing, retry, retryThreads }: InboxFeedRead): ReactNode {
-  if (standing === HELD_STANDING.NEVER_FAILED) {
-    return <FeedNotRead title={INBOX_NOT_READ} onRetry={retry} />;
-  }
+interface InboxReadFailure {
+  readonly title: string;
+  readonly onRetry: () => void;
+}
 
-  if (retryThreads === undefined) return undefined;
+export function inboxReadFailure({
+  standing,
+  retry,
+  retryThreads,
+}: InboxFeedRead): InboxReadFailure | undefined {
+  if (standing === HELD_STANDING.NEVER_FAILED) return { title: INBOX_NOT_READ, onRetry: retry };
 
-  return <FeedNotRead title={THREADS_NOT_READ} onRetry={retryThreads} />;
+  return retryThreads === undefined
+    ? undefined
+    : { title: THREADS_NOT_READ, onRetry: retryThreads };
+}
+
+export function inboxNotRead(read: InboxFeedRead): ReactNode {
+  const failure = inboxReadFailure(read);
+
+  return failure === undefined ? undefined : <FeedNotRead {...failure} />;
 }

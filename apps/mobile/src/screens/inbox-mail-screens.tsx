@@ -28,13 +28,16 @@ import { selectAccountId } from "@repo/host/app-state-reads";
 import { INBOX_VIEW, INBOX_VIEW_WORDS } from "@repo/settings/inbox-view";
 import {
   EmptyState,
+  FabricListSection,
   FabricRowForEach,
   FabricRowList,
   FacesAtRest,
+  FailedReadRow,
   GLYPH,
   LIST_LOOK,
   MailRow,
   Screen,
+  TRY_AGAIN_WORDS,
   useMinute,
 } from "@repo/ui-native";
 
@@ -52,7 +55,7 @@ import { usePushTargetReady } from "../screen-open.js";
 import { useOnOwnTab } from "../tab-route.js";
 import { useAgentRow } from "../tasks/task-windows.js";
 import { useTasksWorkspace } from "../tasks/tasks-workspace.js";
-import { inboxNotRead } from "./feed-not-read.js";
+import { inboxNotRead, inboxReadFailure } from "./feed-not-read.js";
 import { inboxThreadFromList } from "./inbox-screens.js";
 
 const MAIL_BAR = {
@@ -174,6 +177,8 @@ function MailList({ viewMenu }: { readonly viewMenu: ReactElement | null }) {
 
   usePushTargetReady(IOS_CATCH_UP_ROUTE, landed);
 
+  const failure = inboxReadFailure(read);
+
   const empty =
     listed.length > 0
       ? undefined
@@ -205,6 +210,15 @@ function MailList({ viewMenu }: { readonly viewMenu: ReactElement | null }) {
           onRefresh={refresh}
           empty={empty}
         >
+          {listed.length === 0 || failure === undefined ? null : (
+            <FabricListSection>
+              <FailedReadRow
+                label={failure.title}
+                act={TRY_AGAIN_WORDS}
+                onPress={failure.onRetry}
+              />
+            </FabricListSection>
+          )}
           <FabricRowForEach data={listed} keyOf={cardKey}>
             {(card) => <MailCardRow card={card} readerId={readerId} swipes={swipesOf(card)} />}
           </FabricRowForEach>

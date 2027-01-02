@@ -640,10 +640,10 @@ export function CatchUpScreen() {
     agent?: string;
   }>();
 
+  const router = useRouter();
   const choice = useInboxView();
-  const [turnedFrom, setTurnedFrom] = useState<string | undefined>(undefined);
-  const opensCard = startId !== undefined && startId !== turnedFrom;
-  const view = opensCard || agentId !== undefined ? INBOX_VIEW.FOCUS : choice.view;
+  const opensFocus = startId !== undefined || agentId !== undefined;
+  const view = opensFocus ? INBOX_VIEW.FOCUS : choice.view;
 
   const viewMenu =
     agentId === undefined
@@ -651,7 +651,7 @@ export function CatchUpScreen() {
           ...choice,
           view,
           onView: (next) => {
-            setTurnedFrom(startId);
+            router.setParams({ item: undefined });
             choice.onView(next);
           },
         })
@@ -659,9 +659,7 @@ export function CatchUpScreen() {
 
   if (view === INBOX_VIEW.MAIL) return <InboxMailScreen viewMenu={viewMenu} />;
 
-  return (
-    <CatchUpFocus startId={opensCard ? startId : undefined} agentId={agentId} viewMenu={viewMenu} />
-  );
+  return <CatchUpFocus startId={startId} agentId={agentId} viewMenu={viewMenu} />;
 }
 
 function CatchUpFocus({
