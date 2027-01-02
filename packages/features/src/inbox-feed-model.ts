@@ -233,7 +233,7 @@ function reminderFields(
   };
 }
 
-export function mentionsReader(text: string, readerId: string): boolean {
+function mentionsReader(text: string, readerId: string): boolean {
   return mentionsIn(text, null).some(
     ({ mention }) => mention.kind === MENTION_KIND.PERSON && mention.userId === readerId,
   );
