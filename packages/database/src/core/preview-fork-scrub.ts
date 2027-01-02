@@ -265,6 +265,26 @@ const scrub = (environment: Environment) =>
 
     yield* sql`truncate claude_session_segment, claude_session_blob, attachment_blob_tombstone`;
 
+    yield* sql`
+      truncate session, verification, jwks,
+        oauth_access_token, oauth_refresh_token, oauth_consent,
+        account_chatgpt_device_login, github_personal_token, workspace_environment_variable,
+        custom_mcp_server, slack_config_token, slack_manager_app,
+        device_agent_line, sandbox_request
+    `;
+
+    yield* sql`delete from account_provider_key`;
+
+    yield* sql`update account set access_token = null, refresh_token = null, id_token = null`;
+
+    yield* sql`
+      update slack_installation
+      set bot_key_version = null, bot_sealed_data_key = null, bot_sealed_token = null,
+        bot_user_id = null, bot_scopes = null, bot_id = null, app_id = null
+    `;
+
+    yield* sql`update slack_member set sealed_user_token = null, user_scopes = null`;
+
     return {
       outcome: PREVIEW_FORK_SCRUB_OUTCOME.SCRUBBED,
       neonBranch,
