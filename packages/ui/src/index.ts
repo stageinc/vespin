@@ -298,6 +298,8 @@ export * from "./components/one-line/one-line.js";
 
 export * from "./components/option-media/option-media.js";
 
+export * from "./components/ordered-sections/ordered-sections.js";
+
 export * from "./components/over-pane/over-pane.js";
 
 export * from "./components/page-embed/page-embed.js";
@@ -341,6 +343,8 @@ export {
   PlaceholderScope,
   type PlaceholderShown,
 } from "./components/placeholder-scope/placeholder-scope.js";
+
+export * from "./components/popover-card/popover-card.js";
 
 export * from "./components/popover-icon-button/popover-icon-button.js";
 
@@ -451,6 +455,8 @@ export * from "./components/side-split/side-split.js";
 export * from "./components/sidebar/sidebar.js";
 
 export * from "./components/sidebar-card/sidebar-card.js";
+
+export * from "./components/sidebar-meters/sidebar-meters.js";
 
 export * from "./components/skeleton/skeleton.js";
 

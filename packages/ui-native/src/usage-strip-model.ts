@@ -1,6 +1,5 @@
 import type { CredentialProvider } from "@repo/features/agent-credentials-model";
 import { harnessNameOf } from "@repo/features/agent-runtime-models";
-import { percentWords } from "@repo/features/plan-usage-model";
 import {
   meterPercent,
   meterWords,
@@ -30,15 +29,15 @@ export function usageStripLines(display: UsageDisplay): UsageStripLines {
 
   return usageSidebarLines(display).map((pins) =>
     pins.map(({ id, provider, unit, row }) => {
-      const percent = meterPercent(row.usedPercent, mode);
+      const words = meterWords(row.usedPercent, mode);
 
       return {
         id,
         provider,
-        words: percentWords(percent),
+        words,
         unit,
-        heard: `${harnessNameOf(provider)} ${row.label} ${meterWords(row.usedPercent, mode)}`,
-        share: usageRingShare(percent),
+        heard: `${harnessNameOf(provider)} ${row.label} ${words}`,
+        share: usageRingShare(meterPercent(row.usedPercent, mode)),
         full: row.full === true,
       };
     }),

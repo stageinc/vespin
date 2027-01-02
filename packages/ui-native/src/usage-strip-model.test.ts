@@ -59,14 +59,14 @@ describe("usageStripLines", () => {
     expect(usageStripHeard(lines)).toBe("Claude 5-hour 38%, Claude Weekly 100%");
   });
 
-  it("fills to what is left, and says so aloud alone, where the member reads what remains", () => {
+  it("fills to and speaks what is left where the member reads what remains", () => {
     const lines = usageStripLines({
       ...display(CLAUDE_5H),
       mode: USAGE_DISPLAY_MODE.REMAINING,
     });
 
     expect(lines).toMatchObject([[{ words: "62%", share: 0.62 }]]);
-    expect(usageStripHeard(lines)).toBe("Claude 5-hour 62% left");
+    expect(usageStripHeard(lines)).toBe("Claude 5-hour 62%");
   });
 });
 
