@@ -904,7 +904,7 @@ final class PillFieldView: ExpoView, UITextViewDelegate {
 
   private var changes = 0
 
-  private lazy var heightMotion = HeightMotion(
+  private lazy var heightMotion: HeightMotion = HeightMotion(
     step: { [weak self] height in self?.setViewSize(CGSize(width: CGFloat.nan, height: height)) },
     settle: { [weak self] height in
       self?.onHeight(["height": height])
@@ -913,7 +913,7 @@ final class PillFieldView: ExpoView, UITextViewDelegate {
     seen: { [weak self] in self?.frame.height ?? 0 }
   )
 
-  private(set) lazy var expansion = FieldExpansion(
+  private(set) lazy var expansion: FieldExpansion = FieldExpansion(
     field: self, textView: textView, motion: heightMotion,
     onHold: { [weak self] held in self?.onExpansion(["held": held]) }
   )
