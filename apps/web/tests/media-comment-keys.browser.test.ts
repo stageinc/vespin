@@ -107,17 +107,14 @@ async function openViewer({ reviews = false } = {}) {
     [ACT_KIND.TASKS_COMMENT_ACT]: ({ action }) =>
       refused("words" in action ? action.words : action.action),
   });
-  handState(
-    {},
-    {
-      tasks: IDLE_TASKS_VIEW,
-      [LIVE_READ.DESCRIPTION_COMMENTS]: {
-        [COMMENT_SUBJECT.DESCRIPTION]: {},
-        [COMMENT_SUBJECT.PAGE]: {},
-        [COMMENT_SUBJECT.MEDIA]: { [FIRST]: { rows: [THREAD] }, [SECOND]: { rows: [] } },
-      },
+  handState({
+    tasks: IDLE_TASKS_VIEW,
+    [LIVE_READ.DESCRIPTION_COMMENTS]: {
+      [COMMENT_SUBJECT.DESCRIPTION]: {},
+      [COMMENT_SUBJECT.PAGE]: {},
+      [COMMENT_SUBJECT.MEDIA]: { [FIRST]: { rows: [THREAD] }, [SECOND]: { rows: [] } },
     },
-  );
+  });
 
   function Viewer() {
     const [at, setAt] = useState(0);

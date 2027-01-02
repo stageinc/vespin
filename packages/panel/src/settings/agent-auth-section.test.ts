@@ -11,6 +11,7 @@ import {
   PROVIDER_KEY_PROVIDER,
   PROVIDER_KEY_REJECTION,
   PROVIDER_KEY_STATUS,
+  type ProviderKeySummary,
   type ProviderKeysAnswer,
 } from "@repo/features/provider-key-wire";
 import { type ShownFailureSentry, sendShownFailure } from "@repo/features/shown-failure";
@@ -29,12 +30,12 @@ import { NewWorkspaceSteps } from "../onboarding/new-workspace-steps.js";
 import { landOnSettingsRow } from "../settings-search.js";
 import { type AnyAct, FAKE_ANSWER, type FakeActAnswer, fakeActs } from "../testing/app-bridge.js";
 import { fakeAppPlatform, QUIET_PANEL } from "../testing/app-platform.js";
-import { handState, signedInAs, writeExperiments } from "../testing/app-state.js";
+import { handState, signedInAs, writeStateWith } from "../testing/app-state.js";
 import { testQueryClientNow, withQueryClient } from "../testing/copy-feedback.js";
 import { inShown, inShownWorkspace, SHOWN_WORKSPACE } from "../testing/shown-workspace.js";
 import { tasksControl } from "../testing/tasks-control.js";
 import { standingToastWords } from "../testing/toast.js";
-import { divertDangerToasts, forgetToasts } from "../toast.js";
+import { divertDangerToasts } from "../toast.js";
 import { ToastHost } from "../toast-host.js";
 import {
   AgentAuthSection,
@@ -46,6 +47,8 @@ const ACCOUNT = { id: "user-dana", email: "dana@example.com", name: "Dana" };
 const SYNTHETIC_CLAUDE_SETUP_TOKEN = "sk-ant-oat01-fixture-setup-token-0000000000000000wxyz";
 const SYNTHETIC_ANTHROPIC_API_KEY = "sk-ant-api03-fixture-api-key-00000000000000000000wxyz";
 const SYNTHETIC_CURSOR_API_KEY = "crsr_fixture-api-key-00000000000000000000000mnop";
+
+type PausedRow = ProviderKeySummary & { readonly id: string; readonly position: number };
 
 const roots: Root[] = [];
 const cleanups: (() => void)[] = [];
@@ -113,15 +116,12 @@ const availableConnections = [
 ] as const;
 
 async function openCursorSettings() {
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      [LIVE_READ.PROVIDER_KEYS]: {
-        [ACCOUNT.id]: inShown({ rows: { keys: [], availableConnections } }),
-      },
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    [LIVE_READ.PROVIDER_KEYS]: {
+      [ACCOUNT.id]: inShown({ rows: { keys: [], availableConnections } }),
     },
-  );
+  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -183,13 +183,10 @@ test("a connection chosen from Settings' Add menu is copied alone and keeps a ke
 
       sent.push(request);
 
-      writeExperiments(
-        {},
-        {
-          account: signedInAs(ACCOUNT).account,
-          [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows: copied }) },
-        },
-      );
+      writeStateWith({
+        account: signedInAs(ACCOUNT).account,
+        [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows: copied }) },
+      });
 
       return { status: FAKE_ANSWER.DONE, value: copied };
     },
@@ -198,6 +195,9 @@ test("a connection chosen from Settings' Add menu is copied alone and keeps a ke
   const { container, field } = await openCursorSettings();
   act(() => typeInto(field, SYNTHETIC_CURSOR_API_KEY));
 
+  expect(container.textContent).toContain(
+    "Create a key in Grok Build's dashboard. Use a personal User API key, not a Team or Admin key.",
+  );
   expect(container.textContent).not.toContain("Add all");
 
   expect(container.textContent).not.toContain("Builds");
@@ -241,29 +241,26 @@ test("a key the provider rejects stays open while it is checked, shows the refus
     expect(container.querySelector('[role="status"]')?.textContent).toBe("Checking"),
   );
   act(() =>
-    writeExperiments(
-      {},
-      {
-        account: signedInAs(ACCOUNT).account,
-        [LIVE_READ.PROVIDER_KEYS]: {
-          [ACCOUNT.id]: inShown({
-            rows: {
-              availableConnections,
-              keys: [
-                {
-                  provider: PROVIDER_KEY_PROVIDER.CURSOR,
-                  hint: "…mnop",
-                  addedAt: 1,
-                  status: PROVIDER_KEY_STATUS.UNVERIFIED,
-                  statusAt: 1,
-                  sending: true as const,
-                },
-              ],
-            },
-          }),
-        },
+    writeStateWith({
+      account: signedInAs(ACCOUNT).account,
+      [LIVE_READ.PROVIDER_KEYS]: {
+        [ACCOUNT.id]: inShown({
+          rows: {
+            availableConnections,
+            keys: [
+              {
+                provider: PROVIDER_KEY_PROVIDER.CURSOR,
+                hint: "…mnop",
+                addedAt: 1,
+                status: PROVIDER_KEY_STATUS.UNVERIFIED,
+                statusAt: 1,
+                sending: true as const,
+              },
+            ],
+          },
+        }),
       },
-    ),
+    }),
   );
   await vi.waitFor(() =>
     expect(container.querySelector('[aria-label="Grok Build"] li')).not.toBeNull(),
@@ -308,13 +305,10 @@ test("pasting full claude setup-token terminal output extracts the token and sen
       return Promise.resolve({ status: FAKE_ANSWER.DONE, value: { keys: [] } });
     },
   });
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows: { keys: [] } }) },
-    },
-  );
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows: { keys: [] } }) },
+  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -401,13 +395,10 @@ test("pasting an Anthropic API key into the Claude setup-token box shows actiona
       return Promise.resolve({ status: FAKE_ANSWER.DONE, value: { keys: [] } });
     },
   });
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows: { keys: [] } }) },
-    },
-  );
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows: { keys: [] } }) },
+  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -505,13 +496,10 @@ function drawConnect(sent: AnyAct[], rows: ProviderKeysAnswer = { keys: [] }): H
       });
     },
   });
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows }) },
-    },
-  );
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows }) },
+  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -614,104 +602,127 @@ test("a plain API key opens without a base URL field", async () => {
   expect(container.textContent).not.toContain("Auth token");
 });
 
-test("a Codex plan takes a usage cap from its menu, and Enter saves the one typed", async () => {
-  const sent: AnyAct[] = [];
-  fakeActs({
-    act: (request: AnyAct): Promise<FakeActAnswer> => {
-      sent.push(request);
+test.each([
+  {
+    what: "a plan",
+    name: "Codex plan",
+    kind: PROVIDER_KEY_KIND.CHATGPT_OAUTH,
+    rows: (row: PausedRow) => ({
+      keys: [],
+      subscriptions: [{ ...row, kind: PROVIDER_KEY_KIND.CHATGPT_OAUTH, usageHeardAt: 1 }],
+    }),
+  },
+  {
+    what: "an API key",
+    name: "Builds",
+    kind: PROVIDER_KEY_KIND.API_KEY,
+    rows: (row: PausedRow) => ({ keys: [{ ...row, label: "Builds" }] }),
+  },
+])(
+  "$what pauses and resumes from its switch and keeps its reconnect or replace button",
+  async ({ name, kind, rows }) => {
+    const row: PausedRow = {
+      provider: PROVIDER_KEY_PROVIDER.OPENAI,
+      id: "credential",
+      position: 0,
+      hint: "…1234",
+      addedAt: 1,
+      status: PROVIDER_KEY_STATUS.INVALID,
+      statusAt: 1,
+    };
 
-      return Promise.resolve({ status: FAKE_ANSWER.DONE, value: { keys: [] } });
-    },
-  });
-  handState(
-    {},
-    {
+    const state = (paused?: boolean) => ({
       account: signedInAs(ACCOUNT).account,
       [LIVE_READ.PROVIDER_KEYS]: {
         [ACCOUNT.id]: inShown({
-          rows: {
-            keys: [],
-            subscriptions: [
-              {
-                provider: PROVIDER_KEY_PROVIDER.OPENAI,
-                kind: PROVIDER_KEY_KIND.CHATGPT_OAUTH,
-                id: "codex-plan",
-                position: 0,
-                hint: "dana@example.com",
-                addedAt: 1,
-                status: PROVIDER_KEY_STATUS.VERIFIED,
-                statusAt: 1,
-              },
-            ],
-          },
+          rows: rows(paused === undefined ? row : { ...row, paused }),
         }),
       },
-    },
-  );
+    });
 
-  const container = document.createElement("div");
-  document.body.append(container);
-  const root = createRoot(container);
-  roots.push(root);
-  act(() =>
-    root.render(
-      withQueryClient(inShownWorkspace(createElement(AgentAuthSection, { signedIn: true }))),
-    ),
-  );
+    const sent: AnyAct[] = [];
+    let failing = false;
+    let landing = true;
 
-  const more = await vi.waitFor(() =>
-    requireElement(
-      container.querySelector<HTMLButtonElement>('button[aria-label="Codex plan actions"]'),
-      "the Codex plan's menu",
-    ),
-  );
+    fakeActs({
+      act: (request: AnyAct): Promise<FakeActAnswer> => {
+        if (request.kind !== ACT_KIND.PROVIDER_KEY_PAUSE)
+          return Promise.resolve({ status: FAKE_ANSWER.DONE, value: undefined });
 
-  act(() => more.click());
+        sent.push(request);
 
-  const cap = await vi.waitFor(() =>
-    requireElement(
-      [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find(
-        (each) => each.textContent === "Usage cap…",
+        if (failing)
+          return Promise.resolve({ status: FAKE_ANSWER.DONE, value: { failure: "unanswered" } });
+
+        const { paused } = request.payload;
+
+        if (landing) writeStateWith(state(paused));
+
+        return Promise.resolve({ status: FAKE_ANSWER.DONE, value: rows({ ...row, paused }) });
+      },
+    });
+    handState(state());
+
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    roots.push(root);
+    act(() =>
+      root.render(
+        withQueryClient(inShownWorkspace(createElement(AgentAuthSection, { signedIn: true }))),
       ),
-      "Usage cap…",
-    ),
-  );
+    );
 
-  act(() => cap.click());
+    const toggle = await vi.waitFor(() =>
+      requireElement(
+        container.querySelector<HTMLElement>(`[role="switch"][aria-label="Use ${name}"]`),
+        `the switch of ${name}`,
+      ),
+    );
 
-  const toggle = await vi.waitFor(() =>
-    requireElement(document.querySelector<HTMLElement>('[role="switch"]'), "Cap this plan"),
-  );
+    const fixes = () =>
+      [...container.querySelectorAll("button")].filter((each) =>
+        ["Reconnect", "Replace key"].includes(each.textContent ?? ""),
+      ).length;
 
-  act(() => toggle.click());
+    const turned = (paused: boolean) => ({
+      kind: ACT_KIND.PROVIDER_KEY_PAUSE,
+      payload: {
+        provider: PROVIDER_KEY_PROVIDER.OPENAI,
+        kind,
+        subscriptionId: "credential",
+        paused,
+        workspaceId: SHOWN_WORKSPACE,
+      },
+    });
 
-  const stopAt = await vi.waitFor(() =>
-    requireElement(document.querySelector<HTMLInputElement>('[role="spinbutton"]'), "Stop at"),
-  );
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    expect(fixes()).toBe(1);
 
-  act(() => {
-    stopAt.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
-  });
-  expect(stopAt.value).toBe("90");
+    await act(async () => toggle.click());
+    await vi.waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
+    expect(fixes()).toBe(1);
 
-  act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(stopAt, "63");
-    stopAt.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  act(() => {
-    stopAt.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-  });
-  act(() => stopAt.form?.requestSubmit());
+    await act(async () => toggle.click());
+    await vi.waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+    expect(sent).toEqual([turned(true), turned(false)]);
 
-  await vi.waitFor(() =>
-    expect(sent).toContainEqual({
-      kind: ACT_KIND.SUBSCRIPTION_STOP_AT,
-      payload: { subscriptionId: "codex-plan", stopAtPercent: 63, workspaceId: SHOWN_WORKSPACE },
-    }),
-  );
-});
+    landing = false;
+    await act(async () => toggle.click());
+    await vi.waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
+    await act(async () => toggle.click());
+    expect(sent.slice(2)).toEqual([turned(true), turned(false)]);
+    await vi.waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
 
-test("a Gemini plan refreshes its usage from its menu and offers no usage cap", async () => {
+    failing = true;
+    await act(async () => toggle.click());
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("Couldn't pause or resume it. Try again."),
+    );
+  },
+);
+
+test("a Gemini plan whose usage was never read is read once, and its menu offers no usage cap and no refresh", async () => {
   const plan = {
     provider: PROVIDER_KEY_PROVIDER.GOOGLE,
     kind: PROVIDER_KEY_KIND.GEMINI_PLAN,
@@ -721,10 +732,7 @@ test("a Gemini plan refreshes its usage from its menu and offers no usage cap", 
     addedAt: 1,
     status: PROVIDER_KEY_STATUS.VERIFIED,
     statusAt: 1,
-    usageHeardAt: 1,
   };
-
-  cleanups.push(forgetToasts);
 
   const refreshed = { keys: [], subscriptions: [{ ...plan, usageHeardAt: 2 }] };
   const sent: AnyAct[] = [];
@@ -735,20 +743,17 @@ test("a Gemini plan refreshes its usage from its menu and offers no usage cap", 
       return Promise.resolve({ status: FAKE_ANSWER.DONE, value: refreshed });
     },
   });
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      [LIVE_READ.PROVIDER_KEYS]: {
-        [ACCOUNT.id]: inShown({
-          rows: {
-            keys: [],
-            subscriptions: [plan],
-          },
-        }),
-      },
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    [LIVE_READ.PROVIDER_KEYS]: {
+      [ACCOUNT.id]: inShown({
+        rows: {
+          keys: [],
+          subscriptions: [plan],
+        },
+      }),
     },
-  );
+  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -771,22 +776,16 @@ test("a Gemini plan refreshes its usage from its menu and offers no usage cap", 
 
   const items = () => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")];
 
-  const refresh = await vi.waitFor(() =>
-    requireElement(
-      items().find((each) => each.textContent === "Refresh usage"),
-      "Refresh usage",
-    ),
-  );
-
-  expect(items().map((each) => each.textContent)).not.toContain("Usage cap…");
-  act(() => refresh.click());
-
-  await vi.waitFor(() =>
-    expect(sent).toContainEqual({
+  await vi.waitFor(() => expect(items().length).toBeGreaterThan(0));
+  const offered = items().map((each) => each.textContent);
+  expect(offered).not.toContain("Usage cap…");
+  expect(offered).not.toContain("Refresh usage");
+  expect(sent.filter(({ kind }) => kind === ACT_KIND.PROVIDER_KEYS_REFRESH_USAGE)).toEqual([
+    {
       kind: ACT_KIND.PROVIDER_KEYS_REFRESH_USAGE,
       payload: { subscriptionId: "gemini-plan", workspaceId: SHOWN_WORKSPACE },
-    }),
-  );
+    },
+  ]);
 });
 
 test.each([
@@ -827,15 +826,12 @@ test.each([
         }
       },
     });
-    handState(
-      {},
-      {
-        account: signedInAs(ACCOUNT).account,
-        [LIVE_READ.PROVIDER_KEYS]: {
-          [ACCOUNT.id]: inShown({ rows: { keys: [], subscriptions: [plan] } }),
-        },
+    handState({
+      account: signedInAs(ACCOUNT).account,
+      [LIVE_READ.PROVIDER_KEYS]: {
+        [ACCOUNT.id]: inShown({ rows: { keys: [], subscriptions: [plan] } }),
       },
-    );
+    });
 
     const container = document.createElement("div");
     document.body.append(container);
@@ -859,7 +855,7 @@ test.each([
 
     const code = await act(() =>
       vi.waitFor(() =>
-        requireElement(container.querySelector<HTMLInputElement>("input"), "the code field"),
+        requireElement(container.querySelector<HTMLInputElement>("form input"), "the code field"),
       ),
     );
 
@@ -935,42 +931,40 @@ test("choosing Disconnect again after canceling removes the credential chosen la
   );
 });
 
-test("a connected provider in Settings keeps its usage in view and holds other workspaces' connections in its Add menu", async () => {
+test("a connected provider in Settings leaves its meters, cap, and limit to Usage, and holds other workspaces' connections in its Add menu", async () => {
   const { ANTHROPIC } = PROVIDER_KEY_PROVIDER;
   const now = Date.now();
 
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      [LIVE_READ.PROVIDER_KEYS]: {
-        [ACCOUNT.id]: inShown({
-          rows: {
-            keys: [],
-            subscriptions: [
-              {
-                provider: ANTHROPIC,
-                kind: PROVIDER_KEY_KIND.CLAUDE_SETUP_TOKEN,
-                id: "team-plan",
-                position: 0,
-                label: "Team",
-                hint: "",
-                addedAt: 1,
-                status: PROVIDER_KEY_STATUS.VERIFIED,
-                statusAt: 1,
-                usageWindows: [{ usedPercent: 38, windowMins: 300, resetsAt: now + 3_600_000 }],
-                usageHeardAt: now,
-              },
-            ],
-            availableConnections: [
-              ...availableConnections,
-              { ...availableConnections[0], id: "spare", provider: ANTHROPIC, label: "Spare" },
-            ],
-          },
-        }),
-      },
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    [LIVE_READ.PROVIDER_KEYS]: {
+      [ACCOUNT.id]: inShown({
+        rows: {
+          keys: [],
+          subscriptions: [
+            {
+              provider: ANTHROPIC,
+              kind: PROVIDER_KEY_KIND.CLAUDE_SETUP_TOKEN,
+              id: "team-plan",
+              position: 0,
+              label: "Team",
+              hint: "",
+              addedAt: 1,
+              status: PROVIDER_KEY_STATUS.VERIFIED,
+              statusAt: 1,
+              stopAtPercent: 80,
+              usageWindows: [{ usedPercent: 83, windowMins: 300, resetsAt: now + 3_600_000 }],
+              usageHeardAt: now,
+            },
+          ],
+          availableConnections: [
+            ...availableConnections,
+            { ...availableConnections[0], id: "spare", provider: ANTHROPIC, label: "Spare" },
+          ],
+        },
+      }),
     },
-  );
+  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -982,7 +976,10 @@ test("a connected provider in Settings keeps its usage in view and holds other w
     ),
   );
 
-  await vi.waitFor(() => expect(container.textContent).toContain("38%"));
+  await vi.waitFor(() => expect(container.textContent).toContain("Team"));
+  expect(container.textContent).not.toContain("Stopped at");
+  expect(container.textContent).not.toContain("83%");
+  expect(container.querySelectorAll('[role="progressbar"]')).toHaveLength(0);
   expect(container.textContent).not.toContain("Spare");
 
   await chooseAdd(container, "Claude");
@@ -1001,105 +998,6 @@ test("a connected provider in Settings keeps its usage in view and holds other w
   expect(document.querySelector('[role=menuitem][aria-label="Spare, Personal"]')).not.toBeNull();
 });
 
-test("a plan whose usage was never read holds its place with a skeleton until the read is heard or ends without one", async () => {
-  const plan = (id: string, position: number) => ({
-    provider: PROVIDER_KEY_PROVIDER.ANTHROPIC,
-    kind: PROVIDER_KEY_KIND.CLAUDE_SETUP_TOKEN,
-    id,
-    position,
-    label: id,
-    hint: "",
-    addedAt: 1,
-    status: PROVIDER_KEY_STATUS.UNVERIFIED,
-    statusAt: 1,
-  });
-
-  const heard = plan("Heard", 0);
-  const failed = plan("Failed", 1);
-
-  const down = { ...plan("Down", 2), status: PROVIDER_KEY_STATUS.INVALID };
-
-  const limited = {
-    ...plan("Limited", 3),
-    status: PROVIDER_KEY_STATUS.LIMIT_REACHED,
-    limitResetsAt: Date.now() + 3_600_000,
-  };
-
-  const reads = new Map([
-    [heard.id, Promise.withResolvers<FakeActAnswer>()],
-    [failed.id, Promise.withResolvers<FakeActAnswer>()],
-    [limited.id, Promise.withResolvers<FakeActAnswer>()],
-  ]);
-
-  const asked: string[] = [];
-
-  fakeActs({
-    act: (request: AnyAct): Promise<FakeActAnswer> => {
-      if (request.kind !== ACT_KIND.PROVIDER_KEYS_REFRESH_USAGE)
-        return Promise.resolve({ status: FAKE_ANSWER.DONE, value: undefined });
-
-      const { subscriptionId } = request.payload;
-      asked.push(subscriptionId);
-
-      return (
-        reads.get(subscriptionId)?.promise ??
-        Promise.reject(new Error(`Unexpected usage read of ${subscriptionId}`))
-      );
-    },
-  });
-
-  const state = (subscriptions: NonNullable<ProviderKeysAnswer["subscriptions"]>) => ({
-    account: signedInAs(ACCOUNT).account,
-    [LIVE_READ.PROVIDER_KEYS]: {
-      [ACCOUNT.id]: inShown({ rows: { keys: [], subscriptions } }),
-    },
-  });
-
-  handState({}, state([heard, failed, down, limited]));
-
-  const container = document.createElement("div");
-  document.body.append(container);
-  const root = createRoot(container);
-  roots.push(root);
-  act(() =>
-    root.render(
-      withQueryClient(inShownWorkspace(createElement(AgentAuthSection, { signedIn: true }))),
-    ),
-  );
-
-  const pending = () => container.querySelectorAll('[aria-busy="true"]');
-
-  await vi.waitFor(() => expect(pending()).toHaveLength(3));
-  expect(asked.toSorted()).toEqual([failed.id, heard.id, limited.id]);
-  expect(container.textContent).toContain("At its limit, back at");
-
-  await act(async () => reads.get(limited.id)?.reject(new Error("unread")));
-  await vi.waitFor(() => expect(pending()).toHaveLength(2));
-  expect(container.textContent).toContain("At its limit, back at");
-  expect(container.querySelectorAll('[role="progressbar"]')).toHaveLength(0);
-
-  await act(async () => reads.get(failed.id)?.reject(new Error("unread")));
-  await vi.waitFor(() => expect(pending()).toHaveLength(1));
-
-  const answer = {
-    keys: [],
-    subscriptions: [
-      { ...heard, usageWindows: [{ usedPercent: 38, windowMins: 300 }], usageHeardAt: Date.now() },
-      failed,
-      down,
-      limited,
-    ],
-  };
-
-  await act(async () => {
-    writeExperiments({}, state(answer.subscriptions));
-    reads.get(heard.id)?.resolve({ status: FAKE_ANSWER.DONE, value: answer });
-  });
-  await vi.waitFor(() => expect(container.textContent).toContain("38%"));
-  expect(pending()).toHaveLength(0);
-  expect(asked).toHaveLength(3);
-});
-
 test("a refused key removal closes the question and shows its toast", async () => {
   const removal = Promise.withResolvers<FakeActAnswer>();
   const sent: AnyAct[] = [];
@@ -1112,29 +1010,26 @@ test("a refused key removal closes the question and shows its toast", async () =
         : Promise.resolve({ status: FAKE_ANSWER.DONE, value: undefined });
     },
   });
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      [LIVE_READ.PROVIDER_KEYS]: {
-        [ACCOUNT.id]: inShown({
-          rows: {
-            keys: [
-              {
-                provider: PROVIDER_KEY_PROVIDER.CURSOR,
-                id: "spare-key",
-                label: "Spare",
-                hint: "mnop",
-                addedAt: 1,
-                status: PROVIDER_KEY_STATUS.VERIFIED,
-                statusAt: 1,
-              },
-            ],
-          },
-        }),
-      },
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    [LIVE_READ.PROVIDER_KEYS]: {
+      [ACCOUNT.id]: inShown({
+        rows: {
+          keys: [
+            {
+              provider: PROVIDER_KEY_PROVIDER.CURSOR,
+              id: "spare-key",
+              label: "Spare",
+              hint: "mnop",
+              addedAt: 1,
+              status: PROVIDER_KEY_STATUS.VERIFIED,
+              statusAt: 1,
+            },
+          ],
+        },
+      }),
     },
-  );
+  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -1271,7 +1166,7 @@ test.each([
             connectedFromSource: complete ? [ANTHROPIC] : [],
           };
 
-          writeExperiments({}, state(copied));
+          writeStateWith(state(copied));
 
           return Promise.resolve({ status: FAKE_ANSWER.DONE, value: copied });
         }
@@ -1279,7 +1174,7 @@ test.each([
         return Promise.resolve({ status: FAKE_ANSWER.DONE, value: undefined });
       },
     });
-    handState({}, state({ keys: [], availableConnections }));
+    handState(state({ keys: [], availableConnections }));
     const onClose = vi.fn();
     const container = document.createElement("div");
     document.body.append(container);
@@ -1342,7 +1237,7 @@ test.each([
     if (!manual) act(() => button("Cancel").click());
 
     if (manual) {
-      act(() => writeExperiments({}, state({ keys, availableConnections })));
+      act(() => writeStateWith(state({ keys, availableConnections })));
       await vi.waitFor(() => expect(button("Continue").disabled).toBe(false));
     }
 
@@ -1390,17 +1285,14 @@ const sharedWorkspace = (id: string): Workspace => ({
 test("a workspace key being typed is dropped when Settings moves to another workspace", async () => {
   const other = "workspace-other";
   const read = { rows: { keys: [] } };
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      tasks: {
-        ...IDLE_TASKS_VIEW,
-        workspaces: [sharedWorkspace(SHOWN_WORKSPACE), sharedWorkspace(other)],
-      },
-      [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: { [SHOWN_WORKSPACE]: read, [other]: read } },
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    tasks: {
+      ...IDLE_TASKS_VIEW,
+      workspaces: [sharedWorkspace(SHOWN_WORKSPACE), sharedWorkspace(other)],
     },
-  );
+    [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: { [SHOWN_WORKSPACE]: read, [other]: read } },
+  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -1445,31 +1337,28 @@ test("a workspace key being typed is dropped when Settings moves to another work
 
 test("replacing a workspace key starts over when another admin replaces it first", async () => {
   const hand = (give: typeof handState, addedAt: number, baseUrl: string) =>
-    give(
-      {},
-      {
-        account: signedInAs(ACCOUNT).account,
-        tasks: { ...IDLE_TASKS_VIEW, workspaces: [sharedWorkspace(SHOWN_WORKSPACE)] },
-        [LIVE_READ.PROVIDER_KEYS]: {
-          [ACCOUNT.id]: inShown({
-            rows: {
-              keys: [],
-              workspaceKeys: [
-                {
-                  id: "shared-key",
-                  provider: PROVIDER_KEY_PROVIDER.ANTHROPIC,
-                  hint: "…1234",
-                  addedAt,
-                  status: PROVIDER_KEY_STATUS.INVALID,
-                  statusAt: addedAt,
-                  baseUrl,
-                },
-              ],
-            },
-          }),
-        },
+    give({
+      account: signedInAs(ACCOUNT).account,
+      tasks: { ...IDLE_TASKS_VIEW, workspaces: [sharedWorkspace(SHOWN_WORKSPACE)] },
+      [LIVE_READ.PROVIDER_KEYS]: {
+        [ACCOUNT.id]: inShown({
+          rows: {
+            keys: [],
+            workspaceKeys: [
+              {
+                id: "shared-key",
+                provider: PROVIDER_KEY_PROVIDER.ANTHROPIC,
+                hint: "…1234",
+                addedAt,
+                status: PROVIDER_KEY_STATUS.INVALID,
+                statusAt: addedAt,
+                baseUrl,
+              },
+            ],
+          },
+        }),
       },
-    );
+    });
 
   hand(handState, 1, "https://one.example.com");
 
@@ -1505,7 +1394,7 @@ test("replacing a workspace key starts over when another admin replaces it first
   act(() => typeInto(field, "gateway-token"));
   expect(typed()).toEqual(["https://one.example.com", "gateway-token"]);
 
-  act(() => hand(writeExperiments, 2, "https://two.example.com"));
+  act(() => hand(writeStateWith, 2, "https://two.example.com"));
   await vi.waitFor(() => expect(typed()).toEqual(["https://two.example.com", ""]));
 });
 
@@ -1522,19 +1411,16 @@ function drawWorkspaceKeys(
     statusAt: 1,
   }));
 
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      tasks: {
-        ...IDLE_TASKS_VIEW,
-        workspaces: [{ ...sharedWorkspace(SHOWN_WORKSPACE), name: "Acme", ...workspace }],
-      },
-      [LIVE_READ.PROVIDER_KEYS]: {
-        [ACCOUNT.id]: inShown({ rows: { keys: [], workspaceKeys } }),
-      },
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    tasks: {
+      ...IDLE_TASKS_VIEW,
+      workspaces: [{ ...sharedWorkspace(SHOWN_WORKSPACE), name: "Acme", ...workspace }],
     },
-  );
+    [LIVE_READ.PROVIDER_KEYS]: {
+      [ACCOUNT.id]: inShown({ rows: { keys: [], workspaceKeys } }),
+    },
+  });
 
   const container = document.createElement("div");
   document.body.append(container);

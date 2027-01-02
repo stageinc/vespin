@@ -97,23 +97,20 @@ function drawSidebarRow(
   agent: AgentSummary,
   shown: Partial<ComponentProps<typeof AgentListRow>> = {},
 ): HTMLElement {
-  writeAppState(stateWith({}, {}));
+  writeAppState(stateWith());
 
   return mount(withQueryClient(rowOf(agent, agentsControl(), shown)));
 }
 
 function drawnRows(): (agent: AgentSummary) => boolean {
   writeAppState(
-    stateWith(
-      {},
-      {
-        [LIVE_READ.TRANSCRIPT]: {
-          [REFUSED.id]: heldWith(sending(REFUSED, true)),
-          [OPEN.id]: heldWith(sending(OPEN, true)),
-          [DELIVERED.id]: heldWith(sending(DELIVERED, false)),
-        },
+    stateWith({
+      [LIVE_READ.TRANSCRIPT]: {
+        [REFUSED.id]: heldWith(sending(REFUSED, true)),
+        [OPEN.id]: heldWith(sending(OPEN, true)),
+        [DELIVERED.id]: heldWith(sending(DELIVERED, false)),
       },
-    ),
+    }),
   );
   const agents = agentsControl();
 
@@ -214,7 +211,7 @@ test.each(Object.values(AGENT_ROW_LOOK))(
 
     const at = AT - 4 * 60 * 60_000;
 
-    writeAppState(stateWith({}, {}));
+    writeAppState(stateWith());
     const agents = agentsControl();
     const row = (agent: AgentSummary) => withQueryClient(rowOf(agent, agents, { at, look }));
     const { container, root } = mountRoot(row(held));
@@ -259,7 +256,7 @@ function Chat({ agentId, took }: { agentId: string; took: string[] }): null {
 }
 
 function droppedOnRow(agent: AgentSummary) {
-  writeAppState(stateWith({}, {}));
+  writeAppState(stateWith());
   const agents = agentsControl();
   const took: string[] = [];
   let opened = false;

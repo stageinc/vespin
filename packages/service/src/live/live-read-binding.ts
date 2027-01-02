@@ -244,9 +244,10 @@ interface LiveReadAnswering<Read extends AnyLiveRead> {
     request: Request,
   ): Effect.Effect<ServedParams<Read>, HostedRefusal, WebServices>;
   readonly look?: Duration.Duration;
+  readonly oneJsonStatement?: true;
   beside?(asked: LiveReadRequest<Read>): Effect.Effect<BesideOf<Read>, HostedRefusal, WebServices>;
-  woken?(heardAt: number): Effect.Effect<void>;
-  answered?(queries: Readonly<Record<string, SealedLiveQueryWire>>): Effect.Effect<void>;
+  woken?(heardAt: bigint): Effect.Effect<void>;
+  answered?(queries: Readonly<Record<string, SealedLiveQueryWire>>): Effect.Effect<unknown>;
 }
 
 interface LiveReadBinding<Read extends AnyLiveRead, Topics extends LiveTopics = LiveTopics>

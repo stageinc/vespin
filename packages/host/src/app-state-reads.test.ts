@@ -5,13 +5,8 @@ import { INBOX_SCOPE_KIND } from "@repo/features/agent-view";
 import { INBOX_STATUS } from "@repo/features/inbox-wire";
 import { LIVE_READ } from "@repo/features/live-wire";
 import { rootOfThreadRead } from "@repo/features/manager-chat-thread-read";
-import {
-  APP_SETTING_DEFAULTS,
-  NO_EXPERIMENTS,
-  PULL_REQUEST_OPEN,
-  type PullRequestOpen,
-} from "@repo/settings";
-import { expect } from "vitest";
+import { APP_SETTING_DEFAULTS, PULL_REQUEST_OPEN, type PullRequestOpen } from "@repo/settings";
+import { expect, vi } from "vitest";
 import type { AppHostRead, AppState, AppStateSnapshot } from "./app-state.js";
 import {
   answerKeeper,
@@ -25,6 +20,7 @@ import {
   selectPullRequestsOnGitHub,
   selectReaderThreads,
   selectThreadRoot,
+  shareAppState,
 } from "./app-state-reads.js";
 import { initialAppState } from "./client/app-state-store.js";
 import { placedRow } from "./inbox-collections.js";
@@ -63,6 +59,59 @@ it("an answer for another record keeps the very record it was handed, borrowing 
   const seats = held("task-seats", "Count the seats");
 
   assert.equal(keep(seats).rows.task, seats.rows.task);
+});
+
+it("shares an equal answer whole, its lists of rows with ids and without, copying no list", () => {
+  const before = { rows: [listed("task", "first")], labels: [{ words: ["a"] }, { words: ["b"] }] };
+  const next = structuredClone(before);
+  const slice = vi.spyOn(Array.prototype, "slice");
+  const push = vi.spyOn(Array.prototype, "push");
+  const shared = shareAppState(before, next);
+  const copies = slice.mock.calls.length + push.mock.calls.length;
+  slice.mockRestore();
+  push.mockRestore();
+
+  assert.strictEqual(shared, before);
+  assert.strictEqual(copies, 0);
+});
+
+it("shares the rows and fields that stand around one that moved, and answers what it was handed", () => {
+  const [a, b, c] = ["a", "b", "c"].map((id) => ({ id, said: [id] }));
+  const before = { first: [a, b, c], count: 1, last: { said: ["z"] } };
+
+  for (const first of [[c, a, b], [a, c], [a, b], [a, { id: "b", said: ["moved"] }, c], []]) {
+    const next = { last: { said: ["z"] }, count: 2, first };
+    const shared = shareAppState(before, structuredClone(next));
+
+    assert.deepEqual(shared, next);
+    assert.deepEqual(Object.keys(shared), ["last", "count", "first"]);
+    assert.strictEqual(shared.last, before.last);
+
+    for (const item of shared.first) {
+      const same = before.first.find((was) => was?.id === item?.id);
+
+      if (item?.said[0] !== "moved") assert.strictEqual(item, same);
+    }
+  }
+});
+
+it("drops a field that went, and tells an absent field from an undefined one", () => {
+  const before = { said: ["a"], gone: undefined };
+  const fewer = shareAppState<{ said: string[] }>(before, { said: ["a"] });
+  assert.deepEqual(Object.keys(fewer), ["said"]);
+  assert.strictEqual(fewer.said, before.said);
+
+  const swapped = { said: before.said, other: undefined };
+  assert.strictEqual(shareAppState<object>(before, swapped), swapped);
+});
+
+it("shares a list with holes by what it reads at each place", () => {
+  const sparse: (string | undefined)[] = ["a"];
+  sparse[2] = "c";
+
+  assert.strictEqual(shareAppState(sparse, ["a", undefined, "c"]), sparse);
+  assert.deepEqual(shareAppState(sparse, ["a", "b", "c"]), ["a", "b", "c"]);
+  assert.deepEqual(shareAppState(["a"], sparse), sparse);
 });
 
 function signedInWithAttention(stored: boolean): AppState {
@@ -423,7 +472,6 @@ it("pull requests open on GitHub only for a signed-in account that chose it", ()
     window: { fullScreen: false },
     settings: {
       stored: { ...APP_SETTING_DEFAULTS, ...(pullRequestOpen && { pullRequestOpen }) },
-      experiments: NO_EXPERIMENTS,
       accountRead: true,
     },
   });

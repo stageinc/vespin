@@ -47,8 +47,6 @@ import {
   Card,
   CardPress,
   CHIP_LOOK,
-  CHOICE_BAR_LOOK,
-  ChoiceBar,
   CollectionPage,
   ERROR_STATE_PLACEMENT,
   ErrorState,
@@ -76,6 +74,7 @@ import {
   SelectionRegion,
   Stack,
   selectionRun,
+  TabBar,
   TEXT_ELEMENT,
   TEXT_TONE,
   TEXT_VARIANT,
@@ -114,6 +113,7 @@ import { readFailedShown } from "../failure-report.js";
 import { useFindOpen } from "../find-in-tab.js";
 import { useMemberDirectory } from "../member-directory.js";
 import { renameWrite } from "../rename-write.js";
+import { SCROLL_SURFACE } from "../scroll-jank.js";
 import { SHELL_ROOM, type ShellRoom } from "../shell-room.js";
 import { useShortcutTargetOn } from "../shortcut-target.js";
 import { useSteadyDoor } from "../steady-door.js";
@@ -693,6 +693,7 @@ function TaskBoardColumnView({
         >
           <ScrollArea
             ref={scroller}
+            data-scroll-surface={SCROLL_SURFACE.TASKS_BOARD}
             size={narrow ? SCROLL_SIZE.FILL : SCROLL_SIZE.CONTENT}
             gutter={SCROLL_GUTTER.STABLE}
             overscroll={SCROLL_OVERSCROLL.CHAIN}
@@ -841,37 +842,26 @@ export function TasksBoard({
 
   const tabs =
     narrow && columns.length > 0 ? (
-      <div className="tasks-board-tabs flex min-w-0 grow basis-full flex-col">
-        <ChoiceBar
-          label={COLUMN_TABS}
-          items={columns.map((column) => {
-            const { mark, words, masked } = columnHead(column.head, people);
+      <TabBar
+        label={COLUMN_TABS}
+        items={columns.map((column) => {
+          const { mark, words, masked } = columnHead(column.head, people);
 
-            return {
-              value: columnValue(column.head),
-              label: words,
-              replayMasked: masked,
-              icon: mark ?? undefined,
-              count: column.tasks.length === 0 ? undefined : String(column.tasks.length),
-            };
-          })}
-          value={shown ?? FIRST_SHOWN}
-          look={CHOICE_BAR_LOOK.UNDERLINE}
-          panels={(value) => ({ tab: `${ids}tab-${value}`, panel: panelId })}
-          onChange={setChosen}
-        />
-      </div>
-    ) : null;
+          return {
+            value: columnValue(column.head),
+            label: words,
+            replayMasked: masked,
+            icon: mark ?? undefined,
+            count: column.tasks.length === 0 ? undefined : String(column.tasks.length),
+          };
+        })}
+        value={shown ?? FIRST_SHOWN}
+        panels={(value) => ({ tab: `${ids}tab-${value}`, panel: panelId })}
+        onChange={setChosen}
+      />
+    ) : undefined;
 
   const workspaceName = tasks.workspace?.name ?? "";
-
-  const filters =
-    frame.chips === null && tabs === null ? null : (
-      <>
-        {frame.chips}
-        {tabs}
-      </>
-    );
 
   return (
     <CollectionPage
@@ -880,7 +870,8 @@ export function TasksBoard({
       subject={tasks.workspace?.id}
       label={title}
       toolbar={frame.toolbar}
-      filters={filters}
+      tabs={tabs}
+      filters={frame.chips}
       state={collectionState(tasks, listed.length === 0)}
       loadingLabel={READING_LINE}
       empty={<TasksEmpty icon={<SquareKanbanIcon />} />}

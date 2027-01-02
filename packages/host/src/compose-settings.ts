@@ -121,11 +121,15 @@ export const composeSettings = /* @__PURE__ */ Effect.fn("host/composeSettings")
       kernel.hostedServiceBaseUrl,
     );
 
+    let toldWorkspace: string | undefined;
+
     const productEvents = yield* ProductEventSender.make({
       serviceBaseUrl: kernel.hostedServiceBaseUrl,
       appVersion: identity.appVersion,
       packaged: identity.packaged,
       platform: identity.platform,
+      machine: identity.machine,
+      workspaceId: () => toldWorkspace,
       sends: runMode.sendsNetwork,
       capture,
       now: kernel.now,
@@ -159,7 +163,6 @@ export const composeSettings = /* @__PURE__ */ Effect.fn("host/composeSettings")
 
     let accountPreferencesHydrated: PreferencesHydrated | undefined;
 
-    let toldWorkspace: string | undefined;
     const toldWorkspaces = new Set<string>();
 
     const preferenceRows: PreferenceRows = {
@@ -277,10 +280,6 @@ export const composeSettings = /* @__PURE__ */ Effect.fn("host/composeSettings")
       const remote = yield* accountPreferencesClient.readPreferences(workspaceId);
 
       if (!remote || !(yield* stillOn(accountKey, workspaceId))) return false;
-
-      if (yield* store.cacheExperiments(accountKey, remote.experiments)) {
-        emitSettingsSnapshot(yield* store.snapshot());
-      }
 
       const local = yield* store.accountPreferences();
 

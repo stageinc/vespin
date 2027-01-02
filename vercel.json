@@ -224,6 +224,10 @@
           "dest": "/api/default.js?route=sandbox/git-proxy&route-path=sandbox/git-proxy/$1"
         },
         {
+          "src": "/api/sandbox/llm-proxy/(.*)",
+          "dest": "/api/llm-proxy.js?route=sandbox/llm-proxy&route-path=sandbox/llm-proxy/$1"
+        },
+        {
           "src": "/api/account/custom-mcp-servers/begin",
           "dest": "/api/default.js?route=account/custom-mcp-servers/begin"
         },
@@ -534,7 +538,8 @@
             "X-Content-Type-Options": "nosniff",
             "Referrer-Policy": "strict-origin-when-cross-origin",
             "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
-            "Permissions-Policy": "camera=(), geolocation=(), microphone=(self), payment=(), usb=()"
+            "Permissions-Policy": "camera=(), geolocation=(), microphone=(self), payment=(), usb=()",
+            "Document-Policy": "js-profiling"
           }
         },
         {
@@ -546,7 +551,8 @@
             "X-Content-Type-Options": "nosniff",
             "Referrer-Policy": "strict-origin-when-cross-origin",
             "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
-            "Permissions-Policy": "camera=(), geolocation=(), microphone=(self), payment=(), usb=()"
+            "Permissions-Policy": "camera=(), geolocation=(), microphone=(self), payment=(), usb=()",
+            "Document-Policy": "js-profiling"
           }
         },
         {
@@ -558,7 +564,8 @@
             "X-Content-Type-Options": "nosniff",
             "Referrer-Policy": "strict-origin-when-cross-origin",
             "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
-            "Permissions-Policy": "camera=(), geolocation=(), microphone=(self), payment=(), usb=()"
+            "Permissions-Policy": "camera=(), geolocation=(), microphone=(self), payment=(), usb=()",
+            "Document-Policy": "js-profiling"
           }
         },
         {
@@ -570,7 +577,8 @@
             "X-Content-Type-Options": "nosniff",
             "Referrer-Policy": "strict-origin-when-cross-origin",
             "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
-            "Permissions-Policy": "camera=(), geolocation=(), microphone=(self), payment=(), usb=()"
+            "Permissions-Policy": "camera=(), geolocation=(), microphone=(self), payment=(), usb=()",
+            "Document-Policy": "js-profiling"
           }
         },
         {

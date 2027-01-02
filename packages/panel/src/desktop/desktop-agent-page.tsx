@@ -32,8 +32,6 @@ import { TOOL_TARGET, type ToolTarget } from "@repo/features/tool-call-model";
 import { TRANSCRIPT_COPY } from "@repo/features/transcript-copy";
 import { APP_COMMAND, type KeyedCommand } from "@repo/settings/shortcuts";
 import {
-  CHOICE_BAR_LOOK,
-  ChoiceBar,
   dropBelowStart,
   ERROR_STATE_PLACEMENT,
   ErrorState,
@@ -44,8 +42,8 @@ import {
   moreLabel,
   NOT_FOUND_THING,
   NotFound,
-  PaneBar,
   SideSplit,
+  TabBar,
   TOOLBAR_CORNERS,
   Toolbar,
   ToolbarBadge,
@@ -975,21 +973,17 @@ function OwnAgentPage({
     ) : undefined;
 
   const viewTabs = tabbed ? (
-    <PaneBar
+    <ManagerViewBar
+      tasks={tasks}
+      managerId={agent.id}
+      needsYou={inboxStanding.needsYou}
+      inbox={inboxStanding.holds}
+      waiting={threads?.waiting.length ?? 0}
+      developer={developer}
+      view={view}
+      panels={panels}
       actions={inboxViews}
-      middle={
-        <ManagerViewBar
-          tasks={tasks}
-          managerId={agent.id}
-          needsYou={inboxStanding.needsYou}
-          inbox={inboxStanding.holds}
-          waiting={threads?.waiting.length ?? 0}
-          developer={developer}
-          view={view}
-          panels={panels}
-          onChange={setView}
-        />
-      }
+      onChange={setView}
     />
   ) : null;
 
@@ -1313,6 +1307,7 @@ function ManagerViewBar({
   developer,
   view,
   panels,
+  actions,
   onChange,
 }: {
   tasks: TasksControl;
@@ -1323,6 +1318,7 @@ function ManagerViewBar({
   developer: boolean;
   view: ManagerView;
   panels: (value: ManagerView) => { tab: string; panel: string };
+  actions: React.ReactNode;
   onChange: (next: ManagerView) => void;
 }): React.JSX.Element {
   const pinned = usePinnedThreads(managerId).threads?.length ?? 0;
@@ -1337,12 +1333,12 @@ function ManagerViewBar({
   });
 
   return (
-    <ChoiceBar
+    <TabBar
       label={MANAGER_VIEWS_LABEL}
       items={managerViews({ open: needsYou, pinned }, shown)}
       value={view}
-      look={CHOICE_BAR_LOOK.UNDERLINE}
       panels={panels}
+      actions={actions}
       onChange={onChange}
     />
   );

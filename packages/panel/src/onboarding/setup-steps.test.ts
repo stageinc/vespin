@@ -57,39 +57,35 @@ afterEach(() => {
 });
 
 function setupState(accountId: string, setupFinished = false) {
-  handState(
-    {},
-    {
-      account: {
-        status: ACCOUNT_STATUS.SIGNED_IN,
-        id: accountId,
-        email: `${accountId}@example.com`,
-        provider: "github",
-      },
-      settings: {
-        accountRead: true,
-        experiments: {},
-        stored: {
-          ...APP_SETTING_DEFAULTS,
-          setupFinished,
-        },
-      },
-      [LIVE_READ.PROVIDER_KEYS]: {
-        [ACCOUNT_A]: { [PERSONAL_WORKSPACE.id]: { rows: { keys: [] } } },
-        [ACCOUNT_B]: { [PERSONAL_WORKSPACE.id]: { rows: { keys: [] } } },
-      },
-      [LIVE_READ.REPOSITORY_LISTS]: {
-        [PERSONAL_WORKSPACE.id]: {
-          rows: {
-            installed: false,
-            repositories: [],
-            installationUrl: "https://github.com/apps/vespin-agent/installations/new",
-          },
-        },
-      },
-      [LIVE_READ.TOKEN_REPOSITORIES]: { [PERSONAL_WORKSPACE.id]: { rows: [] } },
+  handState({
+    account: {
+      status: ACCOUNT_STATUS.SIGNED_IN,
+      id: accountId,
+      email: `${accountId}@example.com`,
+      provider: "github",
     },
-  );
+    settings: {
+      accountRead: true,
+      stored: {
+        ...APP_SETTING_DEFAULTS,
+        setupFinished,
+      },
+    },
+    [LIVE_READ.PROVIDER_KEYS]: {
+      [ACCOUNT_A]: { [PERSONAL_WORKSPACE.id]: { rows: { keys: [] } } },
+      [ACCOUNT_B]: { [PERSONAL_WORKSPACE.id]: { rows: { keys: [] } } },
+    },
+    [LIVE_READ.REPOSITORY_LISTS]: {
+      [PERSONAL_WORKSPACE.id]: {
+        rows: {
+          installed: false,
+          repositories: [],
+          installationUrl: "https://github.com/apps/vespin-agent/installations/new",
+        },
+      },
+    },
+    [LIVE_READ.TOKEN_REPOSITORIES]: { [PERSONAL_WORKSPACE.id]: { rows: [] } },
+  });
 }
 
 function mountSetup(accountId: string, onFinish = () => undefined) {

@@ -45,7 +45,7 @@ test.each([
   [WORKSPACE_SETUP_KEY.TOKEN_REPOSITORY, INTEGRATION_PROVIDER.GITHUB],
 ])("a %s card's Settings button opens the %s page", (key, sub) => {
   const opened: SettingsLink[] = [];
-  handState({});
+  handState();
   fakeActPort(fakeActPortCalls());
 
   const container = document.body.appendChild(document.createElement("div"));
@@ -116,7 +116,7 @@ const ASKED: InboxItem = {
 };
 
 async function drawnFor(readerId: string) {
-  handState({});
+  handState();
   const agents = agentsControl({ agents: [], me: readerId });
 
   function Card(): ReactNode {
@@ -235,18 +235,15 @@ async function drawnProposal({
     [ACT_KIND.CUSTOM_MCP_SERVERS_ADD]: add,
     [ACT_KIND.CUSTOM_MCP_SERVERS_SIGN_IN]: signIn,
   });
-  handState(
-    {},
-    {
-      account: {
-        status: ACCOUNT_STATUS.SIGNED_IN,
-        id: readerId,
-        email: "reader@example.com",
-        name: "Reader",
-        provider: ACCOUNT_PROVIDER.GITHUB,
-      },
+  handState({
+    account: {
+      status: ACCOUNT_STATUS.SIGNED_IN,
+      id: readerId,
+      email: "reader@example.com",
+      name: "Reader",
+      provider: ACCOUNT_PROVIDER.GITHUB,
     },
-  );
+  });
 
   const item = proposed(reply);
   const agents = agentsControl({ agents: [], me: readerId });

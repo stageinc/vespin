@@ -91,7 +91,7 @@ const ROW_COLUMNS = {
   statusAt: accountProviderKey.statusAt,
   fastAccess: accountProviderKey.fastAccess,
   accessExpiresAt: accountProviderKey.accessExpiresAt,
-  forAgents: accountProviderKey.forAgents,
+  paused: accountProviderKey.paused,
   limitResetsAt: accountProviderKey.limitResetsAt,
   usageWindows: accountProviderKey.usageWindows,
   usageHeardAt: accountProviderKey.usageHeardAt,
@@ -584,14 +584,14 @@ const replaceOfferedModels = SqlSchema.void({
     ),
 });
 
-const updateForAgents = SqlSchema.findAll({
-  Request: Schema.Struct({ ...TargetSchema.fields, forAgents: Schema.Boolean }),
+const updatePaused = SqlSchema.findAll({
+  Request: Schema.Struct({ ...TargetSchema.fields, paused: Schema.Boolean }),
   Result: IdSchema,
   execute: (write) =>
     Database.use((db) =>
       db
         .update(accountProviderKey)
-        .set({ forAgents: write.forAgents })
+        .set({ paused: write.paused })
         .where(targetRow(db, write))
         .returning({ id: accountProviderKey.id }),
     ),
@@ -894,21 +894,21 @@ export function removeWorkspaceProviderKey(
   });
 }
 
-export function setProviderKeyForAgents(
+export function setProviderKeyPaused(
   db: MemberDatabase,
   workspaceId: string,
   provider: ProviderKeyProvider,
   kind: ProviderKeyKind,
-  forAgents: boolean,
+  paused: boolean,
   subscriptionId?: string,
 ): TaskStoreEffect<boolean> {
   return Effect.map(
-    updateForAgents({
+    updatePaused({
       userId: db.userId,
       workspaceId,
       provider,
       kind,
-      forAgents,
+      paused,
       ...(subscriptionId !== undefined && { subscriptionId }),
     }),
     (rows) => rows.length > 0,
@@ -1165,7 +1165,7 @@ const writeCopiedRow = SqlSchema.void({
     replaceId: Schema.NullOr(Schema.String),
     status: Schema.Literals(Object.values(PROVIDER_KEY_STATUS)),
     statusAt: Schema.Date,
-    forAgents: Schema.Boolean,
+    paused: Schema.Boolean,
     limitResetsAt: Schema.NullOr(Schema.Date),
     usageWindows: SEALED_ROW_DECODERS.usageWindows,
     usageHeardAt: Schema.NullOr(Schema.Date),
@@ -1208,7 +1208,7 @@ const writeCopiedRow = SqlSchema.void({
         userId: write.userId,
         provider: write.provider,
         kind: write.kind,
-        forAgents: write.forAgents,
+        paused: write.paused,
         stopAtPercent: write.stopAtPercent,
         position: write.position,
         label: write.label,
@@ -1424,7 +1424,7 @@ export function copyProviderKeysToWorkspace({
             statusAt: row.statusAt,
             fastAccess: row.fastAccess,
             accessExpiresAt: row.accessExpiresAt,
-            forAgents: row.forAgents,
+            paused: row.paused,
             limitResetsAt: row.limitResetsAt,
             usageWindows: usage.usageWindows,
             usageHeardAt: usage.usageHeardAt,

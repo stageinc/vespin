@@ -8,7 +8,7 @@ import {
 import { HOSTED_SERVICE_PATH } from "@repo/features";
 import { CUSTOM_MCP_ADD_FAILURE, type CustomMcpAddFailure } from "@repo/features/custom-mcp-wire";
 import { PRODUCT_NAME } from "@repo/features/product-name";
-import { Context, DateTime, Effect, Option, Result, Schema } from "effect";
+import { Context, DateTime, Effect, Result } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { authDeployment } from "../auth/auth-deployment.js";
 import { loopbackHost } from "../local/local-server-guard.js";
@@ -18,10 +18,6 @@ import { PublicAddressRefusal } from "./public-fetch.js";
 const AUTHORIZED = "AUTHORIZED";
 
 const REDIRECT = "REDIRECT";
-
-const decodeAccessToken = Schema.decodeUnknownOption(
-  Schema.Struct({ access_token: Schema.String }),
-);
 
 export function callbackUrlOf(serviceUrl: string): string {
   return new URL(HOSTED_SERVICE_PATH.ACCOUNT_CUSTOM_MCP_SERVERS_CONNECTED, serviceUrl).href;
@@ -78,14 +74,11 @@ function providerOver(
     },
     ...(clientMetadataUrl === undefined ? undefined : { clientMetadataUrl }),
     state: () => state,
-    // SAFETY: the client is the one the SDK itself saved below, or the member's id and secret written in its own words.
-    clientInformation: () =>
-      held.credential.client as ReturnType<OAuthClientProvider["clientInformation"]>,
+    clientInformation: () => held.credential.client,
     saveClientInformation: (client) => {
       held.credential = { ...held.credential, client: { ...client } };
     },
-    // SAFETY: the grant is the one the SDK itself saved below.
-    tokens: () => held.credential.tokens as ReturnType<OAuthClientProvider["tokens"]>,
+    tokens: () => held.credential.tokens,
     saveTokens: (tokens) => {
       held.credential = { ...held.credential, tokens: { ...tokens }, issuedAt: at };
     },
@@ -237,7 +230,7 @@ export function completeSignIn(
   return Effect.map(authorized(credential, url, state, { code, issuer }), (answered) =>
     Result.flatMap(answered, ({ answer, held }) => {
       const { codeVerifier: _spent, authorizationUrl: _opened, ...signedIn } = held.credential;
-      const token = Option.getOrUndefined(decodeAccessToken(signedIn.tokens));
+      const token = signedIn.tokens;
 
       if (answer === AUTHORIZED && token !== undefined) {
         return Result.succeed({ credential: signedIn, accessToken: token.access_token });
@@ -274,7 +267,7 @@ export function refreshGrant(
     }
 
     const refreshed = answered.success.held.credential;
-    const token = Option.getOrUndefined(decodeAccessToken(refreshed.tokens));
+    const token = refreshed.tokens;
 
     return answered.success.answer === AUTHORIZED && token !== undefined
       ? Result.succeed({ credential: refreshed, accessToken: token.access_token })
@@ -282,17 +275,13 @@ export function refreshGrant(
   });
 }
 
-const decodeLifetime = Schema.decodeUnknownOption(
-  Schema.Struct({ access_token: Schema.String, expires_in: Schema.optionalKey(Schema.Number) }),
-);
-
 const REFRESH_AHEAD_MS = 60_000;
 
 export function standingAccessToken(
   credential: CustomMcpOAuthCredential,
   now: number,
 ): string | undefined {
-  const grant = Option.getOrUndefined(decodeLifetime(credential.tokens));
+  const grant = credential.tokens;
 
   if (grant === undefined) return undefined;
 

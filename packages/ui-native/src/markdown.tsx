@@ -43,8 +43,9 @@ import {
   useLinkHoldMenu,
   usePullRequestHoldPreview,
 } from "./chip-hold.js";
-import { ChipMarkView, ChipSymbol, useChipMarkOf } from "./chip-mark.js";
-import { type ChipMark, type ChipMarkOf, entityFound } from "./chip-mark-model.js";
+import { ChipMarkView, ChipSymbol } from "./chip-mark.js";
+import { type ChipMark, entityFound } from "./chip-mark-model.js";
+import { useChipMark } from "./chip-marks-held.js";
 import { type ChipNamed, useChipNames } from "./chip-names.js";
 import { chipStanding } from "./chip-standing-model.js";
 import { type ChipWithin, chipWithin } from "./chip-within-model.js";
@@ -54,7 +55,7 @@ import { COPY_BAR_PADDING, CopyPress } from "./copy-press.js";
 import { DiagramBlock, DiagramRenderer } from "./diagram.js";
 import { type ExcerptRow, excerptGutter, excerptRowHeard } from "./diff-excerpt-model.js";
 import { DraftCard } from "./draft-card.js";
-import { ENTITY_GLYPH } from "./entity-glyph.js";
+import { entityGlyph } from "./entity-glyph.js";
 import { FileChip } from "./file-chip.js";
 import { ALERT_GLYPH, GLYPH, glyphSymbol } from "./glyph.js";
 import {
@@ -64,7 +65,12 @@ import {
   usePicturesView,
   usePictureView,
 } from "./held-menu.js";
-import { inlineChipDrop, inlineChipMaxWidth, wordsBesideChips } from "./inline-chip-model.js";
+import {
+  inlineChipDrop,
+  inlineChipMaxWidth,
+  wordsBesideChips,
+  wordsLeadingChip,
+} from "./inline-chip-model.js";
 import {
   INLINE_CODE_PAD,
   INLINE_CODE_PAD_TRIM,
@@ -113,7 +119,7 @@ import {
   pictureUri,
   usePictureRef,
 } from "./picture-source.js";
-import { OwnPresses, Press } from "./press.js";
+import { OwnPresses, Press, ScrolledPress } from "./press.js";
 import { useRecycledRow, useRecycledRowState } from "./recycled-row.js";
 import { ReplayPrivate } from "./replay-private.js";
 import { type LongPressGroup, ROW_ACTION_TONE } from "./row-menu-model.js";
@@ -221,7 +227,9 @@ const styles = StyleSheet.create({
   codeBarTitle: { flex: 1 },
   codeCardLines: { padding: SPACE_OFF_GRID.S2_5 },
   codeCardRows: { paddingVertical: SPACE_OFF_GRID.S2_5 },
-  rows: { alignSelf: "flex-start", minWidth: "100%" },
+  sideways: { flexGrow: 1 },
+  sidewaysPress: { flexGrow: 1, flexDirection: "row", alignItems: "flex-start" },
+  rows: { flexGrow: 1 },
   codeRow: { paddingHorizontal: SPACE_OFF_GRID.S2_5 },
   excerptRow: { flexDirection: "row", borderLeftWidth: MARK_SIZE.CHANGE_BAR },
   excerptGutter: { paddingHorizontal: SPACE.S2, fontVariant: ["tabular-nums"] },
@@ -293,7 +301,6 @@ interface Drawing {
   readonly videoAt: (written: string) => MarkdownVideo | undefined;
   readonly fileAt: (written: string) => MarkdownFile | undefined;
   readonly headings: boolean;
-  readonly markOf: ChipMarkOf;
   readonly heardNamed: (chip: MarkdownChip) => string | undefined;
   readonly onNamed: (chip: MarkdownChip, heard: string) => void;
   readonly wordPicture: (name: string) => MarkdownWordPicture | undefined;
@@ -427,9 +434,11 @@ function useDrawnChip(chip: MarkdownChip, drawing: Drawing) {
 
   const preview = pullRequestPreview ?? cardPreview;
 
+  const heldMark = useChipMark(named.of);
+
   const mark =
     standing === undefined && named.of !== undefined && !closed
-      ? (named.mark ?? drawing.markOf(named.of))
+      ? (named.mark ?? heldMark)
       : undefined;
 
   return {
@@ -449,7 +458,7 @@ function useDrawnChip(chip: MarkdownChip, drawing: Drawing) {
     lead: (size: number) =>
       mark === undefined ? (
         <ChipSymbol
-          glyph={closed ? GLYPH.CLOSED_CHIP : (standing?.glyph ?? ENTITY_GLYPH[chip.entity])}
+          glyph={closed ? GLYPH.CLOSED_CHIP : (standing?.glyph ?? entityGlyph(chip.entity))}
           size={size}
           color={standing === undefined ? colors.TEXT_MUTED : toneColor(colors, standing.tone)}
         />
@@ -767,9 +776,19 @@ function RunView({
     }
 
     case MARKDOWN_RUN.CHIP:
-      return <MentionChip chip={run.chip} drawing={drawing} />;
+      return (
+        <>
+          {wordsLeadingChip(before)}
+          <MentionChip chip={run.chip} drawing={drawing} />
+        </>
+      );
     case MARKDOWN_RUN.PICTURE:
-      return <PictureChip name={run.name} drawing={drawing} />;
+      return (
+        <>
+          {wordsLeadingChip(before)}
+          <PictureChip name={run.name} drawing={drawing} />
+        </>
+      );
     case MARKDOWN_RUN.BREAK:
       return <Text>{"\n"}</Text>;
   }
@@ -1240,7 +1259,7 @@ function SidewaysScroll({
         horizontal
         showsHorizontalScrollIndicator
         scrollEventThrottle={32}
-        contentContainerStyle={lines}
+        contentContainerStyle={styles.sideways}
         onLayout={(event) => setCard(event.nativeEvent.layout.width)}
         onContentSizeChange={(width) => setContent(width)}
         onScroll={(event) => {
@@ -1249,7 +1268,7 @@ function SidewaysScroll({
           setAtEnd(contentOffset.x + layoutMeasurement.width >= contentSize.width - EDGE_SLACK);
         }}
       >
-        {children}
+        <ScrolledPress style={[styles.sidewaysPress, lines]}>{children}</ScrolledPress>
       </ScrollView>
       {ground === undefined || !wider || atStart ? null : (
         <EdgeFade ground={ground} side={SCROLL_EDGE.START} />
@@ -1964,7 +1983,6 @@ function MarkdownInWindow({
   window: { fontScale, width },
 }: MarkdownProps & { readonly window: ScaledSize }) {
   const colors = useColors();
-  const markOf = useChipMarkOf();
   const viewPictures = usePicturesView();
   const row = useRecycledRow();
 
@@ -2026,7 +2044,6 @@ function MarkdownInWindow({
     videoAt,
     fileAt,
     headings,
-    markOf,
     heardNamed: (chip) => named.chips.get(chip),
     onNamed,
     wordPicture,

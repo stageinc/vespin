@@ -27,6 +27,7 @@ import {
   offeredModels,
   readModelChoice,
   speedsOf,
+  unlistedModel,
 } from "@repo/features/model-search";
 import {
   type CatalogModel,
@@ -73,6 +74,7 @@ import {
   modelConnectWords,
   unrunnableChoice,
 } from "./agent-model.js";
+import { FallbackDot } from "./model-label.js";
 import { useRepositoryRemedy } from "./repository-remedy.js";
 
 const MENU_NOTE = {
@@ -90,29 +92,84 @@ const FOOT_ROW = {
   PERMISSIONS: "permissions",
 } as const;
 
+function FallbackNote({ words }: { words: string }): React.JSX.Element {
+  return (
+    <span className="flex gap-icon-gap">
+      <span className="flex h-lh w-menu-glyph flex-none items-center justify-center">
+        <FallbackDot />
+      </span>
+      <span>{words}</span>
+    </span>
+  );
+}
+
+export interface ModelMenuFallback {
+  readonly saved: ModelChoice;
+  readonly note: string;
+}
+
+function unlistedRow(
+  models: readonly CatalogModel[],
+  grouped: boolean,
+  { saved, note }: ModelMenuFallback,
+): readonly MenuRow[] {
+  const unlisted = unlistedModel(models, saved.model);
+
+  if (unlisted === undefined) return [];
+  const { id, label, provider } = unlisted;
+
+  return [
+    {
+      id,
+      label,
+      icon: provider === undefined ? undefined : <HarnessMark provider={provider} />,
+      section: grouped && provider !== undefined ? harnessNameOf(provider) : undefined,
+      terms: provider === undefined ? [] : [provider],
+      below: <FallbackNote words={note} />,
+      end: choiceWords(saved, models).detail || undefined,
+    },
+  ];
+}
+
 export function modelRows(
   models: readonly CatalogModel[],
   chosen: ModelChoice | undefined,
   grouped: boolean,
+  fallback?: ModelMenuFallback | undefined,
 ): MenuRow[] {
   const read = chosen === undefined ? undefined : readModelChoice(models, chosen.model);
 
-  const rows = modelSearchRows(models, read?.base).map(({ model, label, terms, searchOnly }) => ({
-    id: model.id,
-    provider: model.provider,
-    label,
-    icon: <HarnessMark provider={model.provider} />,
-    section: grouped ? harnessNameOf(model.provider) : undefined,
-    terms,
-    detail:
+  const rows = modelSearchRows(models, read?.base).map(({ model, label, terms, searchOnly }) => {
+    const detail =
       chosen !== undefined && model.id === read?.base
         ? choiceWords(chosen, models).detail || undefined
-        : undefined,
-    searchOnly,
-    end: modelConnectWords(model),
-  }));
+        : undefined;
 
-  return [...rows, ...moreModelsRow(rows)];
+    const connect = modelConnectWords(model);
+    const noted = fallback !== undefined && model.id === read?.base;
+
+    return {
+      id: model.id,
+      provider: model.provider,
+      label,
+      icon: <HarnessMark provider={model.provider} />,
+      section: grouped ? harnessNameOf(model.provider) : undefined,
+      terms,
+      searchOnly,
+      ...(noted
+        ? {
+            below: <FallbackNote words={fallback.note} />,
+            end: connect ?? detail,
+          }
+        : { detail, end: connect }),
+    };
+  });
+
+  const unlisted = fallback === undefined ? [] : unlistedRow(models, grouped, fallback);
+  const sameSection = rows.findIndex((row) => row.section === unlisted[0]?.section);
+  const at = Math.max(sameSection, 0);
+
+  return [...rows.slice(0, at), ...unlisted, ...rows.slice(at), ...moreModelsRow(rows)];
 }
 
 function moreModelsRow(
@@ -243,6 +300,7 @@ export function ModelMenu(props: {
   grouped?: boolean | undefined;
   offersFast?: boolean | undefined;
   lastLine?: MenuLastLine | undefined;
+  fallback?: ModelMenuFallback | undefined;
   startsNew?: boolean | undefined;
   permissions?: AgentModeControl | undefined;
   leaving?: boolean | undefined;
@@ -457,14 +515,19 @@ export function ModelMenu(props: {
       label="Model"
       placeholder={MODELS_SEARCH_PROMPT}
       align={props.align}
-      rows={models === undefined ? [] : modelRows(models, chosen, props.grouped === true)}
-      value={read?.base}
+      rows={
+        models === undefined
+          ? []
+          : modelRows(models, chosen, props.grouped === true, props.fallback)
+      }
+      value={read?.base ?? props.fallback?.saved.model}
       note={modelsNote(models, props.failed === true, props.onRetry)}
       noMatch={MODELS_NO_MATCH}
       onPick={(base) => {
         const picked = offeredModels(models ?? []).find((each) => each.model.id === base);
 
-        if (picked === undefined) return;
+        if (picked === undefined)
+          return base === props.fallback?.saved.model ? onClose() : undefined;
         const missing = modelConnectFailure(picked.model);
 
         if (missing !== undefined) return connect(missing);

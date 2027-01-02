@@ -8,6 +8,7 @@ import { AGENT_PERMISSION_MODE } from "@repo/features/agent-approval-wire";
 import { LINK_OPEN } from "@repo/features/link-open";
 import { MACHINE_COMMAND_MODE } from "@repo/features/machine-command-wire";
 import type { ModelsAnswer } from "@repo/features/models-wire";
+import { USAGE_DISPLAY_MODE } from "@repo/features/usage-display";
 import { LIVE_VOICE } from "@repo/features/voices";
 import { temporaryDirectoryScoped } from "@repo/runtime/testing";
 import {
@@ -18,7 +19,6 @@ import {
   type AppSettingField,
   type AppSettingValue,
   COMMIT_AUTHOR,
-  type ExperimentChoices,
   KEEP_AWAKE,
   PULL_REQUEST_OPEN,
   SOUND_WHEN,
@@ -104,7 +104,6 @@ interface PromisedSettingsStore {
   ): Promise<{ moved: boolean; changed: readonly AccountPreferenceField[] }>;
   shownWorkspace(): Promise<string | undefined>;
   retireStoredApiKeys(): Promise<void>;
-  cacheExperiments(accountEmail: string, choices: ExperimentChoices): Promise<boolean>;
   keptModels(key: ModelsKey): Promise<ModelsAnswer | undefined>;
   keepModels(key: ModelsKey, answer: ModelsAnswer): Promise<void>;
   lastProductEventDay(
@@ -141,8 +140,6 @@ function awaitedStoreOf(
       awaited(store.showWorkspace(accountEmail, workspaceId)),
     shownWorkspace: () => awaited(store.shownWorkspace()),
     retireStoredApiKeys: () => awaited(store.retireStoredApiKeys()),
-    cacheExperiments: (accountEmail, choices) =>
-      awaited(store.cacheExperiments(accountEmail, choices)),
     keptModels: (key) => awaited(store.keptModels(key)),
     keepModels: (key, answer) => awaited(store.keepModels(key, answer)),
     lastProductEventDay: (name, discriminator, account) =>
@@ -218,6 +215,10 @@ const SAMPLE_VALUE = {
   githubWakesOff: '["comment"]',
   newAgentServersOff: '["posthog"]',
   workspaceOrder: '["workspace-b","workspace-a"]',
+  usageInSidebar: false,
+  usageDisplayMode: USAGE_DISPLAY_MODE.REMAINING,
+  pinnedUsageWindows: "[]",
+  usageProviderOrder: '["openai","anthropic"]',
   inbox: false,
   lineNumbers: false,
   wordWrap: false,
@@ -324,6 +325,24 @@ test("Developer mode turned on before it followed the account stays on at the fi
 
   await follow({ developerMode: false });
   expect(await updated.get("developerMode")).toBe(false);
+});
+
+test("the next write drops experiment choices an older build kept, and keeps fields this build does not know", async (t) => {
+  const directory = await temporaryDirectory(t, "settings-");
+  await fs.writeFile(
+    path.join(directory, SETTINGS_FILE_NAME),
+    JSON.stringify({
+      version: 2,
+      experiments: { accountEmail: TEST_ACCOUNT.email, choices: { "inbox-views": true } },
+      laterField: "kept",
+    }),
+  );
+
+  await storeIn(directory).set("theme", THEME.DARK);
+
+  const written = JSON.parse(await readSettingsFile(directory));
+  expect(written).not.toHaveProperty("experiments");
+  expect(written).toHaveProperty("laterField", "kept");
 });
 
 test("round-trips an encrypted account without exposing either token in snapshots", async (t) => {

@@ -1,20 +1,25 @@
 import { failureKind, reportUnexpected } from "@repo/runtime/effect";
-import type { KeepCollection, StoredKind } from "@repo/sync";
+import type { KeepCollection, RowsNow, StoredKind } from "@repo/sync";
+import type { ViewportCursor, ViewportResult } from "@repo/sync/store-contract";
 import { Context, Data, Effect, Option, Path, Schema, type Scope } from "effect";
 import * as FileSystem from "effect/FileSystem";
 import {
   columnsByTable,
+  countsIn,
   handoverStatements,
   OTHER_COLUMNS,
+  OWN_COLUMNS,
+  outboxDropped,
   type QueuesLeft,
   queueReads,
   queuesOf,
 } from "./account-queues.js";
-import type { AccountSql } from "./account-sql.js";
+import type { AccountSql, SqlStatement } from "./account-sql.js";
 import { type CacheGenerations, generationDropped } from "./cache-generations.js";
-import { INBOX_THREAD } from "./inbox-collections.js";
-import { INBOX_MESSAGE } from "./inbox-messages.js";
+import { DEVICE_STORED } from "./device-stored.js";
+import type { PlacedInboxRow } from "./inbox-collections.js";
 import type { Parking } from "./kept-parking.js";
+import { keptRowsNow } from "./kept-rows-now.js";
 import {
   type KeptWords,
   type KeptWordsDatabase,
@@ -31,13 +36,21 @@ import {
   keptRowsStatements,
   META_ROWS,
   MIGRATED,
-  OUTBOX_COLUMNS,
-  outboxColumnsAdded,
+  metaIn,
   ROWS_OF_OTHER_KINDS,
   UNSIZED_HELD_READS_GONE,
   USER_VERSION,
 } from "./local-tables.js";
 import { ATTACHED, DETACHED, OTHER_DATABASE } from "./other-database.js";
+import {
+  type KeptFilesMeasured,
+  SQLITE_MIGRATION_NAME,
+  SQLITE_STORE,
+  type StorageTelemetry,
+  storageTelemetry,
+  timed,
+  timedNow,
+} from "./storage-telemetry.js";
 
 const ACCOUNTS_FOLDER = "accounts";
 
@@ -101,8 +114,26 @@ export interface LocalDatabaseConnection {
   readonly close: () => void;
 }
 
+export type InboxThreadsPage = (
+  after: ViewportCursor | undefined,
+  limit: number,
+) => Promise<ViewportResult<PlacedInboxRow>>;
+
+export interface KeptInTables {
+  readonly keep: (stored: StoredKind) => KeepCollection | undefined;
+  readonly rowsNow: RowsNow;
+  readonly words: KeptWords;
+  readonly inboxThreads: InboxThreadsPage;
+}
+
+type OpenTables = (
+  collectionsFile: string | undefined,
+  uncarried: (cause: unknown) => Promise<void>,
+) => Promise<KeptInTables>;
+
 export interface AccountDatabase {
   readonly sql: AccountSql;
+  readonly tables?: OpenTables | undefined;
   readonly collections: () => Promise<KeptCollectionsDatabase>;
   readonly parking?: Parking | undefined;
   readonly close: () => Promise<void>;
@@ -111,6 +142,7 @@ export interface AccountDatabase {
 export interface KeptStoreSize {
   readonly fileBytes: number;
   readonly evictedKinds: number;
+  readonly files?: KeptFilesMeasured | undefined;
 }
 
 export type KeptReadNow = (
@@ -135,25 +167,25 @@ export const KEPT_KINDS = { EVERY: "every" } as const;
 export type KeptKinds = ReadonlySet<StoredKind["name"]> | typeof KEPT_KINDS.EVERY;
 
 export interface KeptCollectionsDriver {
-  readonly open: (file: string) => Promise<KeptCollectionsDatabase>;
+  readonly open: (file: string, telemetry?: StorageTelemetry) => Promise<KeptCollectionsDatabase>;
   readonly kept: KeptKinds;
   readonly heldRows?: number | undefined;
 }
 
-export const keepsKind = (kept: KeptKinds, stored: StoredKind) =>
+const keepsKind = (kept: KeptKinds, stored: StoredKind) =>
   kept === KEPT_KINDS.EVERY || kept.has(stored.name);
 
 export const keepsNoKind = (kept: KeptKinds) => kept !== KEPT_KINDS.EVERY && kept.size === 0;
 
 export const keepsInboxWords = (kept: KeptKinds) =>
-  [INBOX_THREAD.stored, INBOX_MESSAGE.stored].every(
-    (stored) => stored !== undefined && keepsKind(kept, stored),
+  [DEVICE_STORED.INBOX_THREAD, DEVICE_STORED.INBOX_MESSAGE].every((stored) =>
+    keepsKind(kept, stored),
   );
 
 export interface AccountDatabaseDriver {
   readonly chosen: () => Promise<boolean>;
   readonly replacesLocal?: true;
-  readonly open: (file: string) => Promise<AccountDatabase>;
+  readonly open: (file: string, telemetry?: StorageTelemetry) => Promise<AccountDatabase>;
 }
 
 export interface LocalDatabaseDriverSeam {
@@ -172,8 +204,9 @@ export type { KeptWordsDatabase } from "./kept-words.js";
 
 export interface KeptCollections {
   readonly keep: (stored: StoredKind) => KeepCollection | undefined;
-  readonly readNow?: KeptReadNow | undefined;
+  readonly rowsNow?: RowsNow | undefined;
   readonly words: KeptWords;
+  readonly inboxThreads?: InboxThreadsPage | undefined;
   readonly retired: Effect.Effect<void, LocalDatabaseFailed>;
   readonly settled: Effect.Effect<void, LocalDatabaseFailed>;
   readonly heldRows?: number | undefined;
@@ -266,9 +299,14 @@ function keptRowsReconciled(connection: LocalDatabaseConnection, hashes: KeptHas
       ? connection.prepare(ROWS_OF_OTHER_KINDS).all(JSON.stringify(plan.unchanged))
       : [];
 
-  for (const { sql, params = [] } of keptRowsStatements(plan, others, hashes)) {
-    connection.prepare(sql).run(...params);
-  }
+  ran(connection, keptRowsStatements(plan, others, hashes));
+}
+
+const queuesIn = (connection: LocalDatabaseConnection, reads: readonly string[]) =>
+  queuesOf(reads.map((sql) => connection.prepare(sql).all()));
+
+function ran(connection: LocalDatabaseConnection, statements: readonly SqlStatement[]): void {
+  for (const { sql, params = [] } of statements) connection.prepare(sql).run(...params);
 }
 
 function prepared(connection: LocalDatabaseConnection, hashes: KeptHashes): void {
@@ -283,20 +321,16 @@ function prepared(connection: LocalDatabaseConnection, hashes: KeptHashes): void
 
     if (!migrated) {
       connection.exec(UNSIZED_HELD_READS_GONE);
-
-      for (const { sql } of outboxColumnsAdded(connection.prepare(OUTBOX_COLUMNS).all()))
-        connection.exec(sql);
       connection.exec(MIGRATED);
     }
 
     keptRowsReconciled(connection, hashes);
+    const columns = columnsByTable(connection.prepare(OWN_COLUMNS).all());
+    ran(connection, outboxDropped(queuesIn(connection, queueReads("main", columns)), columns));
   });
 }
 
 const ACCOUNT_READS_QUEUES_AGAIN = `PRAGMA ${OTHER_DATABASE}.user_version = 0`;
-
-const queuesIn = (connection: LocalDatabaseConnection, reads: readonly string[]) =>
-  queuesOf(reads.map((sql) => connection.prepare(sql).all()));
 
 function queuesLeftAt(connection: LocalDatabaseConnection, file: string): QueuesLeft {
   connection.prepare(ATTACHED).run(file);
@@ -312,13 +346,9 @@ function queuesLeftAt(connection: LocalDatabaseConnection, file: string): Queues
 }
 
 function queuesTaken(connection: LocalDatabaseConnection, left: QueuesLeft | undefined): void {
-  const { counts } = queuesIn(connection, queueReads("main"));
+  const counts = countsIn(metaIn(connection.prepare(META_ROWS).all()));
 
-  inTransaction(connection, () => {
-    for (const { sql, params = [] } of handoverStatements(counts, left)) {
-      connection.prepare(sql).run(...params);
-    }
-  });
+  inTransaction(connection, () => ran(connection, handoverStatements(counts, left)));
 }
 
 export const openLocalDatabase = Effect.fn("host/openLocalDatabase")(function* (
@@ -335,6 +365,7 @@ export const openLocalDatabase = Effect.fn("host/openLocalDatabase")(function* (
   const folder = yield* accountFolder(stateRoot, accountId);
   const file = path.join(folder, DATABASE_FILE);
   const hashes = yield* keptHashes;
+  const telemetry = yield* storageTelemetry;
   const failed = (cause: unknown) => new LocalDatabaseFailed({ accountId, cause });
 
   yield* folderMade(folder).pipe(Effect.andThen(filePlaced(file)), Effect.mapError(failed));
@@ -342,10 +373,17 @@ export const openLocalDatabase = Effect.fn("host/openLocalDatabase")(function* (
   const connection = yield* Effect.acquireRelease(
     Effect.try({
       try: () => {
-        const connection = driver.open(file);
+        const connection = timedNow(
+          () => driver.open(file),
+          (timing) => telemetry.opened(SQLITE_STORE.LOCAL, timing),
+        );
 
         try {
-          prepared(connection, hashes);
+          timedNow(
+            () => prepared(connection, hashes),
+            (timing) =>
+              telemetry.migrated(SQLITE_STORE.LOCAL, SQLITE_MIGRATION_NAME.TABLES, timing),
+          );
         } catch (cause) {
           connection.close();
           throw cause;
@@ -376,13 +414,22 @@ export const openLocalDatabase = Effect.fn("host/openLocalDatabase")(function* (
 function storeSized(
   sized: (() => Promise<KeptStoreSize>) | undefined,
   accountId: string,
+  telemetry: StorageTelemetry,
 ): Effect.Effect<KeptStoreSize, LocalDatabaseFailed> | undefined {
   if (sized === undefined) return undefined;
 
   return Effect.tryPromise({
     try: sized,
     catch: (cause) => new LocalDatabaseFailed({ accountId, cause }),
-  });
+  }).pipe(
+    Effect.tap((size) =>
+      Effect.sync(() => {
+        telemetry.evicted(size);
+
+        if (size.files !== undefined) telemetry.filesMeasured(size.files);
+      }),
+    ),
+  );
 }
 
 function retiredCollectionsDropped(
@@ -446,6 +493,8 @@ export const keptCollectionsAt = Effect.fn("host/keptCollectionsAt")(function* (
   accountId: string,
   wordsAt?: KeptWordsPlace,
 ): Effect.fn.Return<KeptCollections, LocalDatabaseFailed, Scope.Scope> {
+  const telemetry = yield* storageTelemetry;
+
   const opened = yield* Effect.acquireRelease(
     Effect.tryPromise({
       try: () => {
@@ -474,13 +523,13 @@ export const keptCollectionsAt = Effect.fn("host/keptCollectionsAt")(function* (
 
   return {
     keep,
-    readNow: opened.readNow,
+    rowsNow: opened.readNow === undefined ? undefined : keptRowsNow(opened.readNow),
     words: lazyWords?.words ?? keptWordsInMemory(),
     retired: retiredCollectionsDropped(opened.generations, accountId, RETIRED_STORED),
     settled: claimsSettled(opened.generations, accountId),
     heldRows: collections.heldRows,
     parking: parkingOver([opened.parking, lazyWords]),
-    sized: storeSized(opened.sized, accountId),
+    sized: storeSized(opened.sized, accountId, telemetry),
   };
 });
 
@@ -505,6 +554,19 @@ const awayFollowed = (away: AwayChanges, parking: Parking) =>
         await parking.resume();
       }),
   );
+
+export function keptBesideTables(kept: KeptCollections, tables: KeptInTables): KeptCollections {
+  return {
+    ...kept,
+    keep: (stored) => tables.keep(stored) ?? kept.keep(stored),
+    rowsNow: (stored, window) =>
+      tables.keep(stored) === undefined
+        ? kept.rowsNow?.(stored, window)
+        : tables.rowsNow(stored, window),
+    words: tables.words,
+    inboxThreads: tables.inboxThreads,
+  };
+}
 
 export const followedAway = Effect.fnUntraced(function* (
   kept: KeptCollections,
@@ -541,13 +603,21 @@ export const openKeptCollections = Effect.fn("host/openKeptCollections")(functio
   };
 
   const file = yield* placedFile(COLLECTIONS_FILE);
+  const telemetry = yield* storageTelemetry;
 
   const wordsFile = keepsInboxWords(collections.kept)
     ? yield* placedFile(WORDS_FILE).pipe(Effect.option)
     : Option.none<string>();
 
   const kept = yield* keptCollectionsAt(
-    collections,
+    {
+      ...collections,
+      open: (place) =>
+        timed(
+          () => collections.open(place, telemetry),
+          (timing) => telemetry.opened(SQLITE_STORE.COLLECTIONS, timing),
+        ),
+    },
     file,
     accountId,
     Option.isNone(wordsFile) ? undefined : { place: wordsFile.value, open: words },

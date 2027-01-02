@@ -62,7 +62,7 @@ beforeEach(() => {
     },
   );
   fakeActPort({});
-  handState({});
+  handState();
 });
 
 afterEach(() => {
@@ -283,18 +283,15 @@ test("pull request tabs keep their mounted diffs across switches, and unmount th
 
   const numbers = [1, 2, 3, 4];
 
-  handState(
-    {},
-    {
-      [LIVE_READ.REPOSITORY_PULL_REQUEST_CHANGES]: {
-        [WORKSPACE_ID]: {
-          [REPOSITORY]: Object.fromEntries(
-            numbers.map((number) => [String(number), changesOf(number)]),
-          ),
-        },
+  handState({
+    [LIVE_READ.REPOSITORY_PULL_REQUEST_CHANGES]: {
+      [WORKSPACE_ID]: {
+        [REPOSITORY]: Object.fromEntries(
+          numbers.map((number) => [String(number), changesOf(number)]),
+        ),
       },
     },
-  );
+  });
 
   const bundles = await Effect.runPromise(
     landedBundles({ diffView: () => Promise.resolve(diffView) }),

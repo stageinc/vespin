@@ -15,7 +15,7 @@ import { handState, signedInAs, stateWith } from "../testing/app-state.js";
 import { settleQueries, testQueryClientNow, withQueryClient } from "../testing/copy-feedback.js";
 import { useHandedWords } from "./box-words.js";
 import { MENTION_MENU_SIDE } from "./mention-picker.js";
-import type { TaskMentionsValue } from "./task-mentions.js";
+import type { TaskMentionsValue } from "./task-mentions-context.js";
 import { useWritingPickers, type WritingPickers } from "./use-writing-pickers.js";
 
 const ADA = { id: "user-ada", email: "ada@example.com", name: "Ada" } as const;
@@ -114,14 +114,11 @@ function Writing({
 
 async function writing(mentions: TaskMentionsValue | undefined): Promise<MentionNode[]> {
   quiet = fakeAppPlatform(QUIET_PANEL);
-  const idle = stateWith({}, {});
-  handState(
-    {},
-    {
-      account: signedInAs(ADA).account,
-      tasks: { ...idle.tasks, workspaces: [WORKSPACE], tasks: [TASK] },
-    },
-  );
+  const idle = stateWith();
+  handState({
+    account: signedInAs(ADA).account,
+    tasks: { ...idle.tasks, workspaces: [WORKSPACE], tasks: [TASK] },
+  });
   fakeActPort({});
   testQueryClientNow().setQueryData(customMcpServersQuery(ADA.id, WORKSPACE.id).queryKey, {
     servers: [

@@ -100,7 +100,7 @@ test("dismissing an expired sign-in toast stays dismissed across reload even whe
     [INTEGRATION_PROVIDER.LINEAR]: INTEGRATION_STATUS.EXPIRED,
   });
 
-  handState({});
+  handState();
   const integrations = holdIntegrations(() => (held === undefined ? undefined : { rows: held }));
 
   await mount();
@@ -130,7 +130,7 @@ test("clearing back to connected forgets the persisted dismissal so a future exp
     [INTEGRATION_PROVIDER.LINEAR]: INTEGRATION_STATUS.EXPIRED,
   });
 
-  handState({});
+  handState();
   const integrations = holdIntegrations(() => ({ rows: held }));
 
   await mount();
@@ -161,7 +161,7 @@ test("triggering Reconnect clears a persisted dismissal when the connection expi
     [INTEGRATION_PROVIDER.LINEAR]: INTEGRATION_STATUS.EXPIRED,
   });
 
-  handState({});
+  handState();
   holdIntegrations(() => ({ rows: held }));
   fakeActPort({
     ...fakeActPortCalls(),

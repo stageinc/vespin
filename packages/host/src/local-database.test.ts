@@ -4,7 +4,7 @@ import { NodeFileSystem, NodePath } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { temporaryDirectoryScoped } from "@repo/runtime/testing";
 import { entityPool, ephemeral, NOT_KEPT } from "@repo/sync";
-import { Effect, Exit, Fiber, Layer, Path, Stream } from "effect";
+import { Context, Effect, Exit, Fiber, Layer, Path } from "effect";
 import * as FileSystem from "effect/FileSystem";
 import { afterEach, expect, vi } from "vitest";
 import { DEVICE_KEPT_KINDS } from "./device-stored.js";
@@ -21,6 +21,7 @@ import {
 import { localRows } from "./local-rows.js";
 import { sqliteBackend } from "./local-sqlite.js";
 import { nodeSqliteDriverLayer, nodeSqlitePrimitives } from "./node/index.js";
+import { storageTelemetryIn } from "./storage-telemetry.js";
 
 const ACCOUNT = "account-1";
 
@@ -51,10 +52,7 @@ const filled = (root: string, accountId: string) =>
         .prepare("INSERT INTO held VALUES (?, ?, ?, ?, ?)")
         .run("taskList", "", "plan", "p1", 0);
       database.prepare("INSERT INTO cursor VALUES (?, ?, ?)").run("taskList", "", "7");
-      database
-        .prepare("INSERT INTO outbox (name, idempotency_key, input) VALUES (?, ?, ?)")
-        .run("renameTask", "k1", "{}");
-      database.prepare("INSERT INTO refused (entry) VALUES (?)").run("{}");
+      database.prepare("INSERT INTO draft (task, draft) VALUES (?, ?)").run("t1", "{}");
     }),
   );
 
@@ -75,16 +73,7 @@ it.effect("opens a database the user alone may read, holding every table", () =>
       ),
     );
 
-    assert.deepEqual(tables, [
-      "cursor",
-      "draft",
-      "held",
-      "held_read",
-      "meta",
-      "outbox",
-      "refused",
-      "row",
-    ]);
+    assert.deepEqual(tables, ["cursor", "draft", "held", "held_read", "meta", "row"]);
     const info = yield* fileSystem.stat(yield* databaseFile(root, ACCOUNT));
     assert.equal(info.mode & 0o777, 0o600);
   }).pipe(Effect.scoped, Effect.provide(platform)),
@@ -159,7 +148,7 @@ it.effect("keeps the kept rows and held reads an older build left at older shape
       Effect.flatMap(openLocalDatabase(root, ACCOUNT), (database) =>
         Effect.all([
           localRows(database).loaded(invitations),
-          localHeldKept(database).loaded(held),
+          localHeldKept(database, storageTelemetryIn(Context.empty())).loaded(held),
           Effect.sync(() => database.prepare("SELECT size FROM held_read").all()[0]?.size),
         ]),
       ),
@@ -168,7 +157,7 @@ it.effect("keeps the kept rows and held reads an older build left at older shape
     assert.deepEqual(loaded, { rows: [INVITATION], cursor: undefined });
     assert.equal(kept, answer);
     assert.equal(size, answer.length);
-    assert.equal(yield* count(root, ACCOUNT, "outbox"), 1);
+    assert.equal(yield* count(root, ACCOUNT, "draft"), 1);
   }).pipe(Effect.scoped, Effect.provide(platform)),
 );
 
@@ -499,8 +488,8 @@ it.effect("never opens another account's database", () =>
     const root = yield* temporaryDirectoryScoped();
     yield* filled(root, ACCOUNT);
 
-    assert.equal(yield* count(root, "account-2", "outbox"), 0);
-    assert.equal(yield* count(root, ACCOUNT, "outbox"), 1);
+    assert.equal(yield* count(root, "account-2", "draft"), 0);
+    assert.equal(yield* count(root, ACCOUNT, "draft"), 1);
 
     const climbed = yield* Effect.exit(Effect.scoped(openLocalDatabase(root, "../account-1")));
     assert.ok(Exit.isFailure(climbed));
@@ -534,7 +523,7 @@ it.effect("keeps and loads held reads in a database an older build kept them in"
 
     const loaded = yield* Effect.scoped(
       Effect.flatMap(openLocalDatabase(root, ACCOUNT), (database) => {
-        const held = localHeldKept(database);
+        const held = localHeldKept(database, storageTelemetryIn(Context.empty()));
 
         return Effect.andThen(
           held.kept(name, '"newer"', { entries: 10, characters: 1024 }),
@@ -559,13 +548,12 @@ it.effect("migrates an older build's tables at the first open alone", () =>
       yield* Effect.scoped(openLocalDatabase(root, ACCOUNT));
 
       return [...prepare.mock.calls, ...exec.mock.calls].flatMap(([sql]) =>
-        /table_info|DELETE FROM held_read/u.test(sql) ? [sql] : [],
+        /table_info\(held_read\)|DELETE FROM held_read/u.test(sql) ? [sql] : [],
       );
     });
 
     assert.deepEqual(yield* migrationsAtOpen, [
       "PRAGMA table_info(held_read)",
-      "PRAGMA table_info(outbox)",
       "DELETE FROM held_read WHERE size = 0",
     ]);
     assert.deepEqual(yield* migrationsAtOpen, []);
@@ -588,7 +576,7 @@ it.effect("lets go of a held read an older build kept in a sized table at the ne
 
     const loaded = yield* Effect.scoped(
       Effect.flatMap(openLocalDatabase(root, ACCOUNT), (database) =>
-        localHeldKept(database).loaded(name),
+        localHeldKept(database, storageTelemetryIn(Context.empty())).loaded(name),
       ),
     );
 
@@ -604,16 +592,10 @@ it.effect(
         const root = yield* temporaryDirectoryScoped("local-database-desktop-");
         const local = yield* localCopy(yield* sqliteBackend(root));
 
-        yield* local.open(ACCOUNT, {
-          kept: () => [],
-          moves: Stream.empty,
-          restored: () => Effect.void,
-        });
+        yield* local.open(ACCOUNT);
 
         const pool = yield* entityPool({
           mintKey: () => "key",
-          replayedForMs: Number.POSITIVE_INFINITY,
-          replayRefused: Effect.void,
           store: local.store,
         });
 

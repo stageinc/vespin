@@ -10,6 +10,7 @@ import {
 import type { Agent } from "@repo/database/models/agent-store";
 import { AGENT_PAYER } from "@repo/features/agent-wire";
 import { MODEL_PROVIDER } from "@repo/features/models-wire";
+import { PROVIDER_KEY_PROVIDER } from "@repo/features/provider-key-wire";
 import { Effect, Option, type Redacted } from "effect";
 import { openGeminiPlan } from "../../accounts/gemini-plan-credential.js";
 import { geminiLaunchEffort } from "../../providers/gemini-models.js";
@@ -23,6 +24,7 @@ import {
 import { runsInSandbox } from "../machine/in-sandbox.js";
 import { AGY_SIGN_IN } from "../sandbox-credentials.js";
 import { PLAN_REFUSAL, RUNTIME_REFUSAL } from "../sessions/agent-sessions.js";
+import { GEMINI_BASE_URL } from "../workspace-environment.js";
 import {
   deploymentKeyRing,
   launchPayerOf,
@@ -39,6 +41,15 @@ import type { HarnessLaunch, LaunchConfig, RunnerSessionsOptions } from "./runne
 function apiKeyCredential(key: Redacted.Redacted<string>): RunnerCredential {
   return { variable: RUNNER_ENV.GEMINI_API_KEY, value: key };
 }
+
+const PROXIED_KEY: NonNullable<HarnessLaunch["proxied"]> = {
+  provider: PROVIDER_KEY_PROVIDER.GOOGLE,
+  ownGatewayVariable: GEMINI_BASE_URL,
+  launch: (baseUrl, token) => ({
+    env: { [GEMINI_BASE_URL]: baseUrl },
+    credentials: [apiKeyCredential(token)],
+  }),
+};
 
 function geminiModelOf(agent: Agent): string | undefined {
   const model = providerModelOf(agent.model);
@@ -100,7 +111,15 @@ export function geminiAdapter(options: RunnerSessionsOptions): LaunchAdapter {
       const turn = yield* launchPayerOf(userId, agent, MODEL_PROVIDER.GOOGLE);
 
       if (turn.payer !== AGENT_PAYER.GEMINI_SUBSCRIPTION) {
-        return yield* apiKeyLaunchOn(userId, turn, MODEL_PROVIDER.GOOGLE, apiKeyCredential, agent);
+        const onKey = yield* apiKeyLaunchOn(
+          userId,
+          turn,
+          MODEL_PROVIDER.GOOGLE,
+          apiKeyCredential,
+          agent,
+        );
+
+        return onKey.credentials === undefined ? onKey : { ...onKey, proxied: PROXIED_KEY };
       }
 
       return {

@@ -39,7 +39,7 @@ import { memorySandbox } from "@repo/sandbox/testing";
 import { sentLineId } from "@repo/wire/host-ids";
 import { fakeHttpClientLayer } from "@repo/wire/testing";
 import { eq } from "drizzle-orm";
-import { DateTime, Effect, Layer, Option, Redacted, Schema } from "effect";
+import { ConfigProvider, DateTime, Effect, Layer, Option, Redacted, Schema } from "effect";
 import type { HttpClient } from "effect/http";
 import {
   CHATGPT_OAUTH,
@@ -67,6 +67,8 @@ import {
 import { saveWorkspaceVariables } from "../../workspace-environment/workspace-environment.js";
 import { claimedDeviceAgentLine } from "../device-agent.js";
 import { agentMachinesLayer } from "../machine/agent-machines.js";
+import { boxGitCredentialKey } from "../sandbox-git-credential-token.js";
+import { llmProxyClaims } from "../sandbox-llm-proxy-token.js";
 import { KEY_REFUSAL, RUNTIME_REFUSAL, SESSION_SEND_OUTCOME } from "../sessions/agent-sessions.js";
 import { runnerTokenDigest } from "../workspace-mcp/bearer.js";
 import { AgentImage } from "./agent-image.js";
@@ -506,7 +508,7 @@ it.layer(SUITE)("a coding agent's sessions on Codex", (it) => {
   );
 
   it.effect(
-    "an agent its starter's OpenAI API key pays for launches with the key as OPENAI_API_KEY and nowhere else, an Ultrafast version on the ultrafast tier, never asks the plan, and is refused once the key is gone",
+    "an agent its starter's OpenAI API key pays for launches with the key nowhere in what it is handed, an Ultrafast version on the ultrafast tier, never asks the plan, and is refused once the key is gone",
     () =>
       Effect.gen(function* () {
         const apiKey = "sk-proj-fixture-account-key";
@@ -557,12 +559,11 @@ it.layer(SUITE)("a coding agent's sessions on Codex", (it) => {
         assert.ok(opened.outcome === SESSION_SEND_OUTCOME.ACCEPTED);
         const [command] = api.commands;
         assert.ok(command !== undefined);
-        assert.equal(command.env[RUNNER_ENV.OPENAI_API_KEY], apiKey);
         assert.equal(command.env.CODEX_HOME, "/home/agent/.codex");
         const config = yield* launchConfig(command, readCodexConfig);
         assert.deepEqual([config.model, config.effort], ["gpt-6.1-sol", "max"]);
         assert.deepEqual([config.fast, config.ultrafast], [true, true]);
-        const visible = JSON.stringify([command.args, yield* launchLines(command), api.sandboxes]);
+        const visible = JSON.stringify([command, yield* launchLines(command), api.sandboxes]);
         assert.equal(visible.includes(apiKey), false);
         assert.equal(
           (yield* sessions.send(opened.sessionId, message(agent, "Also the emails."))).outcome,
@@ -675,6 +676,96 @@ it.layer(SUITE)("a coding agent's sessions on Codex", (it) => {
         assert.ok(refused.outcome === SESSION_SEND_OUTCOME.FAILED);
         assert.equal(refused.keyRefusal, KEY_REFUSAL.GATEWAY_UNREACHED);
         assert.deepEqual(unreached.commands, []);
+      }),
+  );
+
+  it.effect(
+    "an agent on an OpenAI API key launches on the LLM proxy's address and token, never the key, whatever OPENAI_BASE_URL its workspace set, and keeps the workspace's ANTHROPIC_BASE_URL",
+    () =>
+      Effect.gen(function* () {
+        const apiKey = "sk-proj-held-by-the-service";
+        const userId = yield* openAccount;
+        const task = yield* startTask(userId, { name: "Teammate invitations" });
+
+        yield* saveWorkspaceVariables(rigKeyRing(), yield* memberDb(userId), {
+          workspaceId: task.workspaceId,
+          secret: false,
+          variables: [
+            { name: GATEWAY_ENV.OPENAI_BASE_URL, value: "https://elsewhere.example.test/v1" },
+            { name: GATEWAY_ENV.ANTHROPIC_BASE_URL, value: "https://claude.example.test" },
+          ],
+        });
+
+        const started = yield* createAgent(userId, {
+          taskId: task.id,
+          idempotencyKey: "start-proxied",
+          model: "openai/gpt-6.1-sol",
+          effort: "xhigh",
+          descriptionSnapshot: "# Teammate invitations\n",
+          prompt: null,
+          repository: null,
+          runtime: CONVERSATION_RUNTIME.CODEX,
+          payer: AGENT_PAYER.API_KEY,
+        });
+
+        const { agent } = Option.getOrThrow(started);
+
+        const owner = {
+          userId,
+          provider: PROVIDER_KEY_PROVIDER.OPENAI,
+          kind: PROVIDER_KEY_KIND.API_KEY,
+        };
+
+        yield* saveProviderKey({
+          ...owner,
+          workspaceId: task.workspaceId,
+          sealed: sealProviderKey(rigKeyRing(), owner, Redacted.make(apiKey)),
+          hint: "…vice",
+          fastAccess: null,
+          now: new Date(0),
+        });
+
+        const signing = ConfigProvider.layer(
+          ConfigProvider.fromUnknown({ BETTER_AUTH_SECRET: "fixture-session-secret-for-codex" }),
+        );
+
+        const api = runnerSandboxApi();
+
+        const sessions = yield* sessionsFor(userId).pipe(
+          Effect.provideService(HostedEnvironment, {
+            ...RIG_ENVIRONMENT,
+            deploymentOrigin: "https://app.test",
+          }),
+          Effect.provide(services(api)),
+        );
+
+        const opened = yield* deliveredOpen(
+          sessions,
+          yield* writtenLine(agent, "Fix the invitations."),
+        ).pipe(Effect.provide(signing));
+
+        assert.ok(opened.outcome === SESSION_SEND_OUTCOME.ACCEPTED);
+        const [command] = api.commands;
+        assert.ok(command !== undefined);
+        const bearer = launchBearer(command);
+        const token = command.env[RUNNER_ENV.OPENAI_API_KEY];
+        assert.ok(bearer !== undefined && token !== undefined);
+        assert.deepEqual(
+          [command.env[GATEWAY_ENV.OPENAI_BASE_URL], command.env[RUNNER_ENV.GATEWAY]],
+          ["https://app.test/api/sandbox/llm-proxy/openai/v1", RUNNER_GATEWAY.HANDED],
+        );
+        assert.equal(command.env[GATEWAY_ENV.ANTHROPIC_BASE_URL], "https://claude.example.test");
+        const key = yield* boxGitCredentialKey.pipe(Effect.provide(signing));
+        assert.equal(
+          llmProxyClaims(Option.getOrThrow(key), token)?.runnerTokenHash,
+          runnerTokenDigest(bearer),
+        );
+        assert.equal(
+          JSON.stringify([api.commands, api.sandboxes, yield* launchLines(command)]).includes(
+            apiKey,
+          ),
+          false,
+        );
       }),
   );
 });

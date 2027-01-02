@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { expect, it } from "@effect/vitest";
 import { CONNECTION_LOST_DETAIL, connectionLostFailure } from "@repo/agent-runner/protocol";
 import { Database } from "@repo/database/core/query";
@@ -75,7 +75,7 @@ import {
 } from "@repo/wire";
 import { noNetwork } from "@repo/wire/testing";
 import { eq, inArray } from "drizzle-orm";
-import { Clock, DateTime, Duration, Effect, Layer, Option } from "effect";
+import { Clock, ConfigProvider, DateTime, Duration, Effect, Layer, Option } from "effect";
 import { TestClock } from "effect/testing";
 import { vi } from "vitest";
 import {
@@ -91,6 +91,17 @@ import {
 import { dueCheckListener } from "../due-checks/due-checks.js";
 import { endedAt } from "../testing/agent-turns.js";
 import { recordingApnsSender } from "../testing/apns-fake.js";
+import { sentMetrics } from "../testing/sent-metrics.js";
+import { recordingSentry, sentOfType } from "../testing/sentry-transport.js";
+import {
+  APNS_DELIVERY,
+  APNS_PUSH_TYPE,
+  type ApnsAnswer,
+  ApnsSender,
+  ApnsTransport,
+  ApnsTransportFailure,
+  apnsSenderFromEnvironment,
+} from "./apns.js";
 import {
   heldPushDueCheck,
   laterReminderDueCheck,
@@ -646,81 +657,78 @@ it.layer(getTestDB())("a thread's phone alert", (it) => {
     );
   });
 
-  it.effect(
-    "uses the post category for devices on the current API version and reply for older ones",
-    () => {
-      const sender = recordingApnsSender();
+  it.effect("uses the post category for a post on every device", () => {
+    const sender = recordingApnsSender();
 
-      return Effect.gen(function* () {
-        const userId = `user-${randomUUID()}`;
-        yield* (yield* Database)
-          .insert(user)
-          .values({ id: userId, name: "Test User", email: `${userId}@app.test` });
+    return Effect.gen(function* () {
+      const userId = `user-${randomUUID()}`;
+      yield* (yield* Database)
+        .insert(user)
+        .values({ id: userId, name: "Test User", email: `${userId}@app.test` });
 
-        const currentPhone = {
-          token: randomUUID().replaceAll("-", "").repeat(2),
-          environment: PUSH_ENVIRONMENT.SANDBOX,
-        };
+      const currentPhone = {
+        token: randomUUID().replaceAll("-", "").repeat(2),
+        environment: PUSH_ENVIRONMENT.SANDBOX,
+      };
 
-        const olderPhone = {
-          token: randomUUID().replaceAll("-", "").repeat(2),
-          environment: PUSH_ENVIRONMENT.SANDBOX,
-        };
+      const olderPhone = {
+        token: randomUUID().replaceAll("-", "").repeat(2),
+        environment: PUSH_ENVIRONMENT.SANDBOX,
+      };
 
-        yield* registerPushDevice(yield* memberDb(userId), {
-          ...currentPhone,
-          bundleId: "dev.vespin.ios",
-          apiVersion: HOSTED_API_VERSION,
-        });
-        yield* registerPushDevice(yield* memberDb(userId), {
-          ...olderPhone,
-          bundleId: "dev.vespin.ios",
-          apiVersion: 25,
-        });
-        yield* setPushDeviceNotify(yield* memberDb(userId), currentPhone, PUSH_NOTIFY.AWAY);
-        yield* setPushDeviceNotify(yield* memberDb(userId), olderPhone, PUSH_NOTIFY.AWAY);
+      yield* registerPushDevice(yield* memberDb(userId), {
+        ...currentPhone,
+        bundleId: "dev.vespin.ios",
+        apiVersion: HOSTED_API_VERSION,
+      });
+      yield* registerPushDevice(yield* memberDb(userId), {
+        ...olderPhone,
+        bundleId: "dev.vespin.ios",
+        apiVersion: 25,
+      });
+      yield* setPushDeviceNotify(yield* memberDb(userId), currentPhone, PUSH_NOTIFY.AWAY);
+      yield* setPushDeviceNotify(yield* memberDb(userId), olderPhone, PUSH_NOTIFY.AWAY);
 
-        yield* pushThreadPost({
-          item: {
-            id: randomUUID(),
-            agentId: randomUUID(),
-            key: "nightly",
-            revision: 1,
-            version: INBOX_WIRE_VERSION,
-            title: "Nightly iOS checks are green",
-            needsReply: false,
-            status: INBOX_STATUS.OPEN,
-            waitsOn: { userId, name: "Test User" },
-            thread: [
-              {
-                id: randomUUID(),
-                author: INBOX_MESSAGE_AUTHOR.AGENT,
-                text: "All 14 flows passed.",
-                createdAt: 1,
-              },
-            ],
-            postedAt: 1,
-            updatedAt: 1,
-          },
-          asked: false,
-          taskId: randomUUID(),
-          workspaceId: randomUUID(),
-        });
+      yield* pushThreadPost({
+        item: {
+          id: randomUUID(),
+          agentId: randomUUID(),
+          key: "nightly",
+          revision: 1,
+          version: INBOX_WIRE_VERSION,
+          title: "Nightly iOS checks are green",
+          needsReply: false,
+          status: INBOX_STATUS.OPEN,
+          waitsOn: { userId, name: "Test User" },
+          thread: [
+            {
+              id: randomUUID(),
+              author: INBOX_MESSAGE_AUTHOR.AGENT,
+              text: "All 14 flows passed.",
+              createdAt: 1,
+            },
+          ],
+          postedAt: 1,
+          updatedAt: 1,
+        },
+        asked: false,
+        taskId: randomUUID(),
+        workspaceId: randomUUID(),
+      });
 
-        expect(
-          new Map(sender.sent.map((sent) => [sent.device.token, sent.payload.aps.category])),
-        ).toEqual(
-          new Map([
-            [currentPhone.token, PUSH_CATEGORY.POST],
-            [olderPhone.token, PUSH_CATEGORY.REPLY],
-          ]),
-        );
-      }).pipe(
-        Effect.provide(dueCheckListener),
-        Effect.provide(Layer.mergeAll(sender.layer, noNetwork, memorySandbox().layer)),
+      expect(
+        new Map(sender.sent.map((sent) => [sent.device.token, sent.payload.aps.category])),
+      ).toEqual(
+        new Map([
+          [currentPhone.token, PUSH_CATEGORY.POST],
+          [olderPhone.token, PUSH_CATEGORY.POST],
+        ]),
       );
-    },
-  );
+    }).pipe(
+      Effect.provide(dueCheckListener),
+      Effect.provide(Layer.mergeAll(sender.layer, noNetwork, memorySandbox().layer)),
+    );
+  });
 
   it.effect(
     "redacts a credential in the post, one Markdown split included, and sends no Markdown",
@@ -1685,6 +1693,129 @@ it.layer(getTestDB())("PR 1 push copy, suppression, subtitles, and TTL", (it) =>
       }).pipe(
         Effect.provide(dueCheckListener),
         Effect.provide(Layer.mergeAll(sender.layer, noNetwork, memorySandbox().layer)),
+      );
+    },
+  );
+});
+
+const APNS_ANSWER_TIME = Duration.millis(120);
+
+const apnsAnswering = (answer: Effect.Effect<ApnsAnswer, ApnsTransportFailure>) => {
+  const bodies: string[] = [];
+
+  const transport = Layer.succeed(ApnsTransport, {
+    send: ({ body }) =>
+      Effect.suspend(() => {
+        bodies.push(body);
+
+        return Effect.andThen(TestClock.adjust(APNS_ANSWER_TIME), answer);
+      }),
+  });
+
+  return { bodies, transport };
+};
+
+const apnsEnvironment = () => ({
+  APNS_KEY_ID: "KEY1234567",
+  APNS_TEAM_ID: "TEAM123456",
+  APNS_BUNDLE_ID: "dev.vespin.ios",
+  APNS_PRIVATE_KEY: generateKeyPairSync("ec", { namedCurve: "P-256" })
+    .privateKey.export({ type: "pkcs8", format: "pem" })
+    .toString(),
+});
+
+it.layer(getTestDB())("a push's delivery metrics", (it) => {
+  const answered = (status: number, reason?: string) =>
+    Effect.succeed({ status, body: reason === undefined ? "" : JSON.stringify({ reason }) });
+
+  it.effect.each([
+    { outcome: APNS_DELIVERY.DELIVERED, answer: answered(200) },
+    { outcome: APNS_DELIVERY.TOKEN_GONE, answer: answered(410, "Unregistered") },
+    { outcome: APNS_DELIVERY.REFUSED, answer: answered(400, "BadTopic") },
+    { outcome: APNS_DELIVERY.FAILED, answer: answered(503, "ServiceUnavailable") },
+    {
+      outcome: APNS_DELIVERY.FAILED,
+      answer: Effect.fail(new ApnsTransportFailure({ errorName: "Timeout" })),
+    },
+    { outcome: APNS_DELIVERY.UNAVAILABLE, answer: answered(200), environment: {} },
+  ])(
+    "count an outcome of $outcome by kind, and carry no token or payload",
+    ({ outcome, answer, environment }) => {
+      const sentry = recordingSentry();
+      const { bodies, transport } = apnsAnswering(answer);
+      const tokens: string[] = [];
+      const secretBody = "Cut the secret release at noon.";
+
+      return Effect.gen(function* () {
+        const userId = yield* memberAwayPhone;
+        const turn = yield* failedTurnOf(userId);
+        const [device] = yield* listPushDevices(userId);
+        assert.ok(device);
+        tokens.push(device.token);
+
+        yield* Effect.gen(function* () {
+          const sender = yield* ApnsSender;
+          yield* pushedFor(turn);
+          yield* sender.send({
+            device,
+            pushType: APNS_PUSH_TYPE.LIVE_ACTIVITY,
+            payload: { aps: { alert: { title: secretBody } } },
+          });
+        }).pipe(
+          Effect.provide(apnsSenderFromEnvironment.pipe(Layer.provide(transport))),
+          Effect.provide(
+            ConfigProvider.layer(ConfigProvider.fromUnknown(environment ?? apnsEnvironment())),
+          ),
+          Effect.provide(sentry.layer),
+        );
+
+        const metrics = sentMetrics(sentry);
+
+        const named = (name: string) =>
+          metrics
+            .filter((metric) => metric.name === name)
+            .map(({ value, unit, attributes }) => [
+              value,
+              unit,
+              attributes.kind?.value,
+              attributes.outcome?.value,
+            ]);
+
+        const kinds = [APNS_PUSH_TYPE.ALERT, APNS_PUSH_TYPE.LIVE_ACTIVITY];
+        const reached = outcome === APNS_DELIVERY.UNAVAILABLE ? [] : kinds;
+        const gone = outcome === APNS_DELIVERY.TOKEN_GONE ? kinds : [];
+        const answerMs = Duration.toMillis(APNS_ANSWER_TIME);
+
+        assert.deepEqual(
+          named("app.push.sent"),
+          kinds.map((kind) => [1, undefined, kind, outcome]),
+        );
+        assert.deepEqual(
+          named("app.push.latency_ms"),
+          reached.map((kind) => [answerMs, "millisecond", kind, undefined]),
+        );
+        assert.deepEqual(
+          named("app.push.token_gone"),
+          gone.map((kind) => [1, undefined, kind, undefined]),
+        );
+
+        const everything = sentry.sent.map(({ text }) => text).join("\n");
+        const spans = sentOfType(sentry.sent, "span").flatMap(({ text }) => JSON.parse(text).items);
+        assert.equal(spans.filter(({ name }) => name === "web/apnsRequest").length, reached.length);
+        assert.equal(bodies.length, reached.length);
+
+        const titles = bodies.flatMap((body) => {
+          const { alert } = JSON.parse(body).aps;
+
+          return [alert.title, alert.subtitle, alert.body].filter((words) => words !== undefined);
+        });
+
+        for (const secret of [...tokens, ...titles, secretBody]) {
+          assert.ok(!everything.includes(secret), "telemetry carried a token or payload");
+        }
+      }).pipe(
+        Effect.provide(dueCheckListener),
+        Effect.provide(Layer.mergeAll(noNetwork, memorySandbox().layer)),
       );
     },
   );

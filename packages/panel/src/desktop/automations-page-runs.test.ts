@@ -16,6 +16,7 @@ import {
   AUTOMATION_TRIGGER,
 } from "@repo/features/automation-wire";
 import { SETUP_PROPOSAL_KIND } from "@repo/features/setup-proposal-wire";
+import { SURFACE_KIND, SURFACE_PLATFORM, SURFACE_SOURCE } from "@repo/features/surface-open";
 import { SLACK_TRIGGER_EVENT, TRIGGER_PROVIDER } from "@repo/features/trigger-catalog";
 import { WORKSPACE_ROLE } from "@repo/features/workspace-wire";
 import { REPLAY_PRIVATE } from "@repo/ui/session-replay-marks";
@@ -40,6 +41,7 @@ import {
   writePrompt,
 } from "../testing/automations-page.js";
 import { testQueryClientNow } from "../testing/copy-feedback.js";
+import { openedSpans, recordedSpans } from "../testing/recorded-spans.js";
 import { appStateIn } from "../use-app-state.js";
 
 function copyFieldValue(page: HTMLElement, what: string): HTMLElement | undefined {
@@ -124,7 +126,8 @@ test("a proposal made into a webhook shows its secret, with nothing left to save
     { proposal: "proposal-1", trigger: { kind: AUTOMATION_TRIGGER.WEBHOOK } },
   ]);
   expect(copyFieldValue(document.body, "secret")?.textContent).toBe(MADE_SECRET);
-  expect(page.textContent).not.toContain("Unsaved changes");
+  expect(barActs(page)).toContain("Run now");
+  expect(barActs(page)).not.toContain("Save");
 });
 
 test("a new secret, asked for first, is shown once on the page that asked, and is gone once the page is left", async () => {
@@ -732,6 +735,50 @@ const barActs = (page: HTMLElement) =>
     (each) => each.getAttribute("aria-label") ?? each.textContent,
   );
 
+const titleSwitch = (page: HTMLElement) =>
+  page.querySelector<HTMLElement>(".ui-page-header [role=switch]");
+
+test("a wide editor's bar offers Save only while there are changes to save", async () => {
+  const page = mountPages({ kind: AUTOMATIONS_PAGE.EDIT, automationId: SWEEP.id });
+  await settle();
+  const atRest = ["Automations", "Run now", "Automation actions", "Hide runs"];
+  expect(barActs(page)).toEqual(atRest);
+  expect(page.querySelector(".automation-editor-status")).toBeNull();
+
+  type(nameField(page), "Morning sweep");
+  expect(barActs(page)).toEqual(atRest.toSpliced(1, 0, "Save"));
+  expect(page.querySelector(".automation-editor-status")).toBeNull();
+
+  act(() => button("Save").click());
+  expect(barActs(page)).toEqual(atRest.toSpliced(1, 0, "Saving"));
+  expect(page.querySelector(".automation-editor-status")?.textContent).toBe("Saving");
+  await settle();
+  expect(world.changes).toEqual([{ automationId: SWEEP.id, change: { name: "Morning sweep" } }]);
+  expect(barActs(page)).toEqual(atRest);
+  expect(page.querySelector(".automation-editor-status")).toBeNull();
+});
+
+test("a wide editor turns its automation off from beside its name, leaving nothing to save", async () => {
+  const page = mountPages({ kind: AUTOMATIONS_PAGE.EDIT, automationId: SWEEP.id });
+  await settle();
+  expect(titleSwitch(page)?.getAttribute("aria-checked")).toBe("true");
+
+  act(() => titleSwitch(page)?.click());
+  await settle();
+
+  expect(world.changes).toEqual([{ automationId: SWEEP.id, change: { enabled: false } }]);
+  expect(titleSwitch(page)?.getAttribute("aria-checked")).toBe("false");
+  expect(barActs(page)).not.toContain("Save");
+});
+
+test("a new automation's bar offers Create automation, with nothing yet to turn on", async () => {
+  const page = mountPages({ kind: AUTOMATIONS_PAGE.NEW });
+  await settle();
+
+  expect(barActs(page)).toEqual(["Automations", "Create automation", "Hide runs"]);
+  expect(titleSwitch(page)).toBeNull();
+});
+
 test("a phone's editor bar holds only Back and Save, which returns to the read-only page", async () => {
   const page = mountPages(...NARROW_LIST);
   await settle();
@@ -790,4 +837,70 @@ test("saving in a window narrowed over its editor lands on the read-only page", 
   expect(world.windowPath()).toBe(`/${WORKSPACE.id}/automation/${SWEEP.id}`);
   expect(nameField(page)).toBeNull();
   expect(button("Edit")).toBeTruthy();
+});
+
+test("the automations list, its runs, and one automation each time their own open, with only how many rows they drew", async () => {
+  const recorded = recordedSpans(SURFACE_PLATFORM.DESKTOP);
+  const page = mountPages({ kind: AUTOMATIONS_PAGE.LIST });
+  await settle();
+  act(() => rowOf(page, SWEEP.name).querySelector<HTMLButtonElement>("button")?.click());
+  await settle();
+  act(() => button("Automations").click());
+  await settle();
+
+  const runs = [...page.querySelectorAll<HTMLElement>('[role="radio"]')].find((each) =>
+    each.textContent?.startsWith("Runs"),
+  );
+
+  act(() => runs?.click());
+  await settle();
+
+  const open = { kind: SURFACE_KIND.AUTOMATIONS, switched: true };
+  const rows = openedSpans(recorded).map(({ source: _source, ...each }) => each);
+  assert.deepEqual(rows, [
+    { ...open, rows: world.standing.length },
+    { ...open, rows: 1 },
+    { ...open, rows: world.standing.length },
+    { ...open, rows: world.workspaceRuns.length },
+  ]);
+  expect(openedSpans(recorded)[2]?.source).toBe(SURFACE_SOURCE.LOCAL);
+  expect(JSON.stringify(recorded.map((span) => span.attributes()))).not.toContain(SWEEP.name);
+});
+
+test("runs come back to on only the failed ones count just those in their open", async () => {
+  const recorded = recordedSpans(SURFACE_PLATFORM.DESKTOP);
+
+  const run = {
+    firing: { kind: AUTOMATION_FIRING.MANUAL },
+    reason: null,
+    agent: null,
+    firedAt: 1,
+    settledAt: 2,
+    automation: { id: SWEEP.id, name: SWEEP.name },
+  } as const;
+
+  world.workspaceRuns = [
+    {
+      ...run,
+      id: "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f",
+      status: AUTOMATION_RUN_STATUS.SKIPPED,
+    },
+    { ...run, id: "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a", status: AUTOMATION_RUN_STATUS.FAILED },
+  ];
+  const page = mountPages({ kind: AUTOMATIONS_PAGE.RUNS });
+  await settle();
+
+  act(() =>
+    [...page.querySelectorAll<HTMLElement>("[aria-label='Runs shown'] [role=radio]")]
+      .find((each) => each.textContent?.startsWith("Failed"))
+      ?.click(),
+  );
+  await settle();
+  act(() => page.querySelector<HTMLElement>("[aria-label='Runs'] .ui-list-row button")?.click());
+  await settle();
+  act(() => world.back());
+  await settle();
+
+  const opens = openedSpans(recorded);
+  assert.deepEqual([opens.at(0)?.rows, opens.at(-1)?.rows], [2, 1]);
 });

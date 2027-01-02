@@ -24,7 +24,7 @@ async function openPane(): Promise<void> {
   await page.viewport(1000, 800);
   const uninstall = fakeAppPlatform({ ...QUIET_PANEL, openBrowserLive: openStagedBrowserLive });
   fakeActPort({});
-  handState({});
+  handState();
   const frame = document.body.appendChild(document.createElement("div"));
   Object.assign(frame.style, { display: "flex", width: "1000px", height: "800px" });
   const root = createRoot(frame);

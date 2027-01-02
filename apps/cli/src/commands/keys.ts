@@ -64,7 +64,7 @@ interface Credential {
   readonly id: string | null;
   readonly status: string;
   readonly label: string | null;
-  readonly forAgents: boolean | null;
+  readonly paused: boolean;
 }
 
 function providersJson(keys: ProviderKeysAnswer) {
@@ -77,7 +77,7 @@ function providersJson(keys: ProviderKeysAnswer) {
           id: key.id ?? null,
           status: key.status,
           label: key.label ?? null,
-          forAgents: null,
+          paused: key.paused ?? false,
         })),
       ...(keys.subscriptions ?? [])
         .filter((plan) => plan.provider === provider)
@@ -86,7 +86,7 @@ function providersJson(keys: ProviderKeysAnswer) {
           id: plan.id,
           status: plan.status,
           label: plan.label ?? null,
-          forAgents: plan.forAgents ?? true,
+          paused: plan.paused ?? false,
         })),
     ];
 
@@ -102,7 +102,7 @@ function providersLines(providers: ReturnType<typeof providersJson>): string[] {
         " ",
         credential.kind,
         credential.status,
-        credential.forAgents === true ? "for agents" : "",
+        credential.paused ? "paused" : "",
         credential.id ?? "",
         credential.label ?? "",
       ]),
@@ -321,9 +321,7 @@ const forAgentsCommand = Command.make(
   {
     provider: providerArgument,
     turned: Argument.Literals("on|off", Object.values(SWITCH)).pipe(
-      Argument.withDescription(
-        "on to pay for your coding agents with the plan by default, off not to",
-      ),
+      Argument.withDescription("on to let your coding agents run on the plan, off to pause it"),
     ),
     id: idFlag,
   },
@@ -340,7 +338,7 @@ const forAgentsCommand = Command.make(
         workspaceId: workspace.id,
         provider,
         kind,
-        forAgents: turned === SWITCH.ON,
+        paused: turned === SWITCH.OFF,
         ...(named === undefined ? undefined : { subscriptionId: named }),
       });
 
@@ -349,20 +347,18 @@ const forAgentsCommand = Command.make(
       const name = PLAN_NAME[provider];
       yield* keysAnswer(set, [
         turned === SWITCH.ON
-          ? `Your coding agents run on your ${name} unless you pick another when you start one.`
-          : `Your coding agents no longer run on your ${name} unless you pick it when you start one.`,
+          ? `Your coding agents can run on your ${name}.`
+          : `Your ${name} is paused: no coding agent runs on it.`,
       ]);
     }),
 ).pipe(
-  Command.withDescription(
-    "Turn whether your plan pays for your coding agents by default on or off",
-  ),
+  Command.withDescription("Turn whether your plan pays for your coding agents on or off"),
   Command.withExamples([
     {
       command: "vespin keys for-agents anthropic on",
-      description: "Run agents on your Claude plan",
+      description: "Let agents run on your Claude plan",
     },
-    { command: "vespin keys for-agents openai off", description: "Stop defaulting to ChatGPT" },
+    { command: "vespin keys for-agents openai off", description: "Pause your ChatGPT plan" },
   ]),
 );
 
