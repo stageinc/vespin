@@ -214,6 +214,7 @@ export const GLYPH = {
   OPEN: lucide(LUCIDE_SYMBOL.MAXIMIZE_2),
   OPEN_EXTERNALLY: system("safari"),
   PIN: system("pin"),
+  PINNED: system("pin.fill"),
   UNPIN: system("pin.slash"),
   MARK_READ: system("envelope.open"),
   MARK_UNREAD: system("envelope.badge"),
