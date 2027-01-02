@@ -399,6 +399,8 @@ export { LongPressMenu } from "./long-press-menu.js";
 
 export { MachineAskSheet } from "./machine-ask-sheet.js";
 
+export { MailRow } from "./mail-row.js";
+
 export {
   type ManagerFaceDraft,
   ManagerFaceRow,

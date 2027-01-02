@@ -11,6 +11,22 @@ import {
   inboxLatestMarkdown,
   inboxPreviewMarkdown,
 } from "@repo/features/inbox-list-model";
+import {
+  MAIL_LATEST,
+  MAIL_START,
+  MAIL_STEP,
+  type MailHold,
+  type MailPick,
+  type MailStep,
+  mailChatWriter,
+  mailHeld,
+  mailHoldOf,
+  mailLatest,
+  mailListed,
+  mailPicked,
+  mailPickOf,
+  mailStep,
+} from "@repo/features/inbox-mail-model";
 import type { InboxItem } from "@repo/features/inbox-wire";
 import { dismissedWords } from "@repo/features/inbox-write-words";
 import { MANAGER_CHAT_AUTHOR } from "@repo/features/manager-chat-live";
@@ -84,22 +100,6 @@ import { DROPPED_KINDS, handDrop, handedOf } from "./handed-drops.js";
 import { deckCardLater, laterDeckCard } from "./inbox-deck-done.js";
 import { entryHolding, InboxFocusCard, toggleEntryRead, useReadWhileShown } from "./inbox-feed.js";
 import { useInboxStanding } from "./inbox-item-parts.js";
-import {
-  MAIL_LATEST,
-  MAIL_START,
-  MAIL_STEP,
-  type MailHold,
-  type MailPick,
-  type MailStep,
-  mailChatWriter,
-  mailHeld,
-  mailHoldOf,
-  mailLatest,
-  mailListed,
-  mailPicked,
-  mailPickOf,
-  mailStep,
-} from "./inbox-mail-model.js";
 import { INBOX_ZERO_VIEW, InboxZero } from "./inbox-zero.js";
 import { MediaCommentChip } from "./line-cards.js";
 import { type ManagerNameOf, useManagerNameOf } from "./manager-name.js";

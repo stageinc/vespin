@@ -2,7 +2,13 @@ import { FEATURE_FLAG } from "@repo/features/feature-flags";
 import type { InboxAnyHolder, InboxGroup } from "@repo/features/inbox-list-model";
 import type { InboxItem } from "@repo/features/inbox-wire";
 import { LATER_LIST_WORDS } from "@repo/features/later-list-words";
-import { INBOX_VIEW, type InboxView, shownInboxViews } from "@repo/settings/inbox-view";
+import {
+  INBOX_VIEW,
+  INBOX_VIEWS_LABEL,
+  type InboxView,
+  INBOX_VIEW_WORDS as SHARED_VIEW_WORDS,
+  shownInboxViews,
+} from "@repo/settings/inbox-view";
 import {
   BUTTON_SIZE,
   BUTTON_VARIANT,
@@ -56,11 +62,9 @@ export const INBOX_HEAD_VIEW = {
 export type InboxHeadView = (typeof INBOX_HEAD_VIEW)[keyof typeof INBOX_HEAD_VIEW];
 
 export const INBOX_VIEW_WORDS = {
-  LABEL: "Inbox views",
+  ...SHARED_VIEW_WORDS,
+  LABEL: INBOX_VIEWS_LABEL,
   INBOX: "Inbox",
-  [INBOX_HEAD_VIEW.FEED]: "Feed",
-  [INBOX_HEAD_VIEW.FOCUS]: "Focus",
-  [INBOX_HEAD_VIEW.MAIL]: "Mail",
   [INBOX_HEAD_VIEW.LATER]: LATER_LIST_WORDS.TITLE,
 } as const satisfies Record<InboxHeadView, string> & {
   readonly LABEL: string;

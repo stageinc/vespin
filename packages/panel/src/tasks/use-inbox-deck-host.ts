@@ -1,8 +1,8 @@
 import {
   type DeckCard,
-  deckCards,
   EMPTY_INBOX_DECK,
   type InboxDeck,
+  recentDeckCards,
 } from "@repo/features/inbox-deck-model";
 import type { InboxRow } from "@repo/features/inbox-digest";
 import { inboxFeedEntries } from "@repo/features/inbox-feed-model";
@@ -62,10 +62,6 @@ export interface InboxDeckHost {
 
 const NO_FAILED_AGENTS: readonly never[] = [];
 
-function recentFirst(cards: readonly InboxDeckCard[]): readonly InboxDeckCard[] {
-  return cards.toSorted((one, other) => other.activityAt - one.activityAt);
-}
-
 function frameHolds(frame: HTMLElement | null): boolean {
   if (frame === null || frame.closest("[hidden]") !== null) return false;
   const focused = document.activeElement;
@@ -97,17 +93,15 @@ export function useInboxDeckHost({
 
   const cards = useMemo(
     () =>
-      recentFirst(
-        deckCards(
-          inboxFeedEntries({
-            groups,
-            threads,
-            agents: NO_FAILED_AGENTS,
-            readerId,
-            now,
-            managerId,
-          }),
-        ),
+      recentDeckCards(
+        inboxFeedEntries({
+          groups,
+          threads,
+          agents: NO_FAILED_AGENTS,
+          readerId,
+          now,
+          managerId,
+        }),
       ),
     [groups, threads, readerId, now, managerId],
   );

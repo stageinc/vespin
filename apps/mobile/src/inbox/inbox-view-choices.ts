@@ -1,11 +1,15 @@
+import { FEATURE_FLAG } from "@repo/features/feature-flags";
 import { INBOX_SHOW, type InboxShow, type InboxWhose, MINE } from "@repo/features/inbox-list-model";
 import {
   VIEW_CHOICE_KEY,
   type ViewChoiceKey,
   type ViewChoiceValue,
 } from "@repo/features/view-choice-wire";
-import { useHeldValue } from "@repo/ui-native";
+import { INBOX_VIEW, type InboxView, shownInboxViews } from "@repo/settings/inbox-view";
+import { heldValue, useHeldValue } from "@repo/ui-native";
 import { Option, Schema } from "effect";
+import { Settings } from "react-native";
+import { useFeatureFlag } from "../early-access.js";
 import {
   type DeviceKept,
   deviceKept,
@@ -81,4 +85,39 @@ export function useInboxPinnedFirst(): InboxPinnedFirst {
   const [pinnedFirst, onPinnedFirst] = useInboxChoice(VIEW_CHOICE_KEY.INBOX_PINNED_FIRST, true);
 
   return { pinnedFirst, onPinnedFirst };
+}
+
+const KEPT_VIEW = "inboxView";
+
+const keptView = heldValue(
+  Option.getOrElse(
+    Schema.decodeUnknownOption(Schema.Literals(Object.values(INBOX_VIEW)))(Settings.get(KEPT_VIEW)),
+    (): InboxView => INBOX_VIEW.FOCUS,
+  ),
+);
+
+function chooseInboxView(view: InboxView): void {
+  Settings.set({ [KEPT_VIEW]: view });
+  keptView.set(view);
+}
+
+export interface InboxViewChoice {
+  readonly shown: readonly InboxView[];
+  readonly view: InboxView;
+  readonly onView: (view: InboxView) => void;
+}
+
+export function useInboxView(): InboxViewChoice {
+  const earlyAccess = useFeatureFlag(FEATURE_FLAG.INBOX_VIEWS);
+  const kept = useHeldValue(keptView);
+
+  const shown: readonly InboxView[] = shownInboxViews(earlyAccess).filter(
+    (view) => view !== INBOX_VIEW.FEED,
+  );
+
+  return {
+    shown,
+    view: shown.includes(kept) ? kept : INBOX_VIEW.FOCUS,
+    onView: chooseInboxView,
+  };
 }

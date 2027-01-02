@@ -111,7 +111,7 @@ export type AgentRowProps = {
   readonly onDrop?: ((drop: RowDrop) => void) | undefined;
 };
 
-const AGENT_UNREAD = "Unread";
+export const AGENT_UNREAD = "Unread";
 
 const STARTED_SHOWN = "Agents it started shown";
 const STARTED_HIDDEN = "Agents it started hidden";

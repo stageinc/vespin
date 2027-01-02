@@ -1,5 +1,4 @@
 import { loadingWords } from "@repo/features/words";
-import { CLIENT_GAP, type ClientGap, iosFeatureGap } from "@repo/host/contract";
 import { EXPERIMENTAL_WORDS, featuresByName } from "@repo/settings/experimental-page";
 import {
   EmptyState,
@@ -22,11 +21,6 @@ import { SETTINGS_ROUTE } from "../../../settings-button.js";
 
 export { ScreenBoundary as ErrorBoundary } from "../../../screen-boundary.js";
 
-const GAP_WORDS = {
-  [CLIENT_GAP.BY_DESIGN]: "Only on the desktop and the web.",
-  [CLIENT_GAP.NOT_YET]: "Not on iPhone and iPad yet.",
-} as const satisfies Record<ClientGap, string>;
-
 function FeatureRow({
   feature,
   flag,
@@ -36,12 +30,11 @@ function FeatureRow({
 }) {
   const router = useRouter();
   const on = useFeatureFlag(flag);
-  const gap = iosFeatureGap(flag);
 
   return (
     <ToggleRow
       label={feature.name}
-      detail={gap === undefined ? feature.description : `${feature.description}\n${GAP_WORDS[gap]}`}
+      detail={feature.description}
       on={on}
       onChange={(next) => enrollInFeature(flag, next)}
       link={{
