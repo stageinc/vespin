@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { it } from "@effect/vitest";
 import { RUNNER_ENV } from "@repo/agent-runner/protocol";
 import { Database, type DatabaseServices } from "@repo/database/core/query";
+import { memberDb } from "@repo/database/core/scoped-db";
 import {
   agentBootOf,
   beginAgentBoot,
@@ -13,6 +14,7 @@ import { forgetAgentRunnerRecord } from "@repo/database/models/agent-runner-reco
 import {
   pausedAgentSandboxesUnused,
   recordAgentSandboxBooting,
+  recordAgentSandboxUse,
 } from "@repo/database/models/agent-sandboxes";
 import {
   type Agent,
@@ -20,6 +22,7 @@ import {
   recordAgentNativeSession,
   runnerLaunchOf,
 } from "@repo/database/models/agent-store";
+import { sessionBroken } from "@repo/database/models/claude-session-segments";
 import { DUE_CHECK_KIND } from "@repo/database/models/due-checks";
 import { SESSION_CLAIM } from "@repo/database/models/session-claims";
 import { accountProviderKey } from "@repo/database/schemas/account-provider-key";
@@ -34,7 +37,7 @@ import { PROVIDER_KEY_STATUS } from "@repo/features/provider-key-wire";
 import {
   SANDBOX_STATUS,
   SandboxEnding,
-  SandboxRegistry,
+  type SandboxRegistry,
   type SandboxService,
   SandboxUnavailable,
 } from "@repo/sandbox";
@@ -61,7 +64,7 @@ import {
 } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import { TURN_STATUS } from "../../core.js";
 import { DUE_CHECK_OUTCOME } from "../../due-checks/due-check-handler.js";
 import { DUE_CHECK_HANDLERS } from "../../due-checks/due-check-handlers.js";
@@ -98,11 +101,7 @@ import {
   runnerTook,
 } from "../../testing/runner-sandbox-fake.js";
 import { dueSandboxesChecked } from "../../testing/sandbox-due-checks.js";
-import {
-  openAgentSandbox,
-  pausedSandboxRecycled,
-  putAwaySnapshotOf,
-} from "../agent-sandbox-open.js";
+import { openAgentSandbox, putAwaySnapshotOf } from "../agent-sandbox-open.js";
 import {
   MACHINE_UP,
   PLAN_REFUSAL,
@@ -582,33 +581,42 @@ it.layer(SUITE)("a coding agent's paused sandbox on Claude Code", (it) => {
   );
 
   it.effect(
-    "a manager's paused sandbox used again just before its recycle is kept, and so is its session",
+    "a flagged manager's paused sandbox used again as its recycle begins is kept, and its session stays resumable",
     () =>
       Effect.gen(function* () {
         const at = yield* pausedADayAs(AGENT_KIND.MANAGER);
+        turnStateless(at.agent.organizationId, true);
+        yield* recordAgentNativeSession(at.userId, at.agent.id, CLAUDE_SESSION);
         const sandboxName = at.placed.sandboxes[0]?.name;
         assert.ok(sandboxName !== undefined);
-        const marked: string[] = [];
+        const usedAt = new Date(yield* Clock.currentTimeMillis);
+        const run = Effect.runPromiseWith(yield* Effect.context<DatabaseServices>());
+        const flagsServed = globalThis.fetch;
+        let flagReads = 0;
 
-        const recycled = yield* Effect.flatMap(SandboxRegistry, (registry) =>
-          registry.cloud(SANDBOX_PROVIDER.INSTABOX),
-        ).pipe(
-          Effect.flatMap((api) =>
-            pausedSandboxRecycled(
-              api,
-              { sandboxName, agentId: at.agent.id, sessionId: at.sessionId },
-              Effect.succeed(false),
-              Effect.sync(() => void marked.push("lost")),
-            ),
-          ),
-          Effect.provide(at.sandboxes),
-        );
+        vi.stubGlobal("fetch", async (...asked: Parameters<typeof fetch>) => {
+          flagReads += 1;
+          await run(recordAgentSandboxUse({ sandboxName, at: usedAt, writtenBefore: usedAt }));
 
+          return flagsServed(...asked);
+        });
+
+        yield* at.swept;
+
+        assert.ok(flagReads > 0);
         assert.deepEqual(
-          { recycled, marked, standing: at.standing() },
-          { recycled: undefined, marked: [], standing: [SANDBOX_STATUS.STOPPED] },
+          {
+            standing: at.standing(),
+            broken: yield* sessionBroken(
+              yield* memberDb(at.userId),
+              at.agent.conversationId,
+              CLAUDE_SESSION,
+            ),
+            rows: (yield* sessionRowsOf(at.agent.id)).length,
+          },
+          { standing: [SANDBOX_STATUS.STOPPED], broken: false, rows: 1 },
         );
-      }),
+      }).pipe(Effect.provide(posthogConfigured)),
   );
 
   it.effect.each([
