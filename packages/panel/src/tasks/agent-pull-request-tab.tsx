@@ -75,11 +75,9 @@ import {
   Card,
   CHIP_LOOK,
   CHOICE_BAR_FOLD,
-  CHOICE_BAR_LOOK,
   Chip,
   ChipCount,
   ChipName,
-  ChoiceBar,
   type ChoiceItem,
   Comment,
   CornerDot,
@@ -107,7 +105,6 @@ import {
   moreLabel,
   OutsideLink,
   PAGE_FRAME,
-  PaneBar,
   SCROLL_GUTTER,
   ScrollArea,
   SKELETON_KIND,
@@ -116,6 +113,7 @@ import {
   SPLIT_BUTTON_WIDTH,
   STATUS_TONE,
   Stack,
+  TabBar,
   TEXT_ELEMENT,
   TEXT_FONT,
   TEXT_TONE,
@@ -3007,18 +3005,13 @@ function PullRequestTabBody({
                 {phone ? null : (
                   <>
                     {header}
-                    <PaneBar
-                      middle={
-                        <ChoiceBar<PullRequestView>
-                          label="Pull request"
-                          items={tabs}
-                          value={view}
-                          onChange={onView}
-                          look={CHOICE_BAR_LOOK.UNDERLINE}
-                          fold={CHOICE_BAR_FOLD.CHOSEN_LAST}
-                          panels={ids}
-                        />
-                      }
+                    <TabBar<PullRequestView>
+                      label="Pull request"
+                      items={tabs}
+                      value={view}
+                      onChange={onView}
+                      fold={CHOICE_BAR_FOLD.CHOSEN_LAST}
+                      panels={ids}
                       menu={
                         view !== PULL_REQUEST_VIEW.FILES || viewActions.held?.view !== view
                           ? undefined

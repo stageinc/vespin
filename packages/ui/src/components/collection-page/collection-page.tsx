@@ -80,6 +80,7 @@ function CollectionPageSkeleton({
 }
 
 export function CollectionPage({
+  tabs,
   filters,
   filtersLook = COLLECTION_FILTERS_LOOK.INLINE,
   intro,
@@ -98,6 +99,7 @@ export function CollectionPage({
   width = PAGE_WIDTH.MEASURE,
 }: HeadedByToolbar & {
   width?: PageWidth;
+  tabs?: ReactNode;
   filters?: ReactNode;
   filtersLook?: CollectionFiltersLook;
   intro?: ReactNode;
@@ -132,7 +134,7 @@ export function CollectionPage({
 
   const filterLine = said(filters) ? (
     <div
-      className={`ui-collection-page-filters ${COLUMN_CLASS} ${sized.measure} flex-wrap items-center gap-control-gap pt-0`}
+      className={`ui-collection-page-filters ${COLUMN_CLASS} ${sized.measure} flex-wrap items-center gap-control-gap pt-0 [.ui-tab-bar+.ui-collection-page-top>&]:pt-section-gap`}
     >
       {filters}
     </div>
@@ -152,6 +154,7 @@ export function CollectionPage({
       aria-label={label}
     >
       {toolbar}
+      {tabs}
       {filterLine === null ? null : (
         <div className={`ui-collection-page-top ${TOOLBAR_TOP_CLASS[filtersLook]}`}>
           {filterLine}
