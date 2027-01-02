@@ -1239,6 +1239,8 @@ function runUpdateAutomation(
           }
         : undefined;
 
+      const step = yield* workspaceStepOf(userId, workspaceId);
+
       const written = yield* changeAutomationAs(
         db,
         standing,
@@ -1252,8 +1254,6 @@ function runUpdateAutomation(
       ).pipe(Effect.result);
 
       if (Result.isFailure(written)) return writeRefused(written.failure, rest);
-
-      const step = yield* workspaceStepOf(userId, workspaceId);
 
       return savedAutomation(
         written.success.automation,
