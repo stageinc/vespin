@@ -5,7 +5,6 @@ export {
   OperationMismatch,
   type OperationSent,
   type OperationTransport,
-  operationCall,
   operationClient,
 } from "./client.js";
 
