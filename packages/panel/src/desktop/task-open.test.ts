@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import assert from "node:assert/strict";
+import { CALL_FAULT } from "@repo/features";
 import { CLAUDE_CODE_TOOL } from "@repo/features/agent-tools";
 import { INBOX_SCOPE_KIND, TRANSCRIPT_KIND } from "@repo/features/agent-view";
 import {
@@ -12,11 +13,13 @@ import {
   type ListedAgent,
   PULL_REQUEST_STATE,
 } from "@repo/features/agent-wire";
+import { FAILURE_FACT } from "@repo/features/failure-facts";
 import { INBOX_STATUS, INBOX_WIRE_VERSION } from "@repo/features/inbox-wire";
 import { LINK_DESTINATION } from "@repo/features/link-grammar";
 import { LIVE_READ } from "@repo/features/live-wire";
 import { MANAGER_VIEW } from "@repo/features/manager-overview-model";
 import { PAGE_OWNER, PAGE_SHOWER } from "@repo/features/page-wire";
+import { sendShownFailure } from "@repo/features/shown-failure";
 import { TASK_PRIORITY, TASK_STATUS, type Task } from "@repo/features/task-wire";
 import { TASK_REGION, TASKS_PAGE } from "@repo/features/tasks-model";
 import { IDLE_TASKS_VIEW, TASKS_READ, type TasksView } from "@repo/features/tasks-view";
@@ -34,6 +37,7 @@ import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest"
 import { useAgentRoute } from "../agent-route.js";
 import { runAppCommand } from "../app-commands.js";
 import { useAutomationsRoute } from "../automations-route.js";
+import { installShownFailureReporter } from "../failure-report.js";
 import {
   type InboxMailThread,
   type InboxRoute,
@@ -59,7 +63,7 @@ import { type TasksControl, useTasksTab } from "../tasks/use-tasks-tab.js";
 import { fakeActPort, fakeActPortCalls } from "../testing/app-bridge.js";
 import { fakeAppPlatform, QUIET_PANEL } from "../testing/app-platform.js";
 import { handState, writeStateWith } from "../testing/app-state.js";
-import { settle, withQueryClient } from "../testing/copy-feedback.js";
+import { settle, testQueryClientNow, withQueryClient } from "../testing/copy-feedback.js";
 import { installScrollIntoView } from "../testing/scroll-into-view.js";
 import {
   agentsControl,
@@ -1064,6 +1068,54 @@ test("a pressed task the list does not carry names its workspace from its held r
 
   assert.equal(workspaceOf?.(held.id), ACME.id);
 });
+
+test.each([
+  { said: "Couldn't load the description.", carried: [ROW] },
+  { said: "Couldn't load the task.", carried: [] },
+])(
+  "a task whose read ran out its deadline says $said and is reported by its cause, not raised as an issue",
+  async ({ said, carried }) => {
+    const warned: string[] = [];
+    const captureException = vi.fn(() => "");
+
+    onTestFinished(
+      installShownFailureReporter(
+        (report) =>
+          sendShownFailure(
+            {
+              captureException,
+              getActiveSpan: () => undefined,
+              getCurrentScope: () => ({ getPropagationContext: () => ({ traceId: "" }) }),
+              logger: { warn: (line) => warned.push(line), error: () => undefined },
+            },
+            report,
+          ),
+        testQueryClientNow(),
+      ),
+    );
+    const open = { ...LISTED, tasks: carried, activeTaskId: TASK.id };
+    handState({
+      tasks: open,
+      [LIVE_READ.HELD_TASK]: {
+        [TASK.id]: {
+          failed: true,
+          cause: {
+            _tag: FAILURE_FACT.HOSTED_UNANSWERED,
+            fault: CALL_FAULT.NETWORK,
+            errorName: "TimeoutError",
+          },
+        },
+      },
+    });
+
+    mountTab(open, IDLE_RUN, true);
+    await settle();
+
+    assert.ok(document.body.textContent?.includes(said));
+    assert.deepEqual(warned, ["A failure was shown on task_document.read: network"]);
+    expect(captureException).not.toHaveBeenCalled();
+  },
+);
 
 test("a link to a Manager's page opened from elsewhere opens the page beside the Manager's chat", async () => {
   const manager = { ...AGENT, id: "9d2b7b50-4e3f-4e9c-9c77-7a5d8b3f4c32", taskId: null };
