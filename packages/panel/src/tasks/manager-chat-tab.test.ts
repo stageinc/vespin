@@ -74,7 +74,12 @@ import { fixtureFlagClient } from "../feature-flags-fixture.js";
 import { type FakeActPort, fakeActPort, fakeActPortCalls } from "../testing/app-bridge.js";
 import { handState, writeExperiments } from "../testing/app-state.js";
 import { settleWindow } from "../testing/app-window.js";
-import { installEditorLayout, pressInComposer, typeInComposer } from "../testing/composer.js";
+import {
+  composerEditor,
+  installEditorLayout,
+  pressInComposer,
+  typeInComposer,
+} from "../testing/composer.js";
 import { settleQueries, testQueryClientNow, withQueryClient } from "../testing/copy-feedback.js";
 import { liveStreams } from "../testing/live-streams.js";
 import { threadRow } from "../testing/manager-threads.js";
@@ -1995,6 +2000,121 @@ test("a thread's ask box and its reply box are one draft, so what was typed whil
 
   expect(replyDraft?.attachments).toEqual([shot]);
   expect(replyDraft?.text).toContain("Ship it Friday");
+});
+
+test("words typed in a thread stay in its box when an ask arrives there before the Inbox lists it, and once it does", async () => {
+  installScrollIntoView();
+  installEditorLayout();
+
+  const manager: AgentSummary = { ...FAILED_BOOT, status: AGENT_STATUS.COMPLETED };
+  const control = agentsControl({ agents: [manager], me: "user-dana" });
+
+  const root = kept("0b7c1f52-9e1a-4f43-a7f6-0d4c8e2a9b10", "a1b2c3d4", 1, {
+    text: "How is the release going?",
+  });
+
+  const asking = kept("7a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "e5f6a7b8", 2, {
+    itemId: ASKED_ITEM_ID,
+    text: "Cut the release tonight?",
+    threadRoot: "a1b2c3d4",
+    topLevel: false,
+    ask: {
+      type: INBOX_ASK.DECIDE,
+      status: INBOX_ASK_STATUS.OPEN,
+      options: [{ label: "Cut it" }, { label: "Wait" }],
+    },
+    item: {
+      id: ASKED_ITEM_ID,
+      key: "e5f6a7b8",
+      title: "Cut the release tonight?",
+      revision: 1,
+      status: INBOX_STATUS.OPEN,
+      waitsOn: { userId: "user-dana", name: "Dana" },
+      closedReason: null,
+      closedBy: null,
+      settledAt: null,
+      updatedAt: 1_800_000_000_002,
+    },
+  });
+
+  const deviceHolds = (rows: readonly Message[]) => ({
+    syncApplied: [SYNC_FAMILY.MESSAGES.switch],
+    [LIVE_READ.POOL_ROWS]: {
+      [POOL_KIND.MESSAGE]: { [POOL_INDEX.CHAT]: { [MANAGER]: { rows: [] } } },
+    },
+    [LIVE_READ.POOL_THREAD]: { [MANAGER]: { a1b2c3d4: { rows } } },
+  });
+
+  handState({}, deviceHolds([root]));
+  pushedTranscripts(() => [
+    { messages: [], cursor: "0:0", status: AGENT_STATUS.COMPLETED, title: null },
+  ]);
+
+  const container = document.body.appendChild(document.createElement("div"));
+  const rendered = createRoot(container);
+  roots.push(rendered);
+
+  const draw = async (listed: readonly InboxItem[]) => {
+    await act(async () =>
+      rendered.render(
+        withQueryClient(
+          createElement(
+            WithAsks,
+            { control, listed },
+            createElement(ManagerThreadTab, {
+              chatBeside: false,
+              agent: manager,
+              control,
+              shown: true,
+              root: "a1b2c3d4",
+            }),
+          ),
+        ),
+      ),
+    );
+    await settle();
+  };
+
+  await testQueryClientNow().prefetchQuery(SIDE_BUNDLES.descriptionEditor);
+  await draw([]);
+  typeInComposer(container, "Hold it until");
+  expect(composerEditor(container).textContent).toBe("Hold it until");
+
+  await act(async () => writeExperiments({}, deviceHolds([asking, root])));
+  await settle();
+  expect(container.textContent).toContain("Cut it");
+  expect(composerEditor(container).textContent).toBe("Hold it until");
+
+  await draw([
+    {
+      id: ASKED_ITEM_ID,
+      agentId: MANAGER,
+      key: "e5f6a7b8",
+      chatThread: "a1b2c3d4",
+      revision: 1,
+      version: INBOX_WIRE_VERSION,
+      title: "Cut the release tonight?",
+      needsReply: true,
+      status: INBOX_STATUS.OPEN,
+      waitsOn: { userId: "user-dana", name: "Dana" },
+      thread: [
+        {
+          id: asking.id,
+          author: INBOX_MESSAGE_AUTHOR.AGENT,
+          text: asking.text,
+          ask: {
+            type: INBOX_ASK.DECIDE,
+            status: INBOX_ASK_STATUS.OPEN,
+            options: [{ label: "Cut it" }, { label: "Wait" }],
+          },
+          createdAt: asking.createdAt,
+        },
+      ],
+      postedAt: asking.createdAt,
+      updatedAt: asking.createdAt,
+    },
+  ]);
+  expect(composerEditor(container).textContent).toBe("Hold it until");
 });
 
 test("thread button hides the draft label while that exact thread is open and shows it when closed or another thread is open", async () => {
