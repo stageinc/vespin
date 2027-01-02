@@ -134,7 +134,7 @@ export function CollectionPage({
 
   const filterLine = said(filters) ? (
     <div
-      className={`ui-collection-page-filters ${COLUMN_CLASS} ${sized.measure} flex-wrap items-center gap-control-gap pt-0`}
+      className={`ui-collection-page-filters ${COLUMN_CLASS} ${sized.measure} flex-wrap items-center gap-control-gap pt-0 [.ui-tab-bar+.ui-collection-page-top>&]:pt-section-gap`}
     >
       {filters}
     </div>
@@ -156,9 +156,7 @@ export function CollectionPage({
       {toolbar}
       {tabs}
       {filterLine === null ? null : (
-        <div
-          className={`ui-collection-page-top ${TOOLBAR_TOP_CLASS[filtersLook]} [.ui-tab-bar+&]:pt-section-gap`}
-        >
+        <div className={`ui-collection-page-top ${TOOLBAR_TOP_CLASS[filtersLook]}`}>
           {filterLine}
         </div>
       )}
