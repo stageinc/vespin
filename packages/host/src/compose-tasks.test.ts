@@ -3726,6 +3726,22 @@ it.effect.each([
   }),
 );
 
+it.effect("a task's own read left unanswered says why the service did not answer", () =>
+  Effect.gen(function* () {
+    const service = fakeService([task(INVITES, "Teammate invitations", "# Invites", 10)]);
+    service.open = () =>
+      Effect.succeed({ ok: false, failure: TASK_CALL_FAILURE.UNANSWERED, cause: TIMED_OUT });
+    const launch = yield* subject(service);
+    yield* launch.openTask(INVITES);
+    yield* followSettled;
+
+    assert.deepEqual(toldLast(launch, LIVE_READ.HELD_TASK)?.[INVITES], {
+      failed: true,
+      cause: TIMED_OUT,
+    });
+  }),
+);
+
 it.effect(
   "a version read is drawn again from what the device kept only at the very edit it was read at, so a save that rewrote it under the same seq is read from the service",
   () =>

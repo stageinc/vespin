@@ -1,5 +1,6 @@
 import type { DescriptionCommentThread } from "@repo/features/description-comment-wire";
 import { type DescriptionSection, descriptionSections } from "@repo/features/description-sections";
+import type { FailureFacts } from "@repo/features/failure-facts";
 import { LINK_DESTINATION, linkOf, taskLinkStep } from "@repo/features/link-grammar";
 import type { DescriptionMention, MentionPlace } from "@repo/features/mention-link";
 import { sectionAnchors } from "@repo/features/section-anchor";
@@ -59,7 +60,7 @@ import {
   HISTORY_STEP,
 } from "../description-editor/contract.js";
 import { DESCRIPTION_COMMENT_LAYER } from "../desktop/pages-on-demand.js";
-import { unreadShown } from "../failure-report.js";
+import { readFailedShown } from "../failure-report.js";
 import { useEditedLinksHost } from "../link-menu.js";
 import {
   type LinkDrawer,
@@ -811,13 +812,13 @@ export function ListedDescriptionBody({
   standing,
   origin,
   head,
-  onRetry,
+  unread,
 }: {
   task: TaskSummary;
   standing?: TaskStandingDoor | undefined;
   origin?: React.ReactNode;
   head?: ((room: DescriptionRoom) => React.ReactNode) | undefined;
-  onRetry?: (() => void) | undefined;
+  unread?: { readonly cause: FailureFacts | undefined; readonly onRetry: () => void } | undefined;
 }): React.JSX.Element {
   const scroller = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -835,8 +836,11 @@ export function ListedDescriptionBody({
         {origin}
         <Fragment key={HEAD_KEY}>{head?.(room)}</Fragment>
         <DocumentRule />
-        {onRetry === undefined ? null : (
-          <ErrorState failure={unreadShown(FAILURE_SURFACE.TASK_DOCUMENT_READ)} onRetry={onRetry}>
+        {unread === undefined ? null : (
+          <ErrorState
+            failure={readFailedShown(FAILURE_SURFACE.TASK_DOCUMENT_READ, unread.cause)}
+            onRetry={unread.onRetry}
+          >
             {DESCRIPTION_FAILED_LINE}
           </ErrorState>
         )}
