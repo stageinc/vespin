@@ -1,4 +1,4 @@
-import { CREDENTIAL_WORDS, connectedPlans } from "@repo/features/agent-credentials-model";
+import { connectedPlans } from "@repo/features/agent-credentials-model";
 import {
   PAYER_MARK,
   type PayerMark,
@@ -8,7 +8,7 @@ import {
 import { harnessNameOf } from "@repo/features/agent-runtime-models";
 import type { ModelProvider } from "@repo/features/models-wire";
 import { planUsageMeters } from "@repo/features/plan-usage-model";
-import { PROVIDER_KEY_KIND, type SubscriptionKeySummary } from "@repo/features/provider-key-wire";
+import type { SubscriptionKeySummary } from "@repo/features/provider-key-wire";
 import {
   outOfRoomWords,
   providerOutOfRoomWords,
@@ -28,11 +28,7 @@ import {
 } from "@repo/ui-native";
 import { type Href, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
-import {
-  ProviderUsageSections,
-  useAgentKeys,
-  useManageChatGptUsage,
-} from "../agent-keys/agent-keys.js";
+import { ProviderUsageSections, useAgentKeys } from "../agent-keys/agent-keys.js";
 import { KeysPlaceContext } from "../agent-keys/keys-place.js";
 import { useChosenWorkspace } from "../chosen-workspace.js";
 import { useWorkspaces } from "../host/use-app-state.js";
@@ -45,8 +41,6 @@ const CONNECT = "Connect";
 const PAID_BY = "Paid by";
 
 const FOOTER_JOINED = " · ";
-
-const MANAGE_USAGE_ROW_ID = "model-manage-usage";
 
 function connectWords(provider: ModelProvider): string {
   return `${CONNECT} ${harnessNameOf(provider)}`;
@@ -81,7 +75,7 @@ interface ModelPlanProps {
 }
 
 export function ModelPlanSection({ paying, models, onConnect }: ModelPlanProps) {
-  const { own, payer, provider, plan, managesUsage } = paying;
+  const { own, payer, provider, plan } = paying;
 
   if (own && provider !== undefined && unconnected(models, provider)) {
     return (
@@ -93,7 +87,7 @@ export function ModelPlanSection({ paying, models, onConnect }: ModelPlanProps) 
 
   if (payer === undefined) return null;
 
-  return <PayerSection payer={payer} provider={provider} plan={plan} managesUsage={managesUsage} />;
+  return <PayerSection payer={payer} provider={provider} plan={plan} />;
 }
 
 export function AllPlanSections({
@@ -125,7 +119,6 @@ export function AllPlanSections({
           }}
           provider={plan.provider}
           plan={plan}
-          managesUsage={plan.kind === PROVIDER_KEY_KIND.CHATGPT_OAUTH}
         />
       ))}
     </>
@@ -136,15 +129,12 @@ function PayerSection({
   payer,
   provider,
   plan,
-  managesUsage,
 }: {
   readonly payer: { readonly mark: PayerMark; readonly whose: string };
   readonly provider: ModelProvider | undefined;
   readonly plan: SubscriptionKeySummary | undefined;
-  readonly managesUsage: boolean;
 }) {
   const now = useMinute();
-  const manageUsage = useManageChatGptUsage();
   const meters = plan === undefined ? undefined : planUsageMeters(plan, now);
 
   const footer = [plan === undefined ? undefined : outOfRoomWords(plan, now), meters?.updated]
@@ -159,14 +149,6 @@ function PayerSection({
         words={payer.whose}
       />
       {meters === undefined ? null : <PlanMeterRows rows={meters.rows} now={now} />}
-      {managesUsage ? (
-        <PushRow
-          label={CREDENTIAL_WORDS.MANAGE_USAGE}
-          goes={PUSH_ROW_GOES.OUT}
-          onPress={manageUsage}
-          testId={MANAGE_USAGE_ROW_ID}
-        />
-      ) : null}
     </ListSection>
   );
 }
