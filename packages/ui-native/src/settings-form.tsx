@@ -46,7 +46,6 @@ import {
   monospacedDigit,
   offset,
   onGeometryChange,
-  overlay,
   padding,
   progressViewStyle,
   resizable,
@@ -150,7 +149,7 @@ export const FORM_SPACING = {
 
 export type FormSpacing = (typeof FORM_SPACING)[keyof typeof FORM_SPACING];
 
-const CARD_GAP = SPACE.S4;
+const CARD_GAP = SPACE.S3;
 
 const ACCOUNT_FACE_SIZE = MARK_SIZE.ACCOUNT_FACE;
 
@@ -1761,17 +1760,12 @@ export function CardPart({
   readonly underWords?: boolean | undefined;
   readonly children: ReactNode;
 }) {
-  const colors = useColors();
   const lead = useScaledSize(MARK_SIZE.SETTINGS_LEAD) + SPACE_OFF_GRID.S2_5;
 
   return (
     <>
       <Divider
-        modifiers={[
-          overlay({ color: colors.CHIP_EDGE }),
-          padding({ leading: underWords ? lead : 0 }),
-          accessibilityHidden(true),
-        ]}
+        modifiers={[padding({ leading: underWords ? lead : 0 }), accessibilityHidden(true)]}
       />
       {children}
     </>
@@ -2044,7 +2038,11 @@ export function ConnectionRow({
     children === undefined ? (
       drawn
     ) : (
-      <VStack alignment="leading" spacing={SPACE.S3} modifiers={[buttonStyle("borderless")]}>
+      <VStack
+        alignment="leading"
+        spacing={SPACE_OFF_GRID.S3_5}
+        modifiers={[buttonStyle("borderless")]}
+      >
         <HStack modifiers={spokenValue(said)}>{drawn}</HStack>
         {children}
       </VStack>
