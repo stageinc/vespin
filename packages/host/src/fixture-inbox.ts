@@ -5880,6 +5880,8 @@ const CATCH_UP_PULL_REQUEST_CHIP_MESSAGE = agentSaid(
     "[@#132](https://github.com/stageinc/vespin/pull/132)",
     "",
     "[@#119](https://github.com/stageinc/vespin/issues/119)",
+    "",
+    LINKED.X_POST,
   ].join("\n"),
 );
 
