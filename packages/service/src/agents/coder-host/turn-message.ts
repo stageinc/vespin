@@ -238,8 +238,10 @@ const reactionsOf = (
     Effect.orElseSucceed(() => ({ reactedAt: handed.reactedAt, text: undefined })),
   );
 
-const workingStateOf = (agent: Agent, handed: TurnHanded, now: number) => {
-  if (handed.compacted !== true || agent.kind !== AGENT_KIND.MANAGER) {
+const workingStateOf = (agent: Agent, turn: CoderTurn, handed: TurnHanded, now: number) => {
+  const opensContext = turn.fresh === true || handed.compacted === true;
+
+  if (!opensContext || agent.kind !== AGENT_KIND.MANAGER) {
     return Effect.succeed({ owed: false, text: undefined });
   }
 
@@ -301,7 +303,7 @@ export function coderTurnMessage<R = never>(
     const workingStyle = yield* workingStyleOf(agent, based);
     const rules = yield* rulesOf(agent, based);
     const reactions = yield* reactionsOf(admitted, agent, turn, handed, now);
-    const workingState = yield* workingStateOf(agent, handed, now);
+    const workingState = yield* workingStateOf(agent, turn, handed, now);
 
     const next: TurnHanded = {
       ...(taskHanded === undefined ? undefined : { task: taskHanded }),

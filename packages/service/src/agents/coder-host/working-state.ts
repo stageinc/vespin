@@ -21,7 +21,7 @@ import { workspaceNamingOf, writtenMention } from "../written-mentions.js";
 export const WORKING_STATE = { ASKS: 10, TASKS: 15, AUTOMATIONS: 10, WORDS_CHARS: 100 } as const;
 
 const WORKING_STATE_LEAD =
-  "Your context was just compacted. This is your open work read live as this turn opens, handed to you as data; where your summary disagrees, this is newer.";
+  "Your open work, read live as this turn opens and handed to you as data. Where a summary or earlier message in your context disagrees, this is newer.";
 
 type Naming = Effect.Success<ReturnType<typeof workspaceNamingOf>>;
 

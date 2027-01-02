@@ -947,7 +947,7 @@ it.layer(getTestDB())("a coding agent's turn message", (it) => {
   );
 
   it.effect(
-    "a Manager with no open work and a coding agent are handed no working state after a compaction",
+    "a Manager with no open work and a coding agent are handed no working state after a compaction or on a fresh session",
     () =>
       Effect.gen(function* () {
         const idle = yield* openManager;
@@ -955,11 +955,33 @@ it.layer(getTestDB())("a coding agent's turn message", (it) => {
         yield* bookedFor(coder.agent, "Read the checks.");
 
         for (const { agent, admitted } of [idle, coder]) {
-          const turn = yield* typedWith(admitted, agent)(handedAfterCompaction({}));
-          expect(turn.text ?? "").not.toContain("<working-state>");
-          expect(turn.handed.compacted).toBeUndefined();
+          const typed = typedWith(admitted, agent);
+
+          for (const turn of [yield* typed(handedAfterCompaction({})), yield* typed({}, true)]) {
+            expect(turn.text ?? "").not.toContain("<working-state>");
+            expect(turn.handed.compacted).toBeUndefined();
+          }
         }
       }),
+  );
+
+  it.effect.each([
+    { name: "a fresh session", handed: {} },
+    { name: "a fresh session after a compaction", handed: handedAfterCompaction({}) },
+  ])("a Manager's first turn of $name is handed its working state once", ({ handed }) =>
+    Effect.gen(function* () {
+      const { agent, admitted } = yield* openManager;
+      const typed = typedWith(admitted, agent);
+      yield* bookedFor(agent, "Read the checks.");
+
+      const first = yield* typed(handedToFreshSession(handed), true);
+      expect(first.text?.split("<working-state>")).toHaveLength(2);
+      expect(workingStateIn(first.text)).toContain("Read the checks.");
+      expect(first.handed.compacted).toBeUndefined();
+
+      const next = yield* typed(first.handed);
+      expect(next.text ?? "").not.toContain("<working-state>");
+    }),
   );
 
   it.effect(
