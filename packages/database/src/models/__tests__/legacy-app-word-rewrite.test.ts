@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Fiber } from "effect";
 import { SqlClient } from "effect/sql";
+import { TestClock } from "effect/testing";
 import {
   getTestDB,
   migrationStatements,
@@ -10,6 +11,7 @@ import {
   openRunningTurn,
   openWorkspace,
 } from "../../testing/index.js";
+import { countLegacyAppWordMessages, rewriteLegacyAppWordInMessages } from "../legacy-app-word.js";
 
 const MIGRATION = "20270102153722_legacy_app_word_rewrite";
 
@@ -19,6 +21,12 @@ const runMigration = Effect.gen(function* () {
   yield* Effect.forEach(yield* migrationStatements(MIGRATION), (statement) =>
     client.unsafe(statement),
   );
+});
+
+const runBackfill = Effect.gen(function* () {
+  const rewriting = yield* Effect.forkChild(rewriteLegacyAppWordInMessages);
+  yield* TestClock.adjust("1 minute");
+  yield* Fiber.join(rewriting);
 });
 
 const SHARE = {
@@ -33,7 +41,7 @@ const PICTURE = { type: "file", mediaType: "image/png", url: "" };
 
 it.layer(getTestDB())("the rewrite of the legacy app word", (it) => {
   it.effect(
-    "names the app `app` in every column that stored `luke`, and a second run changes nothing",
+    "names the app `app` in every column that stored `luke`, the small tables by the migration and messages by the backfill, and a second run changes nothing",
     () =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
@@ -104,9 +112,6 @@ it.layer(getTestDB())("the rewrite of the legacy app word", (it) => {
           return { agentRow, turnRow, usageRow, automationRow, messageRow, mirrored };
         });
 
-        yield* runMigration;
-        const once = yield* read;
-
         const rewrittenParts = [
           parts[0],
           {
@@ -115,7 +120,9 @@ it.layer(getTestDB())("the rewrite of the legacy app word", (it) => {
           },
         ];
 
-        expect(once).toEqual({
+        yield* runMigration;
+
+        expect(yield* read).toEqual({
           agentRow: { payer: "app", archivedBy: { by: "app", userId: owner } },
           turnRow: { payer: "app" },
           usageRow: {
@@ -125,11 +132,24 @@ it.layer(getTestDB())("the rewrite of the legacy app word", (it) => {
             ],
           },
           automationRow: { trigger: { ...trigger, senders: ["people", "app-agents"] } },
+          messageRow: { sender: "luke", metadata: { channel: "luke" }, parts },
+          mirrored: parts.map((part) => ({ part })),
+        });
+
+        expect(yield* countLegacyAppWordMessages).toBe(1);
+
+        yield* runBackfill;
+        const once = yield* read;
+
+        expect(once).toMatchObject({
           messageRow: { sender: "app", metadata: { channel: "app" }, parts: rewrittenParts },
           mirrored: rewrittenParts.map((part) => ({ part })),
         });
 
+        expect(yield* countLegacyAppWordMessages).toBe(0);
+
         yield* runMigration;
+        yield* runBackfill;
         expect(yield* read).toEqual(once);
       }),
   );
