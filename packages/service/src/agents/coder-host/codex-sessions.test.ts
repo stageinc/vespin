@@ -680,7 +680,7 @@ it.layer(SUITE)("a coding agent's sessions on Codex", (it) => {
   );
 
   it.effect(
-    "an agent on an OpenAI API key launches on the LLM proxy's address and token, never the key, whatever OPENAI_BASE_URL its workspace set",
+    "an agent on an OpenAI API key launches on the LLM proxy's address and token, never the key, whatever OPENAI_BASE_URL its workspace set, and keeps the workspace's ANTHROPIC_BASE_URL",
     () =>
       Effect.gen(function* () {
         const apiKey = "sk-proj-held-by-the-service";
@@ -692,6 +692,7 @@ it.layer(SUITE)("a coding agent's sessions on Codex", (it) => {
           secret: false,
           variables: [
             { name: GATEWAY_ENV.OPENAI_BASE_URL, value: "https://elsewhere.example.test/v1" },
+            { name: GATEWAY_ENV.ANTHROPIC_BASE_URL, value: "https://claude.example.test" },
           ],
         });
 
@@ -753,6 +754,7 @@ it.layer(SUITE)("a coding agent's sessions on Codex", (it) => {
           [command.env[GATEWAY_ENV.OPENAI_BASE_URL], command.env[RUNNER_ENV.GATEWAY]],
           ["https://app.test/api/sandbox/llm-proxy/openai/v1", RUNNER_GATEWAY.HANDED],
         );
+        assert.equal(command.env[GATEWAY_ENV.ANTHROPIC_BASE_URL], "https://claude.example.test");
         const key = yield* boxGitCredentialKey.pipe(Effect.provide(signing));
         assert.equal(
           llmProxyClaims(Option.getOrThrow(key), token)?.runnerTokenHash,

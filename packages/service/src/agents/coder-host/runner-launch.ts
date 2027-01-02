@@ -311,7 +311,7 @@ export const prepared = <FE, FR>(
       ...launch,
       github: githubMinted,
       env: {
-        ...besideHandedGateway(environment, handed.env),
+        ...besideHandedGateway(environment, credential.env),
         ...handed.env,
         ...credentialEnv([
           ...(handed.credentials ?? []),
