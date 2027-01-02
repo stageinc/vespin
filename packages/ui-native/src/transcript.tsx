@@ -1977,6 +1977,10 @@ function wordPictureOf(
     };
   }
 
+  if (video !== undefined && picture.pictureId === undefined) {
+    return { source: undefined, video: true };
+  }
+
   return {
     source: picture.url ?? saidSource(drawing, picture.pictureId),
     onRetry: picture.pictureId === undefined ? undefined : retryOf(drawing, picture.pictureId),
