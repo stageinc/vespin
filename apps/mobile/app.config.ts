@@ -350,7 +350,6 @@ const LIVE_ACTIVITY: AppExtension = {
   COLORS: {
     Working: "WORKING",
     Attention: "ATTENTION",
-    Complete: "COMPLETE",
     Ground: "GROUND",
     Text: "TEXT",
     TextMuted: "TEXT_MUTED",

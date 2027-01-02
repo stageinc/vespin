@@ -73,26 +73,59 @@ struct ActivityContentView: View {
 
 struct SmallActivity: View {
   static let markSide: CGFloat = 14
+  static let gap: CGFloat = 5
   static let spacing: CGFloat = 3
-  static let managedRoom = 2
-  static let looseRoom = 3
+  static let padding: CGFloat = 8
+  static let mostRows = 3
+  static let fewestRows = 2
 
   let state: AgentsActivityAttributes.ContentState
 
   var body: some View {
-    VStack(alignment: .leading, spacing: Self.spacing) {
-      CountLabel(state: state)
+    ViewThatFits(in: .vertical) {
+      lines(rows: Self.mostRows)
+      lines(rows: Self.fewestRows)
+    }
+    .ink()
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(Self.padding)
+  }
+
+  private func lines(rows: Int) -> some View {
+    let room = state.waiting > 0 ? rows - 1 : rows
+    return VStack(alignment: .leading, spacing: Self.spacing) {
+      LiveHeader(
+        state: state, mark: Self.markSide, column: Self.markSide, gap: Self.gap,
+        font: .subheadline.weight(.semibold))
       if let manager = state.managers?.first {
         SmallManagerLine(manager: manager, total: state.running)
-        let agents = Array((manager.agents ?? []).prefix(Self.managedRoom))
-        SmallAgentLines(agents: agents, more: manager.unlisted ?? max(0, manager.working - agents.count))
+        let agents = Array((manager.agents ?? []).prefix(room - 1))
+        SmallAgentLines(agents: agents, more: manager.hidden(past: agents.count))
       } else {
-        let agents = Array(state.agents.prefix(Self.looseRoom))
+        let agents = Array(state.agents.prefix(room))
         SmallAgentLines(agents: agents, more: max(0, state.running - agents.count))
       }
+      if state.waiting > 0 {
+        SmallNeedsYouLine(waiting: state.waiting)
+      }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(8)
+  }
+}
+
+struct SmallNeedsYouLine: View {
+  let waiting: Int
+
+  var body: some View {
+    HStack(spacing: SmallActivity.gap) {
+      NeedsYouTile(side: SmallActivity.markSide)
+      Text(NeedsYouTile.title).font(.caption.weight(.medium)).lineLimit(1)
+      Spacer(minLength: 2)
+      Text("\(waiting)")
+        .contentTransition(.numericText(value: Double(waiting)))
+        .font(.caption2)
+        .monospacedDigit()
+        .ink(muted: true)
+    }
   }
 }
 
@@ -102,7 +135,7 @@ struct SmallManagerLine: View {
   var side = SmallActivity.markSide
 
   var body: some View {
-    HStack(spacing: 5) {
+    HStack(spacing: SmallActivity.gap) {
       ManagerFaceMark(face: manager.face, size: side).accessibilityHidden(true)
       Text(manager.name).font(.caption.weight(.medium)).lineLimit(1)
       if manager.working != total {
@@ -111,7 +144,7 @@ struct SmallManagerLine: View {
           .contentTransition(.numericText(value: Double(manager.working)))
           .font(.caption2)
           .monospacedDigit()
-          .foregroundStyle(.secondary)
+          .ink(muted: true)
       }
     }
   }
@@ -124,12 +157,12 @@ struct SmallAgentLines: View {
 
   var body: some View {
     ForEach(agents) { agent in
-      HStack(spacing: 5) {
+      HStack(spacing: SmallActivity.gap) {
         AgentTileMark(harness: agent.harness, size: side)
         Text(agent.title).font(.caption).lineLimit(1)
         if agent.id == agents.last?.id && more > 0 {
           Spacer(minLength: 2)
-          Text("+\(more)").font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+          Text("+\(more)").font(.caption2).monospacedDigit().ink(muted: true)
         }
       }
     }
@@ -140,25 +173,12 @@ struct CountLabel: View {
   let state: AgentsActivityAttributes.ContentState
 
   var body: some View {
-    Group {
-      if state.running > 0 {
-        count
-      } else {
-        Label {
-          count
-        } icon: {
-          Image("TaskStatusDone").accessibilityHidden(true)
-        }
-      }
-    }
-    .font(.subheadline.weight(.semibold))
-    .monospacedDigit()
-    .foregroundStyle(state.tone)
-    .lineLimit(1)
-  }
-
-  private var count: some View {
-    Text(state.countText).contentTransition(.numericText(value: Double(state.running)))
+    Text(state.countText)
+      .contentTransition(.numericText(value: Double(state.running)))
+      .font(.subheadline.weight(.semibold))
+      .monospacedDigit()
+      .foregroundStyle(Color("Working"))
+      .lineLimit(1)
   }
 }
 
@@ -368,20 +388,24 @@ enum LiveMetric {
 
 struct LiveHeader: View {
   let state: AgentsActivityAttributes.ContentState
+  var mark = LiveMetric.headerMark
+  var column = LiveMetric.mark
+  var gap = LiveMetric.gap
+  var font = Font.headline
 
   var body: some View {
-    HStack(spacing: LiveMetric.gap) {
+    HStack(spacing: gap) {
       Image("ProductMark")
         .resizable()
         .scaledToFit()
-        .frame(width: LiveMetric.headerMark, height: LiveMetric.headerMark)
-        .frame(width: LiveMetric.mark)
+        .frame(width: mark, height: mark)
+        .frame(width: column)
         .accessibilityHidden(true)
       Text(state.countText)
         .contentTransition(.numericText(value: Double(state.running)))
         .minimumScaleFactor(LiveMetric.countScale)
     }
-    .font(.headline)
+    .font(font)
     .monospacedDigit()
     .foregroundStyle(Color("Text"))
     .lineLimit(1)
@@ -429,7 +453,7 @@ struct LiveRows: View {
         }
       }
       if state.waiting > 0 {
-        LiveRow(trailing: .words("\(state.waiting)"), title: "Needs you") {
+        LiveRow(trailing: .words("\(state.waiting)"), title: NeedsYouTile.title) {
           NeedsYouTile()
         }
         .transition(.opacity)
@@ -440,16 +464,19 @@ struct LiveRows: View {
 }
 
 struct NeedsYouTile: View {
+  static let title = "Needs you"
   static let rounding: CGFloat = 0.28
+
+  var side = LiveMetric.mark
 
   var body: some View {
     ZStack {
-      RoundedRectangle(cornerRadius: LiveMetric.mark * Self.rounding).fill(Color("Well"))
+      RoundedRectangle(cornerRadius: side * Self.rounding).fill(Color("Well"))
       Image("Inbox")
-        .font(.system(size: LiveMetric.mark * AgentTileMark.glyphScale))
+        .font(.system(size: side * AgentTileMark.glyphScale))
         .foregroundStyle(Color("Text"))
     }
-    .frame(width: LiveMetric.mark, height: LiveMetric.mark)
+    .frame(width: side, height: side)
     .accessibilityHidden(true)
   }
 }
@@ -513,14 +540,17 @@ struct SquareLayout: Layout {
 
 extension AgentsActivityAttributes.Manager {
   var workingText: String { "\(working) working" }
+
+  func hidden(past shown: Int) -> Int {
+    guard let unlisted else { return max(0, working - shown) }
+    return unlisted + (agents?.count ?? 0) - shown
+  }
 }
 
 extension AgentsActivityAttributes.ContentState {
   var countText: String { running > 0 ? "\(running) working" : "Done" }
 
   var waitingText: String { "\(waiting) \(waiting == 1 ? "needs" : "need") you" }
-
-  var tone: Color { Color(running > 0 ? "Working" : "Complete") }
 
   static func route(agent id: String) -> URL {
     var components = URLComponents()
