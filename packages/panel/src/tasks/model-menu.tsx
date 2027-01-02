@@ -94,8 +94,8 @@ const FOOT_ROW = {
 
 function FallbackNote({ words }: { words: string }): React.JSX.Element {
   return (
-    <span className="flex gap-ui-6">
-      <span className="flex h-lh flex-none items-center">
+    <span className="flex gap-icon-gap">
+      <span className="flex h-lh w-menu-glyph flex-none items-center justify-center">
         <FallbackDot />
       </span>
       <span>{words}</span>
@@ -125,8 +125,7 @@ function unlistedRow(
       icon: provider === undefined ? undefined : <HarnessMark provider={provider} />,
       section: grouped && provider !== undefined ? harnessNameOf(provider) : undefined,
       terms: provider === undefined ? [] : [provider],
-      detail: <FallbackNote words={note} />,
-      detailUnder: true,
+      below: <FallbackNote words={note} />,
       end: choiceWords(saved, models).detail || undefined,
     },
   ];
@@ -159,8 +158,7 @@ export function modelRows(
       searchOnly,
       ...(noted
         ? {
-            detail: <FallbackNote words={fallback.note} />,
-            detailUnder: true,
+            below: <FallbackNote words={fallback.note} />,
             end: connect ?? detail,
           }
         : { detail, end: connect }),

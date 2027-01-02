@@ -252,7 +252,7 @@ test.each([
     expect(trigger?.textContent).toBe(chip);
     expect(trigger?.querySelectorAll(".bg-attention")).toHaveLength(noted ? 1 : 0);
     const checked = document.body.querySelector('[role="option"][aria-current="true"]');
-    expect(checked?.textContent).toBe(`GPT-6.3 Astra${noted ? menuNote : ""}High`);
+    expect(checked?.textContent).toBe(`GPT-6.3 AstraHigh${noted ? menuNote : ""}`);
 
     const dotted = [...document.body.querySelectorAll('[role="option"]')].filter(
       (row) => row.querySelector(".bg-attention") !== null,
@@ -307,7 +307,7 @@ test("a saved model the plan leaves off the list keeps its checked row and note"
   const rows = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')];
 
   expect(rows.map((row) => [row.textContent, row.getAttribute("aria-current")])).toEqual([
-    ["Gemini 4 NeonNot in your plan. Running on Gemini 4 Hydrogen for now.High", "true"],
+    ["Gemini 4 NeonHighNot in your plan. Running on Gemini 4 Hydrogen for now.", "true"],
     ["Gemini 4 Hydrogen", null],
   ]);
 
