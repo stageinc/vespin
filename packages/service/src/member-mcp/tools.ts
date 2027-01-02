@@ -2260,10 +2260,10 @@ const MEMBER_LIST_AUTOMATIONS_TOOL = memberMcpTool({
   name: MEMBER_MCP_TOOL.LIST_AUTOMATIONS,
   description:
     "List the automations of a workspace the member belongs to that the member may read, " +
-    "newest first: each with its id, name, whether it is on, its trigger, the start of its " +
-    "prompt, the model and effort its runs take, its repositories, where its runs land, its " +
-    "scope, when it is next due, its newest run, and whether the member made it " +
-    "(madeByYourDeveloper). Name an automationId to read that one whole, in whichever of the " +
+    "newest first: each with its id, name, `mention`, its mention link, whether it is on, its " +
+    "trigger, the start of its prompt, the model and effort its runs take, its repositories, " +
+    "where its runs land, its scope, when it is next due, its newest run, and whether the " +
+    "member made it (madeByYourDeveloper). Name an automationId to read that one whole, in whichever of the " +
     "member's workspaces it stands, its prompt in full and its newest runs, each with why it " +
     "was skipped or failed and the agent it started. An automation fires on a schedule, a " +
     "GitHub event, a webhook, or a Sentry event, and starts an agent on its prompt, as its " +

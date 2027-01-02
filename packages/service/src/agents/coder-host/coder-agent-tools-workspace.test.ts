@@ -15,6 +15,7 @@ import { listMemories, WORKSPACE_MEMORIES } from "@repo/database/models/memory-s
 import { claimRuntimeSession } from "@repo/database/models/recorded-session";
 import { writePage } from "@repo/database/models/task-pages";
 import { readTask } from "@repo/database/models/task-store";
+import { workspaceOf } from "@repo/database/models/workspace-store";
 import { agentTable } from "@repo/database/schemas/agent";
 import { memory } from "@repo/database/schemas/memory";
 import { task } from "@repo/database/schemas/task";
@@ -42,6 +43,7 @@ import {
   AUTOMATION_TRIGGER,
 } from "@repo/features/automation-wire";
 import { GITHUB_ACCESS } from "@repo/features/github-repositories-wire";
+import { LINK_ORIGIN } from "@repo/features/link-home";
 import { agentPageOwner, PAGE_SHOWER, taskPageOwner } from "@repo/features/page-wire";
 import { TASK_PRIORITY, TASK_STATUS } from "@repo/features/task-wire";
 import { isWireArray, type WireBoundaryInput } from "@repo/wire";
@@ -163,6 +165,13 @@ test("list_automations, save_automation, and delete_automation keep the automati
   );
   assert.ok(isWireString(automation.id));
   const id = automation.id;
+
+  const step = Option.getOrThrow(
+    await database.run(workspaceOf(agents.caller.userId, workspaceId)),
+  ).slug;
+
+  const mention = `[@Agent audit](${LINK_ORIGIN}/${step}/automation/${id})`;
+  assert.equal(automation.mention, mention);
   assert.equal(automationOf(await call(AGENT_TOOL.SAVE_AUTOMATION, made, "call-make")).id, id);
   assert.deepEqual(countedWith(agents.caller.userId, SERVER_EVENT.AUTOMATION_CREATE), [
     { trigger_kind: "schedule", source: SERVER_AUTOMATION_SOURCE.AGENT },
@@ -172,13 +181,16 @@ test("list_automations, save_automation, and delete_automation keep the automati
   assert.deepEqual(
     listed.automations.map((each) =>
       isRecord(each) && isWireString(each.prompt)
-        ? [each.id, each.prompt.length, each.promptChars]
+        ? [each.id, each.mention, each.prompt.length, each.promptChars]
         : [],
     ),
-    [[id, 301, prompt.trim().length]],
+    [[id, mention, 301, prompt.trim().length]],
   );
   const read = await call(AGENT_TOOL.LIST_AUTOMATIONS, { automationId: id });
-  assert.deepEqual([automationOf(read).prompt, read.runs], [prompt.trim(), []]);
+  assert.deepEqual(
+    [automationOf(read).mention, automationOf(read).prompt, read.runs],
+    [mention, prompt.trim(), []],
+  );
 
   const make = (asked: WireRecord, key: string) =>
     call(AGENT_TOOL.SAVE_AUTOMATION, { ...made, ...asked }, key);

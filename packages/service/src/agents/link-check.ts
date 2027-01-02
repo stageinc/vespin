@@ -40,6 +40,9 @@ const LINK_MISS = {
   AUTOMATION: "no automation of this workspace you can open has that id",
   THREAD: "no thread of this workspace you can open has that id",
   COMMENT: "no comment thread on that task you can open has that id",
+  PATH:
+    "no page of the workspace has that address; its links are /task/<id>, /agent/<id>, " +
+    "/automation/<id>, /person/<id>, and /inbox/<id>",
 } as const;
 
 type LinkMiss = (typeof LINK_MISS)[keyof typeof LINK_MISS];
@@ -227,6 +230,15 @@ function destinationAt(written: string, target: string): number {
   return written.indexOf(target, label === -1 ? 0 : label);
 }
 
+function idUnderNoPage(target: string): boolean {
+  const page = new URL(target);
+  page.search = "";
+  page.hash = "";
+  const [, , , id, ...rest] = page.pathname.replace(/\/$/u, "").split("/");
+
+  return isUuid(id) && rest.length === 0 && readLink(page.href) === undefined;
+}
+
 export const checkedLinks = (
   sender: LinkSender,
   text: string,
@@ -240,15 +252,19 @@ export const checkedLinks = (
     const missed = new Map<string, LinkMiss>();
 
     for (const { target } of links) {
+      if (moved.has(target) || missed.has(target)) continue;
       const written = readLink(target);
-
-      if (moved.has(target) || missed.has(target) || written === undefined) continue;
-
-      const step = written.workspace;
-      const own = ownSteps.get(step) ?? (yield* ownStep(sender, written.workspace));
+      const step = written?.workspace ?? new URL(target).pathname.split("/")[1] ?? "";
+      const own = ownSteps.get(step) ?? (yield* ownStep(sender, step));
       ownSteps.set(step, own);
 
       if (!own) continue;
+
+      if (written === undefined) {
+        if (idUnderNoPage(target)) missed.set(target, LINK_MISS.PATH);
+        continue;
+      }
+
       const read = yield* placeRead(sender, written.workspace, written.place);
 
       if (Result.isFailure(read)) {
