@@ -13,8 +13,8 @@ import { DEVICE_AGENT_LINE_KIND } from "@repo/features/device-agent-wire";
 import { Duration, Effect, Option } from "effect";
 import { afterResponse } from "../http/after-response.js";
 import { AGENT_TAG } from "./agent-sandbox-open.js";
+import { diskSessionLost } from "./coder-host/disk-session.js";
 import { holdingRunner } from "./coder-host/runner-lease.js";
-import { diskSessionLost } from "./coder-host/runner-resume.js";
 import { hostVmSandbox } from "./machine/host-sandbox.js";
 import { runsInSandbox, runsOnHostVm } from "./machine/in-sandbox.js";
 

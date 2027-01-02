@@ -44,8 +44,8 @@ import {
 import { homeOf } from "../sandbox-home.js";
 import { SANDBOX_BOOT_LIMIT } from "../sandbox-use.js";
 import { statelessManagerSandboxesOn } from "../workspace-experiment-on.js";
+import { diskSessionLost } from "./disk-session.js";
 import { holdingRunnerIfFree } from "./runner-lease.js";
-import { diskSessionLost } from "./runner-resume.js";
 import { pausedRunnerRetired, sandboxPutAwayClaimed } from "./runner-sessions.js";
 
 const PUT_AWAY = {

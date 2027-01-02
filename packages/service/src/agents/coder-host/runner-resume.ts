@@ -41,19 +41,6 @@ export const lostSessionMarked = (ctx: RunnerContext, agent: Agent) =>
       yield* markSessionBroken({ userId: ctx.userId, conversationId: agent.conversationId }, own);
   });
 
-export const diskSessionLost = (agent: Pick<Agent, "id" | "userId" | "conversationId">) =>
-  Effect.gen(function* () {
-    const target = { userId: agent.userId, conversationId: agent.conversationId };
-    const routing = yield* readAgentRouting(agent.userId, agent.id);
-
-    const own = Option.getOrUndefined(
-      Option.flatMapNullishOr(routing, (read) => read.nativeSession),
-    );
-
-    if (own === undefined || (yield* holdsSession(target, own))) return;
-    yield* markSessionBroken(target, own);
-  });
-
 const movedSinceSession = (ctx: RunnerContext, agent: Agent) =>
   Effect.gen(function* () {
     const target = { userId: ctx.userId, conversationId: agent.conversationId };
