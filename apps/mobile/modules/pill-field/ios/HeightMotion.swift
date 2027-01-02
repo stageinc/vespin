@@ -75,7 +75,7 @@ final class HeightMotion: NSObject {
 
   private func unbounced(_ speed: CGFloat, over way: CGFloat) -> CGFloat {
     let most = omega * abs(way)
-    return speed * way > 0 ? min(max(speed, -most), most) : speed
+    return speed * way >= 0 ? min(max(speed, -most), most) : speed
   }
 
   private func offset(at time: CFTimeInterval) -> CGFloat {

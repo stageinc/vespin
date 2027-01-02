@@ -207,8 +207,10 @@ final class FieldExpansion: NSObject, UIGestureRecognizerDelegate {
     default:
       guard dragging else { return }
       dragging = false
-      let speed = pan.state == .ended ? -pan.velocity(in: nil).y : 0
-      let landing = (motion.shown ?? start) + speed * flingTime
+      let height = motion.shown ?? start
+      let thrown = pan.state == .ended ? -pan.velocity(in: nil).y : 0
+      let speed = height > full ? min(thrown, 0) : thrown
+      let landing = height + speed * flingTime
       expanded = enabled && landing > (compact + full) / 2
       motion.move(to: expanded ? full : compact, speed: speed)
     }
