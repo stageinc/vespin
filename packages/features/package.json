@@ -226,6 +226,7 @@
     "./github-repository-choice": "./src/github-repository-choice.js",
     "./github-installation-wire": "./src/github-installation-wire.js",
     "./inbox-live": "./src/inbox-live.js",
+    "./inbox-option-media": "./src/inbox-option-media.js",
     "./inbox-wire": "./src/inbox-wire.js",
     "./inbox-writes": "./src/inbox-writes.js",
     "./inbox-write-words": "./src/inbox-write-words.js",
