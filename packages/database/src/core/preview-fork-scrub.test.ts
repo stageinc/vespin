@@ -11,6 +11,8 @@ import {
 import { CUSTOM_MCP_AUTH, CUSTOM_MCP_STATUS } from "@repo/features/custom-mcp-wire";
 import { DEVICE_AGENT_LINE_KIND } from "@repo/features/device-agent-wire";
 import { GITHUB_TOKEN_STATUS } from "@repo/features/github-token-wire";
+import { INTEGRATION_ROW_STATUS } from "@repo/features/integration-row-wire";
+import { INTEGRATION_PROVIDER } from "@repo/features/integration-wire";
 import { PROVIDER_KEY_PROVIDER, PROVIDER_KEY_STATUS } from "@repo/features/provider-key-wire";
 import { PUSH_ENVIRONMENT } from "@repo/features/push-device-wire";
 import { SANDBOX_REQUEST_KIND } from "@repo/features/sandbox-request-wire";
@@ -44,6 +46,7 @@ import { customMcpServer } from "../schemas/custom-mcp-server.js";
 import { device } from "../schemas/device.js";
 import { deviceAgentLine, sandboxRequest } from "../schemas/device-agent.js";
 import { githubPersonalToken } from "../schemas/github-personal-token.js";
+import { integrationConnection } from "../schemas/integration.js";
 import { pushDevice } from "../schemas/push-device.js";
 import { slackConfigToken } from "../schemas/slack-config-token.js";
 import { slackInstallation, slackMember } from "../schemas/slack-installation.js";
@@ -336,6 +339,16 @@ const openClonedSecrets = Effect.gen(function* () {
     toolsListedAt: SEALED_AT,
   });
 
+  yield* db.insert(integrationConnection).values({
+    id: randomUUID(),
+    organizationId,
+    userId,
+    provider: INTEGRATION_PROVIDER.LINEAR,
+    connectSubject: randomUUID(),
+    connectionName: "linear",
+    status: INTEGRATION_ROW_STATUS.CONNECTED,
+  });
+
   yield* db.insert(slackInstallation).values({
     organizationId,
     teamId: "T1",
@@ -418,6 +431,7 @@ const CLEARED_TABLES = {
   githubPersonalToken,
   workspaceEnvironmentVariable,
   customMcpServer,
+  integrationConnection,
   slackConfigToken,
   slackManagerApp,
   deviceAgentLine,

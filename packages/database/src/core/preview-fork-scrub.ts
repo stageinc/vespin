@@ -269,7 +269,7 @@ const scrub = (environment: Environment) =>
       truncate session, verification, jwks,
         oauth_access_token, oauth_refresh_token, oauth_consent,
         account_chatgpt_device_login, github_personal_token, workspace_environment_variable,
-        custom_mcp_server, slack_config_token, slack_manager_app,
+        custom_mcp_server, integration_connection, slack_config_token, slack_manager_app,
         device_agent_line, sandbox_request
     `;
 
