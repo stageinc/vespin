@@ -47,13 +47,16 @@ describe("heldWhile", () => {
     const heights: string[] = [];
     const held = heldWhile();
 
+    expect(held.holding()).toBe(false);
     held.hold(true);
+    expect(held.holding()).toBe(true);
     held.run("bar", () => heights.push("bar 200"));
     held.run("room", () => heights.push("room 210"));
     held.run("bar", () => heights.push("bar 400"));
     expect(heights).toEqual([]);
 
     held.hold(false);
+    expect(held.holding()).toBe(false);
     expect(heights).toEqual(["bar 400", "room 210"]);
 
     held.hold(false);

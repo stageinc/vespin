@@ -20,6 +20,7 @@ export function resolvedDockRoom<Kind>(
 }
 
 export interface HeldWhile {
+  readonly holding: () => boolean;
   readonly hold: (held: boolean) => void;
   readonly run: (key: string, act: () => void) => void;
 }
@@ -29,6 +30,7 @@ export function heldWhile(): HeldWhile {
   const waiting = new Map<string, () => void>();
 
   return {
+    holding: () => holding,
     hold: (held) => {
       holding = held;
 

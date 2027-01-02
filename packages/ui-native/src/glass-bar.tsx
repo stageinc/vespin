@@ -397,15 +397,17 @@ export function GlassDock({ children, bar }: DockProps) {
 
   const [held] = useState(heldWhile);
 
-  const measure = (measured: number) =>
-    held.run("room", () => {
-      KEPT_ROOMS.set(kind, measured);
+  const measure = (measured: number) => {
+    if (!held.holding()) KEPT_ROOMS.set(kind, measured);
+
+    held.run("room", () =>
       setMeasuredRoom((was) =>
         was !== undefined && was.kind === kind && was.room === measured
           ? was
           : { kind, room: measured },
-      );
-    });
+      ),
+    );
+  };
 
   const measureBar = useCallback(
     (height: number) => held.run("bar", () => setBarHeight(height)),
