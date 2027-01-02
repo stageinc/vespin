@@ -18,6 +18,7 @@
     "dev": "vite --configLoader runner",
     "functions:rewrites": "tsx scripts/function-rewrites.ts --write",
     "local-server": "tsx scripts/local-server.ts",
+    "legacy-app-word:backfill": "tsx server/legacy-app-word.ts",
     "message-parts:backfill": "tsx server/message-parts.ts",
     "presence:copy": "tsx server/presence-copy.ts",
     "preview": "vite preview --configLoader runner",
