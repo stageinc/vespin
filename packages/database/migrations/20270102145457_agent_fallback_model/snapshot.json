@@ -1,8 +1,8 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "d4f6c352-6ed5-46ba-b1bb-f3711ba7e826",
-  "prevIds": ["6da9e8e1-fe6d-49cb-98cc-6a60a24cc223"],
+  "id": "2a26ac25-b4cd-44a5-b57e-9044f432a18a",
+  "prevIds": ["fa05de77-a480-4dbf-bb66-3791c48d8dfb"],
   "ddl": [
     {
       "isRlsEnabled": false,
@@ -1179,6 +1179,19 @@
       "generated": null,
       "identity": null,
       "name": "for_agents",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "account_provider_key"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "name": "paused",
       "entityType": "columns",
       "schema": "public",
       "table": "account_provider_key"

@@ -7,6 +7,7 @@ import {
   RUNNER_END,
   RUNNER_ENV,
   RUNNER_EVENT,
+  RUNNER_HARNESS,
 } from "@repo/agent-runner/protocol";
 import { Database } from "@repo/database/core/query";
 import { memberDb } from "@repo/database/core/scoped-db";
@@ -31,6 +32,7 @@ import {
   setPlanOfferedModels,
   setPlanStatus,
   setPlanUsage,
+  setProviderKeyPaused,
   setSubscriptionStopAt,
 } from "@repo/database/models/provider-key-store";
 import { turnOpeningLine } from "@repo/database/models/writer";
@@ -1320,9 +1322,10 @@ it.layer(SUITE)("a manager whose plan leaves its model out", (it) => {
   );
 
   it.effect.each([
-    { status: PROVIDER_KEY_STATUS.VERIFIED, model: "gemini-4-neon", fallback: null },
-    { status: PROVIDER_KEY_STATUS.INVALID, model: "gemini-4-hydrogen", fallback: HYDROGEN },
-  ])("runs on $model where the account's API key is $status", ({ status, model, fallback }) =>
+    { key: "verified", status: PROVIDER_KEY_STATUS.VERIFIED, paused: false, falls: false },
+    { key: "invalid", status: PROVIDER_KEY_STATUS.INVALID, paused: false, falls: true },
+    { key: "paused", status: PROVIDER_KEY_STATUS.VERIFIED, paused: true, falls: true },
+  ])("falls back: $falls, where the account's API key is $key", ({ status, paused, falls }) =>
     Effect.gen(function* () {
       const run = yield* managerOn(FALLBACK.API_KEY);
       const { userId, workspaceId, offering, handed, standing, opened } = run;
@@ -1341,10 +1344,21 @@ it.layer(SUITE)("a manager whose plan leaves its model out", (it) => {
         now,
         subscriptionId: key.id,
       });
+      yield* setProviderKeyPaused(
+        yield* memberDb(userId),
+        workspaceId,
+        spec.keyProvider,
+        PROVIDER_KEY_KIND.API_KEY,
+        paused,
+        key.id,
+      );
       yield* opened;
 
-      assert.deepEqual(yield* handed, { launches: 1, model });
-      assert.equal((yield* standing).fallback, fallback);
+      assert.deepEqual(yield* handed, {
+        launches: 1,
+        model: falls ? "gemini-4-hydrogen" : "gemini-4-neon",
+      });
+      assert.equal((yield* standing).fallback, falls ? HYDROGEN : null);
     }),
   );
 });
@@ -2588,6 +2602,103 @@ it.layer(SUITE)("an account whose only credential is a ChatGPT plan", (it) => {
           [unconnected.has(MODEL_PROVIDER.CURSOR), unconnected.has(MODEL_PROVIDER.OPENAI)],
           [true, false],
         );
+      }),
+  );
+});
+
+it.layer(SUITE)("an account that paused a plan or a key", (it) => {
+  it.effect(
+    "has its turns paid by what it left active, in its order, and is refused as if it kept none once all are paused",
+    () =>
+      Effect.gen(function* () {
+        const userId = `user-${randomUUID()}`;
+        yield* Effect.flatMap(Database, (db) =>
+          db.insert(user).values({ id: userId, name: "Test User", email: `${userId}@app.test` }),
+        );
+        const workspaceId = yield* openWorkspace(userId);
+        const { model, savePlan } = HARNESS[CONVERSATION_RUNTIME.CLAUDE_CODE];
+        const provider = PROVIDER_KEY_PROVIDER.ANTHROPIC;
+        const kind = PROVIDER_KEY_KIND.API_KEY;
+        const secret = "sk-ant-api03-saved-beside-two-plans";
+        yield* savePlan(userId, workspaceId, false);
+        yield* savePlan(userId, workspaceId, true);
+        yield* saveProviderKey({
+          userId,
+          workspaceId,
+          provider,
+          kind,
+          sealed: sealProviderKey(rigKeyRing(), { userId, provider, kind }, Redacted.make(secret)),
+          hint: "sk-ant-…lans",
+          fastAccess: null,
+          now: new Date(0),
+        });
+
+        const saved = [
+          ...(yield* listProviderKeyRows(
+            userId,
+            workspaceId,
+            PROVIDER_KEY_KIND.CLAUDE_SETUP_TOKEN,
+          )),
+          ...(yield* listProviderKeyRows(userId, workspaceId, kind)),
+        ];
+
+        const agent = {
+          id: randomUUID(),
+          organizationId: workspaceId,
+          deviceId: null,
+          machine: AGENT_MACHINE.VERCEL,
+          model,
+        };
+
+        const paying = Effect.gen(function* () {
+          const turn = yield* launchPayerOf(userId, agent, MODEL_PROVIDER.ANTHROPIC);
+
+          const plan = yield* Effect.option(
+            subscriptionStanding(userId, workspaceId, RUNNER_HARNESS.CLAUDE_CODE, undefined),
+          );
+
+          const key = yield* agentApiKeyOf(
+            userId,
+            workspaceId,
+            provider,
+            RIG_ENVIRONMENT,
+            KEY_REACH.CLOUD,
+            undefined,
+            API_KEY_LOOKUP.ACCOUNT_THEN_WORKSPACE,
+          );
+
+          const unconnected = yield* unconnectedProviders(userId, workspaceId);
+
+          return {
+            row: turn.subscriptionId,
+            plan: Option.getOrUndefined(plan)?.id,
+            key: Predicate.hasProperty(key, "key") ? Redacted.value(key.key) : key,
+            connected: !unconnected.has(MODEL_PROVIDER.ANTHROPIC),
+          };
+        }).pipe(
+          Effect.provideService(HostedEnvironment, RIG_ENVIRONMENT),
+          Effect.provide(
+            recordingHttpClient(() => jsonResponse({}, HTTP_STATUS.SERVER_ERROR)).layer,
+          ),
+        );
+
+        const owner = yield* memberDb(userId);
+        const seen = [yield* paying];
+
+        for (const row of saved) {
+          yield* setProviderKeyPaused(owner, workspaceId, provider, row.kind, true, row.id);
+          seen.push(yield* paying);
+        }
+
+        const [first, second, key] = saved.map(({ id }) => id);
+
+        expect(seen).toEqual([
+          { row: first, plan: first, key: secret, connected: true },
+          { row: second, plan: second, key: secret, connected: true },
+          { row: key, plan: undefined, key: secret, connected: true },
+          { row: undefined, plan: undefined, key: undefined, connected: false },
+        ]);
+        assert.equal(new Set([first, second, key]).size, 3);
       }),
   );
 });
