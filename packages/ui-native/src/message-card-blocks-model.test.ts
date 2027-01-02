@@ -70,16 +70,6 @@ test("a message cards a linked message once in a paragraph, and three at most", 
   expect(cards[3]).toEqual(expect.any(String));
 });
 
-test("a card says whether its link was the whole paragraph, so a refused one draws as before", () => {
-  const whole = (words: string) =>
-    messageCardBlocks(
-      markdownBlocks(words, { repository: null, now: 0, zone: "UTC", typed: true }),
-    ).flatMap((block) => (block.kind === MARKDOWN_BLOCK.MESSAGE ? [block.wholeParagraph] : []));
-
-  expect(whole(link("1"))).toEqual([true]);
-  expect(whole(`Before\n${link("1")}\nAfter`)).toEqual([false]);
-});
-
 test("other links and code stay as they are", () => {
   const words = `See https://example.com and \`${address("1")}\``;
   const blocks = markdownBlocks(words, { repository: null, now: 0, zone: "UTC", typed: true });

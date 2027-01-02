@@ -784,7 +784,6 @@ function ChannelSaid({
                           look={MARKDOWN_LOOK.CONVERSATION}
                           typed
                           hugged
-                          linkCards
                           quoteHolder={quoteHolderOf(drawing, item.place.row)}
                           repository={drawing.repository}
                           onOpenLink={drawing.onOpenLink}

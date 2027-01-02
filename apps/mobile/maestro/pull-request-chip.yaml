@@ -103,8 +103,9 @@ env:
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
-- assertVisible: "pull request #126, Merged, Name a role when inviting, 96 added, 12 removed"
-- takeScreenshot: link-cards-catch-up
+- assertVisible: "pull request #126, Merged"
+- assertVisible: "link Post by @relayhq"
+- takeScreenshot: standalone-link-chips-catch-up
 - longPressOn:
     text: ".*sends the invite; withdrawing one is next.*"
     point: "3%, 35%"

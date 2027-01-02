@@ -409,7 +409,6 @@ export function MessageBody({
           look={MARKDOWN_LOOK.CONVERSATION}
           words={text}
           quoteLines
-          linkCards
           quoteHolder={message.quoteHolder}
           repository={drawing.repository}
           githubWords={drawing.githubWords}

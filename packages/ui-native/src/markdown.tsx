@@ -35,7 +35,6 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import { useScaledSize } from "./accessibility.js";
 import { AudioClip } from "./audio-clip.js";
 import {
   NOTHING_OPENS,
@@ -78,8 +77,6 @@ import {
   inlineCodeWords,
 } from "./inline-code-model.js";
 import { KEPT_KIND } from "./keep-model.js";
-import { LinkCard } from "./link-card.js";
-import { linkCardFacts } from "./link-card-model.js";
 import { useLinkStanding } from "./link-standings.js";
 import {
   COLUMN_ALIGN,
@@ -89,7 +86,6 @@ import {
   keptMarkdownBlocks,
   LINK_TARGET,
   type LinkTarget,
-  lineLinkCard,
   lineWords,
   MARKDOWN_BLOCK,
   MARKDOWN_LOOK,
@@ -286,8 +282,6 @@ interface NamedChips {
 
 const NO_NAMED_CHIPS: ReadonlyMap<MarkdownChip, string> = new Map();
 
-const NO_LINK_CARDS: ReadonlyMap<MarkdownBlock, MarkdownChip> = new Map();
-
 interface Drawing {
   readonly colors: BrandColors;
   readonly fontScale: number;
@@ -308,8 +302,6 @@ interface Drawing {
   readonly listDepth?: number | undefined;
   readonly stripBleed?: StripBleed | undefined;
   readonly openMarked: ((id: string) => void) | undefined;
-  readonly linkCards: ReadonlyMap<MarkdownBlock, MarkdownChip>;
-  readonly loneCards: boolean;
   readonly quoteHolder: LinkedMessageKey | undefined;
   readonly selectableId: SelectableId | undefined;
 }
@@ -522,28 +514,6 @@ function MentionChip({
   );
 }
 
-function MentionCard({
-  chip,
-  drawing,
-}: {
-  readonly chip: MarkdownChip;
-  readonly drawing: Drawing;
-}) {
-  const { name, read, heard, onPress, menuKey, menu, lead } = useDrawnChip(chip, drawing);
-  const glyph = useScaledSize(MARK_SIZE.INLINE_GLYPH);
-
-  return (
-    <ContextMenu key={menuKey} {...menu} corner={CARD_SIZE.RADIUS}>
-      <LinkCard
-        mark={lead(glyph)}
-        facts={linkCardFacts(chip, { name, heard }, read)}
-        selectable={drawing.selectableId !== undefined}
-        onOpen={onPress}
-      />
-    </ContextMenu>
-  );
-}
-
 function MessageBlock({
   block,
   drawing,
@@ -552,7 +522,7 @@ function MessageBlock({
   readonly drawing: Drawing;
 }) {
   const { quoteHolder, openLink } = drawing;
-  const { target, alone, wholeParagraph } = block;
+  const { target, alone } = block;
 
   if (quoteHolder === undefined) return null;
 
@@ -562,9 +532,7 @@ function MessageBlock({
       quoteHolder={quoteHolder}
       gapAbove={alone === undefined ? PROSE_SIZE * NESTED_GAP * drawing.fontScale : 0}
       fallback={
-        alone === undefined ? null : drawing.loneCards && wholeParagraph ? (
-          <MentionCard chip={alone} drawing={drawing} />
-        ) : (
+        alone === undefined ? null : (
           <Line runs={[{ kind: MARKDOWN_RUN.CHIP, chip: alone }]} drawing={drawing} />
         )
       }
@@ -580,21 +548,6 @@ function MessageBlock({
       )}
       onOpenLink={openLink}
     />
-  );
-}
-
-function linkCardsOf(
-  blocks: readonly MarkdownBlock[],
-  drawn: boolean,
-): ReadonlyMap<MarkdownBlock, MarkdownChip> {
-  if (!drawn) return NO_LINK_CARDS;
-
-  return new Map(
-    blocks.flatMap((block) => {
-      const chip = block.kind === MARKDOWN_BLOCK.PARAGRAPH ? lineLinkCard(block.runs) : undefined;
-
-      return chip === undefined ? [] : [[block, chip] as const];
-    }),
   );
 }
 
@@ -1723,16 +1676,8 @@ function BlockView({
           onFirstLine={onFirstLine}
         />
       );
-    case MARKDOWN_BLOCK.PARAGRAPH: {
-      const card = drawing.linkCards.get(block);
-
-      return card === undefined ? (
-        <Line runs={block.runs} drawing={drawing} onFirstLine={onFirstLine} after={after} />
-      ) : (
-        <MentionCard chip={card} drawing={drawing} />
-      );
-    }
-
+    case MARKDOWN_BLOCK.PARAGRAPH:
+      return <Line runs={block.runs} drawing={drawing} onFirstLine={onFirstLine} after={after} />;
     case MARKDOWN_BLOCK.MESSAGE:
       return <MessageBlock block={block} drawing={drawing} />;
     case MARKDOWN_BLOCK.LIST:
@@ -1907,7 +1852,6 @@ type MarkdownProps = {
   readonly after?: MarkdownAfter | undefined;
   readonly marked?: readonly MarkedWords[] | undefined;
   readonly onOpenMarked?: ((id: string) => void) | undefined;
-  readonly linkCards?: boolean | undefined;
   readonly quoteHolder?: LinkedMessageKey | undefined;
   readonly quoted?: boolean | undefined;
   readonly hugged?: boolean | undefined;
@@ -1975,7 +1919,6 @@ function MarkdownInWindow({
   after,
   marked,
   onOpenMarked,
-  linkCards = false,
   quoteHolder,
   quoted = false,
   hugged = false,
@@ -2006,8 +1949,6 @@ function MarkdownInWindow({
 
     return quoting ? messageCardBlocks(kept) : kept;
   }, [words, repository, typed, quoteLines, githubWords, diagrams, wordPictures, marked, quoting]);
-
-  const cards = useMemo(() => linkCardsOf(blocks, linkCards), [blocks, linkCards]);
 
   const [named, setNamed] = useState<NamedChips>({ blocks, chips: NO_NAMED_CHIPS });
 
@@ -2049,9 +1990,7 @@ function MarkdownInWindow({
     wordPicture,
     viewPictures,
     openMarked: onOpenMarked,
-    linkCards: cards,
     stripBleed,
-    loneCards: linkCards,
     quoteHolder,
     selectableId: quoted ? undefined : SELECTABLE_ID.WORDS,
   };
@@ -2064,16 +2003,12 @@ function MarkdownInWindow({
 
   const last = blocks.at(-1);
   const holdsQuote = blocks.some(({ kind }) => kind === MARKDOWN_BLOCK.MESSAGE);
-  const runsOn = last?.kind === MARKDOWN_BLOCK.PARAGRAPH && !cards.has(last);
+  const runsOn = last?.kind === MARKDOWN_BLOCK.PARAGRAPH;
 
   return (
     <PictureSetProvider>
       <View
-        style={
-          holdsQuote || (hugged && (cards.size > 0 || !onlyWords(blocks)))
-            ? { width: known }
-            : undefined
-        }
+        style={holdsQuote || (hugged && !onlyWords(blocks)) ? { width: known } : undefined}
         onLayout={hugged && known !== undefined ? undefined : measure}
       >
         {diagrams ? (

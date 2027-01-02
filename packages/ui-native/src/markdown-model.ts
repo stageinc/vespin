@@ -10,7 +10,6 @@ import {
 import { dateChipText, readerZone } from "@repo/features/date-mention";
 import { type Draft, draftKindOf, readDraft } from "@repo/features/draft-text";
 import {
-  ENTITY_KIND,
   type Entity,
   type EntityKind,
   entityOfDestination,
@@ -208,7 +207,6 @@ export type MarkdownBlock =
       readonly kind: typeof MARKDOWN_BLOCK.MESSAGE;
       readonly target: string;
       readonly alone: MarkdownChip | undefined;
-      readonly wholeParagraph: boolean;
     }
   | {
       readonly kind: typeof MARKDOWN_BLOCK.LIST;
@@ -1287,41 +1285,6 @@ function needsHearing(run: MarkdownRun): boolean {
     run.kind === MARKDOWN_RUN.PICTURE ||
     run.kind === MARKDOWN_RUN.CODE
   );
-}
-
-const LINK_CARD_KINDS: ReadonlySet<EntityKind> = new Set([
-  ENTITY_KIND.PLAN,
-  ENTITY_KIND.SECTION,
-  ENTITY_KIND.VERSION,
-  ENTITY_KIND.COMMENT,
-  ENTITY_KIND.PAGE,
-  ENTITY_KIND.AGENT,
-  ENTITY_KIND.WORKER,
-  ENTITY_KIND.CHANGES,
-  ENTITY_KIND.PULL_REQUEST,
-  ENTITY_KIND.PULL_REQUEST_THREAD,
-  ENTITY_KIND.ISSUE,
-  ENTITY_KIND.LINK,
-  ENTITY_KIND.MESSAGE,
-  ENTITY_KIND.INBOX_ITEM,
-  ENTITY_KIND.AUTOMATION,
-  ENTITY_KIND.AUTOMATION_RUN,
-  ENTITY_KIND.REPOSITORY,
-]);
-
-function blankRun(run: MarkdownRun): boolean {
-  return run.kind === MARKDOWN_RUN.WORDS && run.text.trim() === "";
-}
-
-export function lineLinkCard(runs: readonly MarkdownRun[]): MarkdownChip | undefined {
-  const shown = runs.filter((run) => !blankRun(run));
-  const [only] = shown;
-
-  if (shown.length !== 1 || only?.kind !== MARKDOWN_RUN.CHIP) return undefined;
-
-  return LINK_CARD_KINDS.has(only.chip.entity) && only.chip.target.kind !== LINK_TARGET.NONE
-    ? only.chip
-    : undefined;
 }
 
 export function heardLine(
