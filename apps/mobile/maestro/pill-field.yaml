@@ -29,6 +29,21 @@ tags: [composer, descriptions]
 - takeScreenshot: pill-field-picked
 - runFlow: subflows/lower-keyboard.yaml
 - takeScreenshot: pill-field-written
+- tapOn: "Clear"
+- tapOn:
+    id: "pill-field"
+- inputText: "Ask"
+- pressKey: Enter
+- inputText: "Next"
+- tapOn:
+    id: "pill-field"
+    point: "90%,25%"
+- inputText: " @De"
+- tapOn: "Mention Dean for @De"
+- inputText: "ok"
+- assertVisible: "(?s).*Ask \\[@Dean Stratakos\\]\\(https://vespin.dev/stage/person/u-dean\\) ok\\nNext.*"
+- takeScreenshot: pill-field-line-end
+- runFlow: subflows/lower-keyboard.yaml
 - runFlow:
     file: subflows/page-edge-scroll.yaml
     env:
@@ -73,12 +88,13 @@ tags: [composer, descriptions]
     id: "document-field"
 - inputText: "Ask @De"
 - tapOn: "Mention Dean in the description for @De"
+- inputText: ", now"
 - takeScreenshot: document-field-mention
 - runFlow:
     file: subflows/page-edge-scroll.yaml
     env:
-      ELEMENT: "(?s).*Ask \\[@Dean Stratakos\\]\\(https://vespin.dev/stage/person/u-dean\\).*"
-- assertVisible: "(?s).*Ask \\[@Dean Stratakos\\]\\(https://vespin.dev/stage/person/u-dean\\).*"
+      ELEMENT: "(?s).*Ask \\[@Dean Stratakos\\]\\(https://vespin.dev/stage/person/u-dean\\), now.*"
+- assertVisible: "(?s).*Ask \\[@Dean Stratakos\\]\\(https://vespin.dev/stage/person/u-dean\\), now.*"
 - runFlow:
     file: subflows/page-edge-scroll.yaml
     env:
