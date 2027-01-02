@@ -12,6 +12,7 @@ import { CUSTOM_MCP_AUTH, CUSTOM_MCP_STATUS } from "@repo/features/custom-mcp-wi
 import { DEVICE_AGENT_LINE_KIND } from "@repo/features/device-agent-wire";
 import { GITHUB_TOKEN_STATUS } from "@repo/features/github-token-wire";
 import { PROVIDER_KEY_PROVIDER, PROVIDER_KEY_STATUS } from "@repo/features/provider-key-wire";
+import { PUSH_ENVIRONMENT } from "@repo/features/push-device-wire";
 import { SANDBOX_REQUEST_KIND } from "@repo/features/sandbox-request-wire";
 import { TURN_STATUS, TURN_UNFINISHED } from "@repo/wire";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
@@ -40,8 +41,10 @@ import {
 import { automation, automationRun } from "../schemas/automation.js";
 import { claudeSessionBlob, claudeSessionSegment } from "../schemas/claude-session-segment.js";
 import { customMcpServer } from "../schemas/custom-mcp-server.js";
+import { device } from "../schemas/device.js";
 import { deviceAgentLine, sandboxRequest } from "../schemas/device-agent.js";
 import { githubPersonalToken } from "../schemas/github-personal-token.js";
+import { pushDevice } from "../schemas/push-device.js";
 import { slackConfigToken } from "../schemas/slack-config-token.js";
 import { slackInstallation, slackMember } from "../schemas/slack-installation.js";
 import { slackManagerApp } from "../schemas/slack-manager-app.js";
@@ -295,7 +298,7 @@ const openClonedSecrets = Effect.gen(function* () {
   });
   yield* db
     .update(agentTable)
-    .set({ subscriptionId: providerKeyId })
+    .set({ subscriptionId: providerKeyId, runnerTokenHash: SEALED })
     .where(eq(agentTable.id, agentId));
   yield* db.insert(accountChatGptDeviceLogin).values({
     loginId: randomUUID(),
@@ -391,8 +394,16 @@ const openClonedSecrets = Effect.gen(function* () {
     kind: SANDBOX_REQUEST_KIND.GET,
     sealedArgs: SEALED,
   });
+  yield* db.update(device).set({ secretHash: SEALED }).where(eq(device.id, deviceId));
+  yield* db.insert(pushDevice).values({
+    userId,
+    token: SEALED,
+    environment: PUSH_ENVIRONMENT.PRODUCTION,
+    bundleId: "app.test",
+    lastSeenAt: SEALED_AT,
+  });
 
-  return { userId, organizationId, agentId };
+  return { userId, organizationId, agentId, deviceId };
 });
 
 const CLEARED_TABLES = {
@@ -411,6 +422,7 @@ const CLEARED_TABLES = {
   slackManagerApp,
   deviceAgentLine,
   sandboxRequest,
+  pushDevice,
 };
 
 const clearedTableCounts = Effect.gen(function* () {
@@ -582,7 +594,7 @@ it.layer(getTestDB())("the secrets a forked Preview database copied", (it) => {
   it.effect("are cleared, and the accounts, workspaces, and agents they belong to stay", () =>
     Effect.gen(function* () {
       const db = yield* Database;
-      const { userId, organizationId, agentId } = yield* openClonedSecrets;
+      const { userId, organizationId, agentId, deviceId } = yield* openClonedSecrets;
 
       expect(yield* clearedTableCounts).toEqual(everyTableAt(1));
 
@@ -603,7 +615,12 @@ it.layer(getTestDB())("the secrets a forked Preview database copied", (it) => {
 
       expect(yield* db.$count(user, eq(user.id, userId))).toBe(1);
       expect(yield* db.$count(organization, eq(organization.id, organizationId))).toBe(1);
-      expect(yield* db.$count(agentTable, eq(agentTable.id, agentId))).toBe(1);
+      expect(yield* db.select().from(agentTable).where(eq(agentTable.id, agentId))).toMatchObject([
+        { runnerTokenHash: null },
+      ]);
+      expect(yield* db.select().from(device).where(eq(device.id, deviceId))).toMatchObject([
+        { secretHash: null },
+      ]);
     }),
   );
 });

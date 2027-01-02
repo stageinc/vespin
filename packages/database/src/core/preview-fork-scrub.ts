@@ -275,6 +275,8 @@ const scrub = (environment: Environment) =>
 
     yield* sql`delete from account_provider_key`;
 
+    yield* sql`delete from push_device`;
+
     yield* sql`update account set access_token = null, refresh_token = null, id_token = null`;
 
     yield* sql`
@@ -284,6 +286,10 @@ const scrub = (environment: Environment) =>
     `;
 
     yield* sql`update slack_member set sealed_user_token = null, user_scopes = null`;
+
+    yield* sql`update device set secret_hash = null where secret_hash is not null`;
+
+    yield* sql`update agent set runner_token_hash = null where runner_token_hash is not null`;
 
     return {
       outcome: PREVIEW_FORK_SCRUB_OUTCOME.SCRUBBED,
