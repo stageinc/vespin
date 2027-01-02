@@ -180,7 +180,8 @@ env:
     end: "50%, 92%"
     duration: 600
 - tapOn: "Stop"
-- assertVisible: "Stopping"
+- assertVisible: "Queue paused because you stopped the agent"
+- assertNotVisible: "Stop"
 - waitForAnimationToEnd:
     timeout: 5000
-- takeScreenshot: compose-stopping
+- takeScreenshot: compose-stopped

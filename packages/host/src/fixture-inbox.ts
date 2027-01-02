@@ -6617,6 +6617,9 @@ export function agentChangeOf(
       return { agentId, change: { archived } };
     }
 
+    case ACT_KIND.AGENTS_STOP:
+      return { agentId: act.payload.agentId, change: { status: AGENT_STATUS.CANCELED } };
+
     case ACT_KIND.AGENTS_MAKE_PRIVATE:
       return { agentId: act.payload.agentId, change: { isPrivate: true } };
 
