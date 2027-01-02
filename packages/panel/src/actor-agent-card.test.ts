@@ -98,16 +98,13 @@ test("an agent named in the app window opens its hover card", async () => {
     name: "Dana Reyes",
   });
 
-  handState(
-    {},
-    {
-      account,
-      tasks: LISTED,
-      ...stagedChatReads({
-        chats: { [MANAGER.id]: { rows: { messages: [MESSAGE] }, kept: true } },
-      }),
-    },
-  );
+  handState({
+    account,
+    tasks: LISTED,
+    ...stagedChatReads({
+      chats: { [MANAGER.id]: { rows: { messages: [MESSAGE] }, kept: true } },
+    }),
+  });
 
   const visit = await drawAppWindow();
   await visit(`/${ACME.slug}/agent/${MANAGER.id}`);

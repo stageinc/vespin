@@ -124,7 +124,7 @@ const CODER_CLOSED_ID = "coder-closed";
 const UNREADABLE_URL = `https://vespin.dev/stage/agent/${SOURCE_ID}/message/${UNREADABLE_ID}`;
 
 async function openAsk(text: string, chat: Chat = MANAGER_CHAT): Promise<OpenAsk> {
-  handState({});
+  handState();
   fakeActPort({
     [ACT_KIND.AGENTS_MESSAGE_PREVIEW]: ({ messageId }) =>
       Promise.resolve(

@@ -190,7 +190,7 @@ export function AdminPage({
           frame={PAGE_FRAME.TOOLBAR}
           label={placed.title}
           toolbar={toolbar}
-          filters={placed.sections}
+          tabs={placed.sections}
           subject={subject}
           state={COLLECTION_STATE.READY}
           loadingLabel={loadingWords(title)}
@@ -233,16 +233,8 @@ export function AdminCollectionPage({
         frame={PAGE_FRAME.TOOLBAR}
         label={placed?.title ?? title}
         toolbar={<AdminToolbar title={title} note={note} back={undefined} controls={controls} />}
-        filters={
-          placed === undefined ? (
-            filters
-          ) : (
-            <>
-              {placed.sections}
-              {filters}
-            </>
-          )
-        }
+        tabs={placed?.sections}
+        filters={filters}
         state={state}
         loadingLabel={loadingLabel}
         skeleton={skeleton}

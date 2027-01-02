@@ -57,18 +57,15 @@ test("refreshes a custom MCP server from Sign in to connected when the window re
     [ACT_KIND.CUSTOM_MCP_SERVERS_READ]: () => Promise.resolve(standing),
   });
 
-  handState(
-    {},
-    {
-      account: {
-        status: ACCOUNT_STATUS.SIGNED_IN,
-        id: "user-1",
-        email: "dean@example.com",
-        name: "Dean",
-        provider: ACCOUNT_PROVIDER.GITHUB,
-      },
+  handState({
+    account: {
+      status: ACCOUNT_STATUS.SIGNED_IN,
+      id: "user-1",
+      email: "dean@example.com",
+      name: "Dean",
+      provider: ACCOUNT_PROVIDER.GITHUB,
     },
-  );
+  });
 
   const container = document.createElement("div");
   document.body.append(container);

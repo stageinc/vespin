@@ -41,12 +41,8 @@ tester.run("import-boundary", importBoundaryRule, {
       filename: at("apps/web/src/app/web-host.ts"),
     },
     {
-      code: 'import { useContext } from "react";',
-      filename: at("packages/sync/src/operation-hooks.ts"),
-    },
-    {
-      code: 'import { operationCall } from "@repo/wire/operation";',
-      filename: at("packages/sync/src/operations.ts"),
+      code: 'import { operationClient } from "@repo/wire/operation";',
+      filename: at("packages/sync/src/pool.ts"),
     },
     {
       code: 'import { useContext } from "react";',
@@ -80,11 +76,7 @@ tester.run("import-boundary", importBoundaryRule, {
       'import { ENTITY_KIND } from "@repo/features/entity-kind";',
       "packages/sync/src/pool.ts",
     ),
-    crossed('import { useContext } from "react";', "packages/sync/src/operations.ts"),
-    crossed(
-      'import { createRoot } from "react-dom/client";',
-      "packages/sync/src/operation-hooks.ts",
-    ),
+    crossed('import { useContext } from "react";', "packages/sync/src/pool.ts"),
     ambient("const now = Date.now();", "packages/host/src/compose-host.ts"),
     ambient("const root = process.cwd();", "packages/host/src/compose-host.ts"),
     ambient("const home = process.env.HOME;", "packages/host/src/compose-host.ts"),

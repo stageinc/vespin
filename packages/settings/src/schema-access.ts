@@ -1,7 +1,6 @@
 import type { ProductSettingValue } from "@repo/features/analytics";
 import { isRecord, isWireString, type UnparsedWireValue } from "@repo/wire";
 import type { AppSettingId, DescribedSetting } from "@repo/wire/app-settings";
-import type { ExperimentChoices } from "./experiments.js";
 import { APP_SETTING_SCHEMA } from "./schema.js";
 import type {
   AppSettingReader,
@@ -267,7 +266,7 @@ export function settingIdVisible(id: string, view: SettingsVisibility): boolean 
 }
 
 export interface SettingsRowsInput extends SettingsVisibility {
-  settings: Pick<StoredAppSettings, AppSettingField> & { experiments: ExperimentChoices };
+  settings: Pick<StoredAppSettings, AppSettingField>;
 }
 
 interface SchemaSettingRow {

@@ -46,8 +46,8 @@ async function openedOver(
   answer: Promise<ChatCreatingCallAnswerView>,
   editedAt: number | null = null,
 ): Promise<void> {
-  const settings = stateWith({}, {}).settings ?? assert.fail("the idle document has settings");
-  handState({}, { settings: { ...settings, stored: { ...settings.stored, developerMode: true } } });
+  const settings = stateWith().settings ?? assert.fail("the idle document has settings");
+  handState({ settings: { ...settings, stored: { ...settings.stored, developerMode: true } } });
   fakeActPort({
     ...fakeActPortCalls(),
     [ACT_KIND.AGENTS_CHAT_SENT]: () => answer,

@@ -1,3 +1,13 @@
+export {
+  ASYNC_ACTION_STAGE,
+  type AsyncAction,
+  type AsyncActionAct,
+  type AsyncActionStage,
+  type AsyncActionState,
+  rejectionWords,
+  useAsyncAction,
+} from "@repo/react-hooks/use-async-action";
+
 export { useAnnounced, useReduceTransparency } from "./accessibility.js";
 
 export {
@@ -173,8 +183,6 @@ export {
   type ComposerPills,
   type ComposerSaving,
   type ComposerSendAs,
-  DICTATION_PHASE,
-  type DictationPhase,
 } from "./composer.js";
 
 export { useComposerField } from "./composer-field.js";
@@ -205,6 +213,8 @@ export {
   type ThreadComment,
   ThreadRow,
 } from "./conversation-rows.js";
+
+export { DICTATION_PHASE, type DictationPhase } from "./dictation-model.js";
 
 export { combinedDictationWords } from "./dictation-wave-model.js";
 
@@ -326,6 +336,8 @@ export {
 export { changeSignal, type HeldValue, heldValue, useHeldValue } from "./held-value.js";
 
 export { type HomeTileShown, HomeTiles } from "./home-tiles.js";
+
+export { type HomeUsageShown, HomeUsageStrip } from "./home-usage-strip.js";
 
 export { HostedCard, HostedPage } from "./hosted-views.js";
 
@@ -708,6 +720,7 @@ export {
   CodeRow,
   type ConnectionLine,
   ConnectionRow,
+  type ConnectionToggle,
   CopyRow,
   FORM_SPACING,
   FollowerRow,
@@ -968,15 +981,7 @@ export type { UndeliveredLine } from "./undelivered-menu-model.js";
 
 export { ContextRows, ModelCostRow } from "./usage-rows.js";
 
-export {
-  ASYNC_ACTION_STAGE,
-  type AsyncAction,
-  type AsyncActionAct,
-  type AsyncActionStage,
-  type AsyncActionState,
-  rejectionWords,
-  useAsyncAction,
-} from "./use-async-action.js";
+export { usageStripLines } from "./usage-strip-model.js";
 
 export { useSideRail } from "./use-side-rail.js";
 

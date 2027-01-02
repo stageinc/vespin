@@ -11,6 +11,7 @@ import {
   PaneBar,
   PaneBarActions,
   type PaneBarMenu,
+  TabBar,
   TerminalIcon,
   Tooltip,
 } from "@repo/ui";
@@ -30,6 +31,11 @@ const PAGE_MENU: PaneBarMenu = {
     ],
   ],
 };
+
+const VIEWS = [
+  { value: "list", label: "List" },
+  { value: "runs", label: "Runs", count: "2" },
+] as const;
 
 const FILE_MENU: PaneBarMenu = {
   thing: "File",
@@ -111,6 +117,9 @@ function PaneBars(): React.JSX.Element {
             menu={PAGE_MENU}
           />
         </div>
+      </CatalogSection>
+      <CatalogSection id="pane-bar-tabs" title="A page's tabs, the chosen one on the bar's rule">
+        <TabBar label="Views" items={VIEWS} value="list" actions={<ViewSource />} onChange={stay} />
       </CatalogSection>
       <CatalogSection id="pane-bar-actions" title="Actions and ⋯ drawn in another bar's row">
         <PaneBarActions actions={<ViewSource />} menu={PAGE_MENU} />

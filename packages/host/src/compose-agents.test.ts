@@ -3059,7 +3059,9 @@ it.effect(
         kept: ephemeral(NOT_KEPT.PENDING),
       });
 
-      yield* rows.answer([{ ...agentListRow(TASK_ID, 1_000), id: AGENT_ID }]);
+      yield* rows.answer([
+        { ...agentListRow(TASK_ID, 1_000), id: AGENT_ID, fallbackModel: "openai/gpt-5.4" },
+      ]);
 
       const choice = {
         model: "openai/gpt-5.5",
@@ -3084,8 +3086,13 @@ it.effect(
       const row = pool.row(AGENT_KIND, AGENT_ID);
 
       assert.deepEqual(
-        { failed: "failure" in answered, model: row?.model, effort: row?.effort },
-        { failed: false, model: choice.model, effort: choice.effort },
+        {
+          failed: "failure" in answered,
+          model: row?.model,
+          effort: row?.effort,
+          fallbackModel: row?.fallbackModel,
+        },
+        { failed: false, model: choice.model, effort: choice.effort, fallbackModel: null },
       );
     }),
 );
@@ -4075,6 +4082,32 @@ it.effect(
       yield* nextPoll;
       expect(told()).toEqual([1, 1, 2]);
     }),
+);
+
+it.effect(
+  "a launch the service never answers names the tasks the kept account inbox stands on",
+  () =>
+    Effect.gen(function* () {
+      const stateRoot = yield* temporaryDirectoryScoped("compose-agents-account-inbox-");
+      const before = yield* olderLaunch(stateRoot);
+      before.sealAccount(LIVE_ANSWERED);
+      before.live.account.set({
+        items: [],
+        taskless: [],
+        tasks: [{ taskId: TASK_ID, items: 1, updatedAt: 1 }],
+        automations: [],
+        failedRuns: [],
+      });
+      yield* Effect.scoped(Effect.andThen(before.accountInboxFollow, settled));
+      yield* before.quit;
+
+      const after = yield* olderLaunch(stateRoot);
+      after.sealAccount(undefined);
+      yield* after.accountInboxFollow;
+      yield* settled;
+      assert.deepEqual(after.keptNamed, [[TASK_ID]]);
+      yield* after.quit;
+    }).pipe(Effect.provide(localPlatform)),
 );
 
 it.effect("a reply in the thread of a send still in flight reaches the service after it", () =>

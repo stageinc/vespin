@@ -31,7 +31,6 @@ import {
   type TasksWorkspaceMemberRemoveParams,
   type TasksWorkspaceMemberRoleParams,
   type TasksWorkspaceMembersAnswer,
-  type TasksWorkspacePullRequestFooterSetParams,
   type TasksWorkspaceRenameParams,
   type TasksWorkspaceSentryAnswer,
   type TasksWorkspaceSlackBotAnswer,
@@ -40,10 +39,6 @@ import {
   type TasksWorkspaceTokenRepositoriesSetParams,
 } from "@repo/features/tasks-view";
 import { WORKSPACE_ENVIRONMENT_READ } from "@repo/features/workspace-environment-live";
-import type {
-  WorkspaceEnvironmentAnswer,
-  WorkspaceVariablesSaveRequest,
-} from "@repo/features/workspace-environment-wire";
 import { WORKSPACE_INTEGRATIONS_READ } from "@repo/features/workspace-integrations-live";
 import type { WorkspaceInvitation } from "@repo/features/workspace-invitation-wire";
 import {
@@ -68,6 +63,10 @@ import {
 } from "@repo/features/workspace-wire";
 import { GATEWAY_EVENT, GATEWAY_METHOD } from "@repo/gateway";
 import { declaredWrite, type EntityPool, keptOf } from "@repo/sync";
+import type {
+  WorkspaceEnvironmentAnswer,
+  WorkspaceVariablesSaveRequest,
+} from "@repo/wire/workspace-environment";
 import {
   Clock,
   Duration,
@@ -180,7 +179,6 @@ export interface WorkspacesClient {
     | "create"
     | "rename"
     | "setSlug"
-    | "setPullRequestFooter"
     | "setPhoto"
     | "githubConnect"
     | "githubDisconnect"
@@ -928,7 +926,6 @@ function workspaceRowActs(
   | "WORKSPACE_CREATE"
   | "WORKSPACE_RENAME"
   | "WORKSPACE_SLUG_SET"
-  | "WORKSPACE_PULL_REQUEST_FOOTER_SET"
   | "WORKSPACE_PHOTO_SET"
   | "WORKSPACE_TRANSFER"
   | "WORKSPACE_LEAVE"
@@ -963,19 +960,6 @@ function workspaceRowActs(
     unsent: WORKSPACE_UNANSWERED,
   });
 
-  const workspaceFooterSet = workspaceWrite<
-    TasksWorkspacePullRequestFooterSetParams & AskedOver,
-    TasksWorkspaceAnswer
-  >({
-    workspaceId: ({ workspaceId }) => workspaceId,
-    change:
-      ({ on }) =>
-      (row) => ({ ...row, pullRequestFooter: on }),
-    send: ({ workspaceId, on }) =>
-      workspaceWritten(reach, client.workspaces.setPullRequestFooter(workspaceId, on)),
-    unsent: WORKSPACE_UNANSWERED,
-  });
-
   return {
     WORKSPACE_CREATE: ({ name }) => workspaceAsked(reach, client.workspaces.create(name)),
     WORKSPACE_RENAME: declaredWrite(dependencies.pool, workspaceRenamed, {
@@ -986,11 +970,6 @@ function workspaceRowActs(
     WORKSPACE_SLUG_SET: declaredWrite(dependencies.pool, workspaceSlugSet, {
       read: (slugSet: TasksWorkspaceSlugSetParams) =>
         Effect.succeed({ ...slugSet, rows: list.rows() }),
-      answered: workspaceAnswered("workspace"),
-    }),
-    WORKSPACE_PULL_REQUEST_FOOTER_SET: declaredWrite(dependencies.pool, workspaceFooterSet, {
-      read: (set: TasksWorkspacePullRequestFooterSetParams) =>
-        Effect.succeed({ ...set, rows: list.rows() }),
       answered: workspaceAnswered("workspace"),
     }),
     WORKSPACE_PHOTO_SET: ({ workspaceId, photo }) =>

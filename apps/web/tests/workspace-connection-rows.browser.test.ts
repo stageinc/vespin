@@ -13,7 +13,7 @@ import { expect, onTestFinished, test } from "vitest";
 Object.assign(document.documentElement.dataset, { uiProfile: "web", uiDensity: "compact" });
 
 test("GitHub's Connect stays on its name's line on a narrow phone", () => {
-  handState({}, { [LIVE_READ.WORKSPACE_INTEGRATIONS]: {} });
+  handState({ [LIVE_READ.WORKSPACE_INTEGRATIONS]: {} });
   const card = document.body.appendChild(document.createElement("div"));
   card.style.width = "272px";
   const root = createRoot(card);

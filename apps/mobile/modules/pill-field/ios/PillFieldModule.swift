@@ -165,10 +165,12 @@ public final class PillFieldModule: Module {
   }
 }
 
-private let defaultMaxLines = 6
+private let defaultMaxLines = 5
 
 private let space: unichar = 0x20
 private let lineBreak: unichar = 0x0A
+
+private let takesTheSpace: Set<String> = [".", ",", ";", ":", "!", "?", ")", "]", "}", "\u{2026}", "'", "\u{2019}", "\u{201D}"]
 
 private let heightStep: CGFloat = 0.5
 
@@ -216,7 +218,9 @@ struct BareHighlightRecord: Record {
 struct Word {
   let start: Int
   let text: String
+}
 
+extension Word {
   init(_ record: WordRecord) {
     start = record.start
     text = record.text
@@ -898,6 +902,8 @@ final class PillFieldView: ExpoView, UITextViewDelegate {
 
   private var quiet = false
 
+  private var laidSpace: Int?
+
   private var bareHighlightRange: NSRange?
 
   private var bareOfferData: BareOfferData?
@@ -1035,6 +1041,7 @@ final class PillFieldView: ExpoView, UITextViewDelegate {
     }
     textView.typingAttributes = baseAttributes()
     changed()
+    laidSpace = spaced ? nil : textView.selectedRange.location - 1
   }
 
   func rewriteWord(_ text: String, over word: Word?) {
@@ -1103,8 +1110,18 @@ final class PillFieldView: ExpoView, UITextViewDelegate {
   }
 
   func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
+    if !quiet, typedAtLaidSpace(text, in: range) { return false }
     keying = !quiet && (range.length > 0 || !text.isEmpty)
     keyTimed = false
+    return true
+  }
+
+  private func typedAtLaidSpace(_ text: String, in range: NSRange) -> Bool {
+    guard let at = laidSpace, range == NSRange(location: at + 1, length: 0), text == " " || takesTheSpace.contains(text),
+      (textView.textStorage.string as NSString).character(at: at) == space
+    else { return false }
+    laidSpace = nil
+    if text != " " { rewriteWord(text, over: Word(start: at, text: " ")) }
     return true
   }
 
@@ -1118,6 +1135,7 @@ final class PillFieldView: ExpoView, UITextViewDelegate {
   }
 
   func textViewDidChangeSelection(_ textView: UITextView) {
+    if let at = laidSpace, textView.selectedRange != NSRange(location: at + 1, length: 0) { laidSpace = nil }
     guard !quiet, !keying else { return }
     tell(textChanged: false)
   }
@@ -1750,8 +1768,10 @@ final class PillFieldView: ExpoView, UITextViewDelegate {
     super.layoutSubviews()
     let width = bounds.width
     guard width > 0 else { return }
-    let line = ceil(bodyFont().lineHeight)
-    let most = line * CGFloat(maxLines)
+    let font = bodyFont()
+    let line = ceil(font.lineHeight)
+    let spacedLine = font.lineHeight + font.leading
+    let most = ceil(spacedLine * CGFloat(maxLines))
     let length = textView.textStorage.length
 
     if textView.isScrollEnabled, let measured, measured.width == width, length >= measured.minLength {
@@ -1769,7 +1789,7 @@ final class PillFieldView: ExpoView, UITextViewDelegate {
     let height = max(line, min(natural, most))
     let scrolls = natural > most
     if scrolls {
-      let excessLines = Int(floor((natural - most) / max(line, 1)))
+      let excessLines = Int(floor((natural - most) / max(spacedLine, 1)))
       let safeMin = max(1, length - excessLines)
       let kept = measured?.width == width ? min(measured!.minLength, safeMin) : safeMin
       measured = (kept, width)

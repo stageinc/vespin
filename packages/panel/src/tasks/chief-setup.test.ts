@@ -43,7 +43,7 @@ import { ManagerPagesHeld } from "../desktop/manager-page-held.js";
 import { installShownFailureReporter } from "../failure-report.js";
 import { RoutedExitsProvider } from "../places/routed-exits.js";
 import { FAKE_ANSWER, fakeActs } from "../testing/app-bridge.js";
-import { handState, signedInAs, writeExperiments } from "../testing/app-state.js";
+import { handState, signedInAs, writeStateWith } from "../testing/app-state.js";
 import {
   editorBundleLanded,
   installEditorLayout,
@@ -138,7 +138,7 @@ const PAST_REPORT_LAPSE_MS = 60 * 60 * 1000;
 
 async function openChief(
   asks: readonly InboxItem[] = [],
-  patch: Parameters<typeof handState>[1] = {},
+  patch: Parameters<typeof handState>[0] = {},
 ) {
   const sent: string[] = [];
 
@@ -154,16 +154,13 @@ async function openChief(
     { messages: [], cursor: "1:0", status: AGENT_STATUS.COMPLETED, title: null },
   ]);
 
-  handState(
-    {},
-    {
-      tasks: { ...IDLE_TASKS_VIEW, taskAgents: [CHIEF] },
-      ...patch,
-      ...stagedChatReads({
-        chats: { [CHIEF.id]: { rows: { messages: [SAID], before: 1, asks } } },
-      }),
-    },
-  );
+  handState({
+    tasks: { ...IDLE_TASKS_VIEW, taskAgents: [CHIEF] },
+    ...patch,
+    ...stagedChatReads({
+      chats: { [CHIEF.id]: { rows: { messages: [SAID], before: 1, asks } } },
+    }),
+  });
 
   const tasks = tasksControl({
     shown: true,
@@ -304,20 +301,17 @@ test("a models read that lost the network keeps its cause while it is read again
 
   const { warned, issues, uninstall } = reportedFailures();
 
-  handState(
-    {},
-    {
-      ...SIGNED_IN,
-      [LIVE_READ.MODELS]: { [READER.userId]: { [ACME.id]: { failed: true, cause } } },
-    },
-  );
+  handState({
+    ...SIGNED_IN,
+    [LIVE_READ.MODELS]: { [READER.userId]: { [ACME.id]: { failed: true, cause } } },
+  });
 
   const container = document.body.appendChild(document.createElement("div"));
   const drawn = createRoot(container);
   roots.push(drawn);
   act(() => drawn.render(withQueryClient(createElement(ChiefNote))));
   await settle();
-  act(() => writeExperiments({}, { ...SIGNED_IN, [LIVE_READ.MODELS]: {} }));
+  act(() => writeStateWith({ ...SIGNED_IN, [LIVE_READ.MODELS]: {} }));
   await settle();
 
   assert.match(container.textContent ?? "", /Couldn't load the models/u);
@@ -325,10 +319,10 @@ test("a models read that lost the network keeps its cause while it is read again
   assert.deepEqual(warned, ["A failure was shown on models.read: network"]);
 
   act(() =>
-    writeExperiments(
-      {},
-      { ...SIGNED_IN, [LIVE_READ.MODELS]: { [READER.userId]: { [ACME.id]: { failed: true } } } },
-    ),
+    writeStateWith({
+      ...SIGNED_IN,
+      [LIVE_READ.MODELS]: { [READER.userId]: { [ACME.id]: { failed: true } } },
+    }),
   );
   await settle();
 

@@ -102,7 +102,7 @@ import {
 } from "../../due-checks/due-check-handler.js";
 import { HostedEnvironment } from "../../environment.js";
 import { heldUntil } from "../../http/held-read.js";
-import { logStoreFailure } from "../../http/store-failure.js";
+import { logStoreFailure, logStoreFailureAmong } from "../../http/store-failure.js";
 import { AGENT_TAG, ORGANIZATION_TAG } from "../agent-sandbox-open.js";
 import { holdingRunnerIfFree } from "../coder-host/runner-lease.js";
 import { saysDiskFull } from "../coder-host/status.js";
@@ -461,6 +461,7 @@ function hostChannel({ context, keys }: HostSandboxNeeds) {
     <A, E>(effect: Effect.Effect<A, E, DatabaseServices>) =>
       effect.pipe(
         Effect.provideContext(context),
+        Effect.tapError(logStoreFailureAmong),
         Effect.catch(() =>
           Effect.andThen(
             Effect.logWarning(SAID.STORE),
@@ -962,6 +963,26 @@ export function hostSandboxOf(needs: HostSandboxNeeds): HostSandboxService {
       Effect.as(Option.none<OpenedSandbox>()),
     );
 
+  const touched = (name: string, bound: TouchBound) =>
+    Effect.gen(function* () {
+      const call = SANDBOX_CALL.TOUCH;
+      const row = yield* found(call, name);
+
+      if (Option.isNone(row) || row.value.desiredState !== HOST_SANDBOX_STATE.RUNNING) return false;
+
+      const now = yield* Clock.currentTimeMillis;
+      const endsAt = idleDueAt(row.value.lastUsedAt);
+
+      if (bound.endingWithin !== undefined && endsAt - now > bound.endingWithin) return false;
+
+      const usedAt = new Date(Math.max(now, (bound.until ?? now) - IDLE_MS));
+      const used = yield* stored(call)(markHostSandboxUsed(name, usedAt));
+
+      if (used && endsAt <= now) yield* stored(call)(idleCheckArmed(name, usedAt));
+
+      return used;
+    });
+
   const standingOpened = (call: SandboxCall, row: HostSandboxRow) =>
     Effect.gen(function* () {
       if (row.desiredState === HOST_SANDBOX_STATE.STOPPED) return yield* wokenOrGone(call, row);
@@ -982,9 +1003,9 @@ export function hostSandboxOf(needs: HostSandboxNeeds): HostSandboxService {
 
       if (Option.isNone(now)) return yield* deletedFirst(call, row);
 
-      if (stateAfterRefresh(row, now.value, state).kind === SANDBOX_KNOWN.UP) {
-        return Option.some(openedOf(now.value));
-      }
+      const up = stateAfterRefresh(row, now.value, state).kind === SANDBOX_KNOWN.UP;
+
+      if (up && (yield* touched(row.name, {}))) return Option.some(openedOf(now.value));
 
       return yield* wokenOrGone(call, now.value);
     });
@@ -1103,26 +1124,6 @@ export function hostSandboxOf(needs: HostSandboxNeeds): HostSandboxService {
       );
 
       return read.exitCode satisfies CommandExit;
-    });
-
-  const touched = (name: string, bound: TouchBound) =>
-    Effect.gen(function* () {
-      const call = SANDBOX_CALL.TOUCH;
-      const row = yield* found(call, name);
-
-      if (Option.isNone(row) || row.value.desiredState !== HOST_SANDBOX_STATE.RUNNING) return false;
-
-      const now = yield* Clock.currentTimeMillis;
-      const endsAt = idleDueAt(row.value.lastUsedAt);
-
-      if (bound.endingWithin !== undefined && endsAt - now > bound.endingWithin) return false;
-
-      const usedAt = new Date(Math.max(now, (bound.until ?? now) - IDLE_MS));
-      const used = yield* stored(call)(markHostSandboxUsed(name, usedAt));
-
-      if (used && endsAt <= now) yield* stored(call)(idleCheckArmed(name, usedAt));
-
-      return used;
     });
 
   const service: HostSandboxService = {

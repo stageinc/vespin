@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import assert from "node:assert/strict";
+import { CALL_FAULT } from "@repo/features";
 import { CLAUDE_CODE_TOOL } from "@repo/features/agent-tools";
 import { INBOX_SCOPE_KIND, TRANSCRIPT_KIND } from "@repo/features/agent-view";
 import {
@@ -12,11 +13,13 @@ import {
   type ListedAgent,
   PULL_REQUEST_STATE,
 } from "@repo/features/agent-wire";
+import { FAILURE_FACT } from "@repo/features/failure-facts";
 import { INBOX_STATUS, INBOX_WIRE_VERSION } from "@repo/features/inbox-wire";
 import { LINK_DESTINATION } from "@repo/features/link-grammar";
 import { LIVE_READ } from "@repo/features/live-wire";
 import { MANAGER_VIEW } from "@repo/features/manager-overview-model";
 import { PAGE_OWNER, PAGE_SHOWER } from "@repo/features/page-wire";
+import { sendShownFailure } from "@repo/features/shown-failure";
 import { TASK_PRIORITY, TASK_STATUS, type Task } from "@repo/features/task-wire";
 import { TASK_REGION, TASKS_PAGE } from "@repo/features/tasks-model";
 import { IDLE_TASKS_VIEW, TASKS_READ, type TasksView } from "@repo/features/tasks-view";
@@ -34,6 +37,7 @@ import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest"
 import { useAgentRoute } from "../agent-route.js";
 import { runAppCommand } from "../app-commands.js";
 import { useAutomationsRoute } from "../automations-route.js";
+import { installShownFailureReporter } from "../failure-report.js";
 import {
   type InboxMailThread,
   type InboxRoute,
@@ -58,8 +62,8 @@ import { useTaskWorkspaceOf } from "../tasks/use-task-relation-writes.js";
 import { type TasksControl, useTasksTab } from "../tasks/use-tasks-tab.js";
 import { fakeActPort, fakeActPortCalls } from "../testing/app-bridge.js";
 import { fakeAppPlatform, QUIET_PANEL } from "../testing/app-platform.js";
-import { handState, writeExperiments } from "../testing/app-state.js";
-import { settle, withQueryClient } from "../testing/copy-feedback.js";
+import { handState, writeStateWith } from "../testing/app-state.js";
+import { settle, testQueryClientNow, withQueryClient } from "../testing/copy-feedback.js";
 import { installScrollIntoView } from "../testing/scroll-into-view.js";
 import {
   agentsControl,
@@ -177,7 +181,7 @@ test("a task opened on an agent whose list is still read follows the agent's tra
   const held = heldTranscript();
 
   await prefetchAgentPlaces();
-  writeExperiments({});
+  writeStateWith();
   mount(opened({ read: true, listed: false }));
   await settle();
 
@@ -189,7 +193,7 @@ test("a task opened on an agent whose list is still read follows the agent's tra
 });
 
 test("a task whose description was never read and could not be read draws from its listed row, offering Try again in the description's place", async () => {
-  handState({}, { tasks: { ...IDLE_TASKS_VIEW, tasks: [ROW] } });
+  handState({ tasks: { ...IDLE_TASKS_VIEW, tasks: [ROW] } });
   const failed = opened({ read: false, listed: true });
 
   const page = mount({
@@ -224,7 +228,7 @@ function shownNames(container: HTMLElement, name: string): number {
 }
 
 test("a task's details in a wide room name the task once, in the document, and an agent's tab keeps the bar naming it", async () => {
-  handState({}, { tasks: { ...IDLE_TASKS_VIEW, tasks: [ROW] } });
+  handState({ tasks: { ...IDLE_TASKS_VIEW, tasks: [ROW] } });
   const read = opened({ read: true, listed: true });
   const page = mount({ ...read, mainTabs: { ...read.mainTabs, tab: MAIN_TAB.OVERVIEW } });
   await settle();
@@ -253,7 +257,7 @@ test.each([
     onTestFinished(() => {
       vi.restoreAllMocks();
     });
-    handState({}, { tasks: { ...IDLE_TASKS_VIEW, tasks: [ROW] } });
+    handState({ tasks: { ...IDLE_TASKS_VIEW, tasks: [ROW] } });
     const read = opened({ read: true, listed: true });
     const task = { ...TASK, description: { body: "## Context\n\nWhy.", assumptions: [] } };
 
@@ -364,7 +368,7 @@ function StatusKeyHolder(): null {
 
 test("a place taking or leaving a task's keys does not redraw its open page, whose menu prints them", async () => {
   const row = { ...ROW, status: TASK_STATUS.TODO, priority: TASK_PRIORITY.NONE };
-  handState({}, { tasks: { ...IDLE_TASKS_VIEW, tasks: [row] } });
+  handState({ tasks: { ...IDLE_TASKS_VIEW, tasks: [row] } });
   const read = opened({ read: true, listed: true });
   let draws = 0;
   const container = document.body.appendChild(document.createElement("div"));
@@ -417,13 +421,10 @@ test("a place taking or leaving a task's keys does not redraw its open page, who
 test("the open task's menu offers every member of its workspace as assignee", async () => {
   const row = { ...ROW, status: TASK_STATUS.TODO, priority: TASK_PRIORITY.NONE };
 
-  handState(
-    {},
-    {
-      tasks: { ...IDLE_TASKS_VIEW, tasks: [row] },
-      [LIVE_READ.WORKSPACE_MEMBERS]: { [PERSONAL.id]: { rows: { members: [ADA, GRACE] } } },
-    },
-  );
+  handState({
+    tasks: { ...IDLE_TASKS_VIEW, tasks: [row] },
+    [LIVE_READ.WORKSPACE_MEMBERS]: { [PERSONAL.id]: { rows: { members: [ADA, GRACE] } } },
+  });
 
   const read = opened({ read: true, listed: true });
 
@@ -486,13 +487,10 @@ test("on a phone, an agent's title opens its menu, and Details lists its Inbox, 
     updatedAt: 1_000,
   };
 
-  handState(
-    {},
-    {
-      tasks: { ...IDLE_TASKS_VIEW, workspaces: [PERSONAL], tasks: [ROW] },
-      [LIVE_READ.INBOX_ITEMS]: { rows: { [INBOX_SCOPE_KIND.TASK]: { [TASK.id]: [waiting] } } },
-    },
-  );
+  handState({
+    tasks: { ...IDLE_TASKS_VIEW, workspaces: [PERSONAL], tasks: [ROW] },
+    [LIVE_READ.INBOX_ITEMS]: { rows: { [INBOX_SCOPE_KIND.TASK]: { [TASK.id]: [waiting] } } },
+  });
 
   tellingTranscripts().tell(
     { kind: TRANSCRIPT_KIND.AGENT, agentId: AGENT.id },
@@ -737,13 +735,10 @@ test("a link to a kept Inbox item whose task the list no longer carries opens in
     updatedAt: 1_000,
   };
 
-  handState(
-    {},
-    {
-      tasks: LISTED,
-      [LIVE_READ.INBOX_ITEMS]: { rows: { [INBOX_SCOPE_KIND.TASK]: { "aged-out": [kept] } } },
-    },
-  );
+  handState({
+    tasks: LISTED,
+    [LIVE_READ.INBOX_ITEMS]: { rows: { [INBOX_SCOPE_KIND.TASK]: { "aged-out": [kept] } } },
+  });
 
   fakeActPort({
     ...fakeActPortCalls(),
@@ -802,7 +797,7 @@ async function mountReleaseManager(room: ShellRoom = SHELL_ROOM.WIDE) {
   };
 
   const listed = { ...LISTED, listed: true, taskAgents: [manager] };
-  handState({}, { tasks: listed });
+  handState({ tasks: listed });
   fakeActPort(fakeActPortCalls());
   const uninstall = fakeAppPlatform(QUIET_PANEL);
   onTestFinished(uninstall);
@@ -959,7 +954,7 @@ test("a link's reply found after going back past it leaves the earlier Manager v
 });
 
 test("switching workspace from a list page keeps the list page it left as a step back", async () => {
-  handState({}, { tasks: LISTED });
+  handState({ tasks: LISTED });
   fakeActPort(fakeActPortCalls());
 
   const tab = mountTab();
@@ -979,7 +974,7 @@ test("switching workspace from a list page keeps the list page it left as a step
 
 test("a task opened from a list in a wide room lands on its details, not on an agent's tab", async () => {
   const open = { ...LISTED, activeTaskId: "alerts" };
-  handState({}, { tasks: open });
+  handState({ tasks: open });
   fakeActPort({ ...fakeActPortCalls(), [ACT_KIND.TASKS_SELECT]: () => Promise.resolve(true) });
 
   const tab = mountTab(open);
@@ -996,7 +991,7 @@ const ALERTS_OPEN = { ...LISTED, tasks: [...LISTED.tasks, BILLING_ROW], activeTa
 
 test("a pressed task draws before the service answers its select, and the open task's keys act on it, not on the task left", async () => {
   const settled: string[] = [];
-  handState({}, { tasks: ALERTS_OPEN });
+  handState({ tasks: ALERTS_OPEN });
   fakeActPort({
     ...fakeActPortCalls(),
     [ACT_KIND.TASKS_SELECT]: () => new Promise<boolean>(() => undefined),
@@ -1020,7 +1015,7 @@ test("a pressed task draws before the service answers its select, and the open t
 });
 
 test("a select the service refuses draws the task left again, and no other task between", async () => {
-  handState({}, { tasks: ALERTS_OPEN });
+  handState({ tasks: ALERTS_OPEN });
   fakeActPort({ ...fakeActPortCalls(), [ACT_KIND.TASKS_SELECT]: () => Promise.resolve(false) });
 
   const tab = mountTab(ALERTS_OPEN);
@@ -1035,7 +1030,7 @@ test("a select the service refuses draws the task left again, and no other task 
 test("a second press made before the service answers the first keeps the second task drawn when the first's answer lands", async () => {
   const payroll = { ...ROW, id: "payroll", workspaceId: ACME.id, name: "Payroll" };
   const open = { ...ALERTS_OPEN, tasks: [...ALERTS_OPEN.tasks, payroll] };
-  handState({}, { tasks: open });
+  handState({ tasks: open });
   fakeActPort({
     ...fakeActPortCalls(),
     [ACT_KIND.TASKS_SELECT]: () => new Promise<boolean>(() => undefined),
@@ -1055,13 +1050,10 @@ test("a second press made before the service answers the first keeps the second 
 test("a pressed task the list does not carry names its workspace from its held record before the service answers its select", async () => {
   const held = { ...TASK, id: BILLING_EXPORT, workspaceId: ACME.id };
   let workspaceOf: ((taskId: string) => string | undefined) | undefined;
-  handState(
-    {},
-    {
-      tasks: { ...LISTED, activeTaskId: "alerts" },
-      [LIVE_READ.HELD_TASK]: { [held.id]: { rows: { task: held } } },
-    },
-  );
+  handState({
+    tasks: { ...LISTED, activeTaskId: "alerts" },
+    [LIVE_READ.HELD_TASK]: { [held.id]: { rows: { task: held } } },
+  });
 
   function Probe() {
     workspaceOf = useTaskWorkspaceOf();
@@ -1077,10 +1069,58 @@ test("a pressed task the list does not carry names its workspace from its held r
   assert.equal(workspaceOf?.(held.id), ACME.id);
 });
 
+test.each([
+  { said: "Couldn't load the description.", carried: [ROW] },
+  { said: "Couldn't load the task.", carried: [] },
+])(
+  "a task whose read ran out its deadline says $said and is reported by its cause, not raised as an issue",
+  async ({ said, carried }) => {
+    const warned: string[] = [];
+    const captureException = vi.fn(() => "");
+
+    onTestFinished(
+      installShownFailureReporter(
+        (report) =>
+          sendShownFailure(
+            {
+              captureException,
+              getActiveSpan: () => undefined,
+              getCurrentScope: () => ({ getPropagationContext: () => ({ traceId: "" }) }),
+              logger: { warn: (line) => warned.push(line), error: () => undefined },
+            },
+            report,
+          ),
+        testQueryClientNow(),
+      ),
+    );
+    const open = { ...LISTED, tasks: carried, activeTaskId: TASK.id };
+    handState({
+      tasks: open,
+      [LIVE_READ.HELD_TASK]: {
+        [TASK.id]: {
+          failed: true,
+          cause: {
+            _tag: FAILURE_FACT.HOSTED_UNANSWERED,
+            fault: CALL_FAULT.NETWORK,
+            errorName: "TimeoutError",
+          },
+        },
+      },
+    });
+
+    mountTab(open, IDLE_RUN, true);
+    await settle();
+
+    assert.ok(document.body.textContent?.includes(said));
+    assert.deepEqual(warned, ["A failure was shown on task_document.read: network"]);
+    expect(captureException).not.toHaveBeenCalled();
+  },
+);
+
 test("a link to a Manager's page opened from elsewhere opens the page beside the Manager's chat", async () => {
   const manager = { ...AGENT, id: "9d2b7b50-4e3f-4e9c-9c77-7a5d8b3f4c32", taskId: null };
   const pageId = "2b8d4f6a-0c1e-4d3b-9a5f-7e9c1b3d5f7a";
-  handState({}, { tasks: LISTED });
+  handState({ tasks: LISTED });
 
   fakeActPort({
     ...fakeActPortCalls(),
@@ -1123,7 +1163,7 @@ test("a link to a Manager's page abandoned for another navigation does not open 
 
   const pageId = "3c9e5a7b-1d2f-4e4c-8b6a-8f0d2c4e6a8b";
   const listed = { ...LISTED, taskAgents: [manager] };
-  handState({}, { tasks: listed });
+  handState({ tasks: listed });
   fakeActPort({ ...fakeActPortCalls(), [ACT_KIND.TASKS_SELECT]: () => Promise.resolve(true) });
 
   const tab = mountTab(listed);
@@ -1156,16 +1196,13 @@ test("a page chosen in a Manager's side panel stands on the Manager", async () =
     shownBy: { kind: PAGE_SHOWER.AGENT, agentId: manager.id },
   };
 
-  handState(
-    {},
-    {
-      tasks: LISTED,
-      [LIVE_READ.PAGES]: {
-        [PAGE_OWNER.TASK]: {},
-        [PAGE_OWNER.AGENT]: { [manager.id]: { rows: [page] } },
-      },
+  handState({
+    tasks: LISTED,
+    [LIVE_READ.PAGES]: {
+      [PAGE_OWNER.TASK]: {},
+      [PAGE_OWNER.AGENT]: { [manager.id]: { rows: [page] } },
     },
-  );
+  });
 
   fakeActPort({
     ...fakeActPortCalls(),
@@ -1198,22 +1235,19 @@ test("a page the device kept for the task can be chosen before the task's pages 
   const pageId = "5d7f9b1c-3e5a-4b7c-9d1e-2f4a6b8c0d3e";
   const listed = { ...LISTED, listed: true, activeTaskId: "alerts" };
 
-  handState(
-    {},
-    {
-      tasks: listed,
-      [LIVE_READ.PAGES]: { [PAGE_OWNER.TASK]: {}, [PAGE_OWNER.AGENT]: {} },
-      [LIVE_READ.POOL_ROWS]: {
-        [POOL_KIND.PAGE]: {
-          [POOL_INDEX.TASK]: {
-            alerts: {
-              rows: [{ id: pageId, title: "Alert funnel", version: 1, at: 1, taskId: "alerts" }],
-            },
+  handState({
+    tasks: listed,
+    [LIVE_READ.PAGES]: { [PAGE_OWNER.TASK]: {}, [PAGE_OWNER.AGENT]: {} },
+    [LIVE_READ.POOL_ROWS]: {
+      [POOL_KIND.PAGE]: {
+        [POOL_INDEX.TASK]: {
+          alerts: {
+            rows: [{ id: pageId, title: "Alert funnel", version: 1, at: 1, taskId: "alerts" }],
           },
         },
       },
     },
-  );
+  });
   fakeActPort({ ...fakeActPortCalls(), [ACT_KIND.TASKS_SELECT]: () => Promise.resolve(true) });
 
   const tab = mountTab(listed);
@@ -1239,16 +1273,13 @@ test("a link to a task's page opened from elsewhere opens the page beside the ta
     shownBy: { kind: PAGE_SHOWER.AGENT, agentId: AGENT.id },
   };
 
-  handState(
-    {},
-    {
-      tasks: listed,
-      [LIVE_READ.PAGES]: {
-        [PAGE_OWNER.TASK]: { alerts: { rows: [page] } },
-        [PAGE_OWNER.AGENT]: {},
-      },
+  handState({
+    tasks: listed,
+    [LIVE_READ.PAGES]: {
+      [PAGE_OWNER.TASK]: { alerts: { rows: [page] } },
+      [PAGE_OWNER.AGENT]: {},
     },
-  );
+  });
   fakeActPort({ ...fakeActPortCalls(), [ACT_KIND.TASKS_SELECT]: () => Promise.resolve(true) });
 
   const tab = mountTab({ ...listed, activeTaskId: "alerts" });
@@ -1280,13 +1311,10 @@ test("a link to a page its task does not list for the reader says it is not foun
 
   const row = { ...ROW, status: TASK_STATUS.TODO, priority: TASK_PRIORITY.NONE };
 
-  handState(
-    {},
-    {
-      tasks: { ...IDLE_TASKS_VIEW, tasks: [row] },
-      [LIVE_READ.PAGES]: { [PAGE_OWNER.TASK]: { alerts: { rows: [] } }, [PAGE_OWNER.AGENT]: {} },
-    },
-  );
+  handState({
+    tasks: { ...IDLE_TASKS_VIEW, tasks: [row] },
+    [LIVE_READ.PAGES]: { [PAGE_OWNER.TASK]: { alerts: { rows: [] } }, [PAGE_OWNER.AGENT]: {} },
+  });
 
   function Drawn() {
     sidePanel = useSidePanel(undefined, { id: TASK.id, holds: {}, pages: { taskId: TASK.id } });
@@ -1308,7 +1336,7 @@ test("a link to a page its task does not list for the reader says it is not foun
 
 test("a press on a row a staged fixture cannot open stays where it is, rather than opening the fixture's open task", async () => {
   await loadTasksFixture();
-  handState({}, { tasks: LISTED });
+  handState({ tasks: LISTED });
   fakeActPort({ ...fakeActPortCalls(), [ACT_KIND.TASKS_SELECT]: () => Promise.resolve(true) });
 
   const tab = mountTab(LISTED, { fixtureMode: true, profile: RUN_PROFILE.TASKS });

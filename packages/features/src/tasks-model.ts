@@ -1,3 +1,4 @@
+import type { FailureFacts } from "./failure-facts.js";
 import { encodedPath, GITHUB_ORIGIN } from "./link-grammar.js";
 import { PRODUCT_NAME } from "./product-name.js";
 import { TASK_STATUS_WORDS } from "./task-standing-words.js";
@@ -38,12 +39,13 @@ export type TaskRegion =
   | { readonly kind: typeof TASK_REGION.NONE }
   | { readonly kind: typeof TASK_REGION.READING }
   | { readonly kind: typeof TASK_REGION.READY; readonly task: Task }
-  | { readonly kind: typeof TASK_REGION.FAILED }
+  | { readonly kind: typeof TASK_REGION.FAILED; readonly cause?: FailureFacts | undefined }
   | { readonly kind: typeof TASK_REGION.MISSING };
 
 export interface HeldDocumentRead {
   readonly rows?: HeldTask | undefined;
   readonly failed?: boolean;
+  readonly cause?: FailureFacts | undefined;
 }
 
 export function documentRegion(
@@ -61,7 +63,9 @@ export function documentRegion(
     return { kind: TASK_REGION.READY, task: rows.task };
   }
 
-  if (rows === undefined && held?.failed === true) return { kind: TASK_REGION.FAILED };
+  if (rows === undefined && held?.failed === true) {
+    return { kind: TASK_REGION.FAILED, cause: held.cause };
+  }
 
   return { kind: TASK_REGION.READING };
 }

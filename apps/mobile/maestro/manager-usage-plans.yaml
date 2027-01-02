@@ -32,6 +32,9 @@ env:
 - scrollUntilVisible:
     element: "Claude plan 1"
     direction: DOWN
+- assertVisible:
+    id: "credential-active-c1d8f3a6-5b2e-4f70-9a14-6e3b8d2c7f03"
+    checked: true
 - assertNotVisible: "Your .*"
 - assertNotVisible: "Dean Stratakos"
 - scrollUntilVisible:

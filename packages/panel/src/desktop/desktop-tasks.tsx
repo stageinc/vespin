@@ -69,7 +69,7 @@ import { useAppCommand } from "../app-commands.js";
 import { AutomationDirectory } from "../automation-directory.js";
 import { LinkWorkspaceProvider } from "../copy-link-item.js";
 import { EntityGlyph, TaskStatusGlyph } from "../entities/entity-glyph.js";
-import { failureShown, unreadShown } from "../failure-report.js";
+import { failureShown, readFailedShown } from "../failure-report.js";
 import { FindScope } from "../find-in-tab.js";
 import { useShownWhileKept } from "../kept-pool.js";
 import { MemberDirectory } from "../member-directory.js";
@@ -1162,7 +1162,7 @@ function DescriptionDocument({
         <Fill as={FILL_ELEMENT.SECTION} className="desktop-empty-region">
           {line === undefined ? null : region.kind === TASK_REGION.FAILED ? (
             <ErrorState
-              failure={unreadShown(FAILURE_SURFACE.TASK_DOCUMENT_READ)}
+              failure={readFailedShown(FAILURE_SURFACE.TASK_DOCUMENT_READ, region.cause)}
               onRetry={retryDescription}
               exit={close}
               placement={ERROR_STATE_PLACEMENT.CENTERED}
@@ -1235,7 +1235,11 @@ function DescriptionDocument({
           standing={standing}
           origin={<TaskOrigin task={task} readerId={reader.readerId} />}
           head={descriptionHead}
-          onRetry={region.kind === TASK_REGION.FAILED ? retryDescription : undefined}
+          unread={
+            region.kind === TASK_REGION.FAILED
+              ? { cause: region.cause, onRetry: retryDescription }
+              : undefined
+          }
         />
       ) : (
         <DescriptionBody

@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { ACCOUNT_PROVIDER, ACCOUNT_STATUS } from "@repo/credentials/snapshot";
 import { SYNC_FAMILY, type SyncSwitch } from "@repo/features/sync-families";
-import { APP_SETTING_DEFAULTS, NO_EXPERIMENTS, SOUND_WHEN } from "@repo/settings";
+import { APP_SETTING_DEFAULTS, SOUND_WHEN } from "@repo/settings";
 import type { CompletionSound } from "@repo/wire/app-settings";
 import { Duration, Effect, Stream } from "effect";
 import { TestClock } from "effect/testing";
@@ -30,7 +30,6 @@ const askedWith = (turnNotifications: boolean) =>
       state.update({
         settings: {
           stored: { ...APP_SETTING_DEFAULTS, soundWhen: SOUND_WHEN.BACKGROUND, turnNotifications },
-          experiments: NO_EXPERIMENTS,
           accountRead: true,
         },
       });
@@ -106,7 +105,6 @@ it.effect(
             state.update({
               settings: {
                 stored: { ...APP_SETTING_DEFAULTS, turnNotifications },
-                experiments: NO_EXPERIMENTS,
                 accountRead: true,
               },
             }),

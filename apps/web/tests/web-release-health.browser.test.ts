@@ -28,7 +28,7 @@ test("a tab's session reaches Sentry only while the member shares usage data", a
   const shareUsageData = (usageData: boolean) =>
     queryClient.setQueryData(
       appStateQuery.queryKey,
-      stateWith({}, { settings: appSettingsWire(settingsView({ usageData })) }),
+      stateWith({ settings: appSettingsWire(settingsView({ usageData })) }),
     );
 
   cdp().on("Network.requestWillBeSent", ({ request }) => {

@@ -2694,6 +2694,40 @@ it.effect.each(
     }).pipe(Effect.provide(platform)),
 );
 
+it.effect.each(PLATFORMS)(
+  "a settled task the kept Inbox stands on draws after a relaunch without asking the service, and is let go once the service says the reader can no longer reach it, %s",
+  ([, platform]) =>
+    Effect.gen(function* () {
+      const directory = yield* temporaryDirectoryScoped("tasks-cold-");
+      const service = fakeService([OPEN_TASK, BILLING_DONE]);
+      service.taskRowAgents = [BILLING_AGENT];
+
+      const before = yield* coldLaunch(directory, service);
+      yield* before.tasks.inboxNamed([BILLING]);
+      yield* before.settled;
+      assert.deepEqual(before.names(), ["Billing export", "Teammate invitations"]);
+      yield* before.quit;
+
+      service.tasks = [OPEN_TASK];
+      service.taskRowAgents = [];
+      const reads = () => service.reads.filter((read) => read === `task-rows:${BILLING}`).length;
+      const readBefore = reads();
+      const after = yield* coldLaunch(directory, service);
+      assert.deepEqual(after.names(), ["Teammate invitations"]);
+
+      yield* after.tasks.inboxKeptNamed([BILLING]);
+      yield* after.settled;
+      assert.deepEqual(after.names(), ["Billing export", "Teammate invitations"]);
+      assert.equal(reads(), readBefore, "it is drawn from the device alone");
+
+      yield* after.tasks.inboxNamed([]);
+      yield* after.settled;
+      assert.equal(reads(), readBefore + 1);
+      assert.deepEqual(after.names(), ["Teammate invitations"]);
+      yield* after.quit;
+    }).pipe(Effect.provide(platform)),
+);
+
 const DAMAGED_STORES = [
   {
     store: "is missing",
@@ -3689,6 +3723,22 @@ it.effect.each([
     const drawn = toldLast(launch, LIVE_READ.HISTORY)?.[INVITES];
 
     assert.deepEqual({ failed: drawn?.failed, cause: drawn?.cause }, { failed: true, cause });
+  }),
+);
+
+it.effect("a task's own read left unanswered says why the service did not answer", () =>
+  Effect.gen(function* () {
+    const service = fakeService([task(INVITES, "Teammate invitations", "# Invites", 10)]);
+    service.open = () =>
+      Effect.succeed({ ok: false, failure: TASK_CALL_FAILURE.UNANSWERED, cause: TIMED_OUT });
+    const launch = yield* subject(service);
+    yield* launch.openTask(INVITES);
+    yield* followSettled;
+
+    assert.deepEqual(toldLast(launch, LIVE_READ.HELD_TASK)?.[INVITES], {
+      failed: true,
+      cause: TIMED_OUT,
+    });
   }),
 );
 

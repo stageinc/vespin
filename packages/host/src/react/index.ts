@@ -1,10 +1,8 @@
-export type { LiveReadFollow } from "../read-transport.js";
-
 export type { HostFollow } from "../shared-follows.js";
 
 export { accountPreferencesQuery, useAccountPreferencesRetry } from "./account-preferences.js";
 
-export { type ActVariables, actMutation, useActMutation } from "./act-mutations.js";
+export { useActMutation } from "./act-mutations.js";
 
 export { agentOriginQuery } from "./agent-origin.js";
 
@@ -22,6 +20,17 @@ export { computerUseStatusQuery } from "./computer-use-status.js";
 
 export { devicePresenceQuery } from "./device-presence.js";
 
+export {
+  AGENT_GROUP,
+  type AgentGroup,
+  type EntityChange,
+  type EntityReadPort,
+  EntityReadProvider,
+  entityReadsInMemory,
+  TASK_GROUP,
+  useEntityReads,
+} from "./entity-read-port.js";
+
 export { heldTaskQuery } from "./held-task.js";
 
 export { holderInboxQuery } from "./holder-inbox.js";
@@ -30,8 +39,6 @@ export {
   type AppStateReads,
   HostDataProvider,
   type HostDataProviderProps,
-  type ListenToFocus,
-  type UseHiddenHold,
   useHostActs,
 } from "./host-data.js";
 
@@ -50,7 +57,11 @@ export {
 
 export { hostsQuery } from "./hosts.js";
 
-export { inboxFoundQuery } from "./inbox-found.js";
+export {
+  type InboxServiceSearchRead,
+  inboxFoundQuery,
+  useInboxServiceSearch,
+} from "./inbox-found.js";
 
 export { inboxItemsQuery, useInboxItemsRetry } from "./inbox-items.js";
 
