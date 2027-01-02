@@ -509,9 +509,12 @@ type AccountEmailOf = (persisted: PersistedSettings) => string | undefined;
 
 const STORED_ACCOUNT_EMAIL: AccountEmailOf = (persisted) => persisted.account?.email;
 
-const DECLARED_SETTINGS_FIELDS: ReadonlySet<string> = new Set(
-  Object.keys(PersistedSettingsSchema.fields),
-);
+const RETIRED_SETTINGS_FIELDS = ["experiments"] as const;
+
+const DROPPED_SETTINGS_FIELDS: ReadonlySet<string> = new Set([
+  ...Object.keys(PersistedSettingsSchema.fields),
+  ...RETIRED_SETTINGS_FIELDS,
+]);
 
 function carriedSettingsFields(source: string): WireRecord {
   const parsed = Result.try(() => JSON.parse(source));
@@ -519,7 +522,7 @@ function carriedSettingsFields(source: string): WireRecord {
   if (Result.isFailure(parsed) || !isRecord(parsed.success)) return {};
 
   return Object.fromEntries(
-    Object.entries(parsed.success).filter(([field]) => !DECLARED_SETTINGS_FIELDS.has(field)),
+    Object.entries(parsed.success).filter(([field]) => !DROPPED_SETTINGS_FIELDS.has(field)),
   );
 }
 

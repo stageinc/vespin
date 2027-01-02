@@ -327,6 +327,24 @@ test("Developer mode turned on before it followed the account stays on at the fi
   expect(await updated.get("developerMode")).toBe(false);
 });
 
+test("the next write drops experiment choices an older build kept, and keeps fields this build does not know", async (t) => {
+  const directory = await temporaryDirectory(t, "settings-");
+  await fs.writeFile(
+    path.join(directory, SETTINGS_FILE_NAME),
+    JSON.stringify({
+      version: 2,
+      experiments: { accountEmail: TEST_ACCOUNT.email, choices: { "inbox-views": true } },
+      laterField: "kept",
+    }),
+  );
+
+  await storeIn(directory).set("theme", THEME.DARK);
+
+  const written = JSON.parse(await readSettingsFile(directory));
+  expect(written).not.toHaveProperty("experiments");
+  expect(written).toHaveProperty("laterField", "kept");
+});
+
 test("round-trips an encrypted account without exposing either token in snapshots", async (t) => {
   const directory = await temporaryDirectory(t, "settings-");
   const store = storeIn(directory);
