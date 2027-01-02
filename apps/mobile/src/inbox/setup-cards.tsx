@@ -1,3 +1,4 @@
+import { CREDENTIAL_WORDS } from "@repo/features/agent-credentials-model";
 import type { CustomMcpSetupProposal } from "@repo/features/custom-mcp-wire";
 import { DESKTOP_DOWNLOAD_URL } from "@repo/features/desktop-download";
 import { EMPTY_INBOX_DRAFT } from "@repo/features/inbox-draft";
@@ -45,6 +46,7 @@ import {
 import { actionRefused } from "@repo/wire";
 import { useRouter } from "expo-router";
 import { type ReactNode, useEffect, useState } from "react";
+import { useAgentKeys } from "../agent-keys/agent-keys.js";
 import { useHostActs } from "../host/host-provider.js";
 import { useCustomMcpServers, useCustomMcpWrites } from "../integrations/use-custom-mcp-servers.js";
 import { useIntegrationStatuses } from "../integrations/use-integration-statuses.js";
@@ -53,8 +55,10 @@ import { openInSafari } from "../open-link.js";
 import { heldNote } from "../refusal-place.js";
 import { SETTINGS_ROUTE } from "../settings-button.js";
 import { phonePage } from "../settings-pages.js";
+import { useLinkWorkspaceId } from "../tasks/link-workspace.js";
 import { useAgentRow } from "../tasks/task-windows.js";
 import { useWrite } from "../use-write.js";
+import { planUseUndo } from "./plan-use-undo.js";
 import { proposalEditRoute, proposedCustomMcpRoute } from "./proposal-edit-route.js";
 import type { InboxThreadHeld } from "./use-inbox.js";
 import { useInboxThread } from "./use-inbox.js";
@@ -401,15 +405,32 @@ export function SetupItemCard({
   );
 }
 
+function usePlanUseUndo(result: SetupResult): (() => void) | undefined {
+  const acts = useHostActs();
+  const write = useWrite();
+  const workspaceId = useLinkWorkspaceId();
+  const { answer } = useAgentKeys(result.key === SETTINGS_SEARCH_ROW.PLAN_USAGE, workspaceId);
+  const undone = planUseUndo(result, answer);
+
+  if (workspaceId === undefined || undone === undefined) return undefined;
+
+  return () =>
+    void write(() => acts[ACT_KIND.PROVIDER_KEY_PAUSE]({ ...undone, workspaceId }), {
+      refused: (answered) => ("failure" in answered ? CREDENTIAL_WORDS.PAUSE_FAILED : undefined),
+      unanswered: CREDENTIAL_WORDS.PAUSE_FAILED,
+    });
+}
+
 function SetupResultCard({ result }: { readonly result: SetupResult }) {
   const doors = useSetupDoors(undefined);
+  const undoPlanUse = usePlanUseUndo(result);
   const view = setupResultCard(result, SETUP_WORDS);
 
   return (
     <DrawnSetupCard
       view={view}
       mark={markOf(view, false, undefined)}
-      onAct={doors.undo(result)}
+      onAct={doors.undo(result) ?? undoPlanUse}
       onSettings={doors.settingsOf(result)}
       onDismiss={undefined}
     />
