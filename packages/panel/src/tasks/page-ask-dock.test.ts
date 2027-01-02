@@ -80,7 +80,7 @@ async function settle(): Promise<void> {
 }
 
 test("a Manager's page ask draws its message's picture from the Manager's chat, as Focus does, not the Inbox copy", async () => {
-  handState({});
+  handState();
   const pictures: unknown[] = [];
 
   fakeActPort({
@@ -134,7 +134,7 @@ test("a Manager's page ask draws its message's picture from the Manager's chat, 
 });
 
 test("a Manager's message keeps each line it wrote on a line of its own, bullets written as • included", async () => {
-  handState({});
+  handState();
   const text = "**Needs approval:**\n• **Connecting the bot.** Installs it.\n• Reactions";
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);

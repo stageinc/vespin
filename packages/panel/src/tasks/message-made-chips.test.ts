@@ -45,32 +45,29 @@ afterEach(() => {
 });
 
 async function mount(made: readonly MadeThing[] | undefined): Promise<HTMLElement> {
-  handState(
-    {},
-    {
-      tasks: {
-        ...IDLE_TASKS_VIEW,
-        workspaces: [
-          {
-            id: WORKSPACE_ID,
-            slug: "stage",
-            name: "Stage",
-            role: WORKSPACE_ROLE.OWNER,
-            github: null,
-          },
-        ],
-        tasks: Object.entries(TASK_NAMES).map(([id, name]) => ({
-          id,
-          workspaceId: WORKSPACE_ID,
-          name,
-          createdAt: 1,
-          updatedAt: 1,
-          repository: null,
-        })),
-        taskAgents: [listedAgent(AGENT_SUMMARY, { workspaceId: WORKSPACE_ID })],
-      },
+  handState({
+    tasks: {
+      ...IDLE_TASKS_VIEW,
+      workspaces: [
+        {
+          id: WORKSPACE_ID,
+          slug: "stage",
+          name: "Stage",
+          role: WORKSPACE_ROLE.OWNER,
+          github: null,
+        },
+      ],
+      tasks: Object.entries(TASK_NAMES).map(([id, name]) => ({
+        id,
+        workspaceId: WORKSPACE_ID,
+        name,
+        createdAt: 1,
+        updatedAt: 1,
+        repository: null,
+      })),
+      taskAgents: [listedAgent(AGENT_SUMMARY, { workspaceId: WORKSPACE_ID })],
     },
-  );
+  });
 
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);

@@ -7,6 +7,11 @@ import {
   type InboxReplyKind,
   SETUP_CARD,
 } from "./inbox-wire.js";
+import {
+  INTEGRATION_PROVIDER,
+  INTEGRATION_STATUS,
+  type IntegrationAccount,
+} from "./integration-wire.js";
 import { MANAGER_FACE_CHARACTER, MANAGER_FACE_COLOR } from "./manager-face.js";
 import {
   type InboxSetupReadAsk,
@@ -16,6 +21,8 @@ import {
   setupActPrimary,
   setupAnsweredWords,
   setupAskCard,
+  setupConnectedAccount,
+  setupConnectedAccountName,
   setupManagerFace,
   setupManagerId,
   setupManagerLock,
@@ -355,5 +362,51 @@ describe("a proposal card", () => {
       unpicked: undefined,
       automation: undefined,
     });
+  });
+});
+
+describe("setupConnectedAccountName", () => {
+  it("picks the first connected account and returns its raw label without an Account N fallback", () => {
+    const accounts: readonly IntegrationAccount[] = [
+      {
+        provider: INTEGRATION_PROVIDER.GMAIL,
+        connection: "gmail",
+        label: "offline@example.com",
+        status: INTEGRATION_STATUS.DISCONNECTED,
+      },
+      {
+        provider: INTEGRATION_PROVIDER.GMAIL,
+        connection: "gmail-2",
+        label: "first@example.com",
+        status: INTEGRATION_STATUS.CONNECTED,
+      },
+      {
+        provider: INTEGRATION_PROVIDER.GMAIL,
+        connection: "gmail-3",
+        label: "second@example.com",
+        status: INTEGRATION_STATUS.CONNECTED,
+      },
+    ];
+
+    expect(setupConnectedAccount(accounts)?.connection).toBe("gmail-2");
+    expect(setupConnectedAccountName(accounts)).toBe("first@example.com");
+
+    const unlabeled: readonly IntegrationAccount[] = [
+      {
+        provider: INTEGRATION_PROVIDER.GMAIL,
+        connection: "gmail",
+        status: INTEGRATION_STATUS.CONNECTED,
+      },
+      {
+        provider: INTEGRATION_PROVIDER.GMAIL,
+        connection: "gmail-2",
+        label: "second@example.com",
+        status: INTEGRATION_STATUS.CONNECTED,
+      },
+    ];
+
+    expect(setupConnectedAccount(unlabeled)?.connection).toBe("gmail");
+    expect(setupConnectedAccountName(unlabeled)).toBeUndefined();
+    expect(setupConnectedAccountName([])).toBeUndefined();
   });
 });

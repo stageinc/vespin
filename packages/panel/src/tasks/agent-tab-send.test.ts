@@ -147,7 +147,7 @@ async function drawnTab(
 ) {
   fakeAppBridge({});
 
-  if (state !== undefined) handState({}, state);
+  if (state !== undefined) handState(state);
   const answers: ((answer: AgentAgentAnswer) => void)[] = [];
 
   const sent: Pick<
@@ -504,7 +504,7 @@ test("words copied from a line with a chip paste back into the box as that chip,
   const task = `https://vespin.dev/stage/task/${TASK}`;
   const written = `Ask [@Digest](${digest}) about [the tile](${task})`;
 
-  const listed = stateWith({}, {}).tasks;
+  const listed = stateWith().tasks;
 
   const tab = await drawnTab(
     [

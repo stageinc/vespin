@@ -19,7 +19,6 @@ import {
   type AppSettingField,
   type AppSettingValue,
   COMMIT_AUTHOR,
-  type ExperimentChoices,
   KEEP_AWAKE,
   PULL_REQUEST_OPEN,
   SOUND_WHEN,
@@ -105,7 +104,6 @@ interface PromisedSettingsStore {
   ): Promise<{ moved: boolean; changed: readonly AccountPreferenceField[] }>;
   shownWorkspace(): Promise<string | undefined>;
   retireStoredApiKeys(): Promise<void>;
-  cacheExperiments(accountEmail: string, choices: ExperimentChoices): Promise<boolean>;
   keptModels(key: ModelsKey): Promise<ModelsAnswer | undefined>;
   keepModels(key: ModelsKey, answer: ModelsAnswer): Promise<void>;
   lastProductEventDay(
@@ -142,8 +140,6 @@ function awaitedStoreOf(
       awaited(store.showWorkspace(accountEmail, workspaceId)),
     shownWorkspace: () => awaited(store.shownWorkspace()),
     retireStoredApiKeys: () => awaited(store.retireStoredApiKeys()),
-    cacheExperiments: (accountEmail, choices) =>
-      awaited(store.cacheExperiments(accountEmail, choices)),
     keptModels: (key) => awaited(store.keptModels(key)),
     keepModels: (key, answer) => awaited(store.keepModels(key, answer)),
     lastProductEventDay: (name, discriminator, account) =>
@@ -329,6 +325,24 @@ test("Developer mode turned on before it followed the account stays on at the fi
 
   await follow({ developerMode: false });
   expect(await updated.get("developerMode")).toBe(false);
+});
+
+test("the next write drops experiment choices an older build kept, and keeps fields this build does not know", async (t) => {
+  const directory = await temporaryDirectory(t, "settings-");
+  await fs.writeFile(
+    path.join(directory, SETTINGS_FILE_NAME),
+    JSON.stringify({
+      version: 2,
+      experiments: { accountEmail: TEST_ACCOUNT.email, choices: { "inbox-views": true } },
+      laterField: "kept",
+    }),
+  );
+
+  await storeIn(directory).set("theme", THEME.DARK);
+
+  const written = JSON.parse(await readSettingsFile(directory));
+  expect(written).not.toHaveProperty("experiments");
+  expect(written).toHaveProperty("laterField", "kept");
 });
 
 test("round-trips an encrypted account without exposing either token in snapshots", async (t) => {

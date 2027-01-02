@@ -131,29 +131,26 @@ function Comments({ onScreen, on }: { onScreen: boolean; on: CommentsOn }): Reac
 }
 
 function mountComments(held: HeldComments, shownFirst: boolean, on: CommentsOn) {
-  const document = stateWith(
-    {},
-    {
-      [LIVE_READ.DESCRIPTION_COMMENTS]: {
-        [COMMENT_SUBJECT.DESCRIPTION]: heldAnswer(held),
-        [COMMENT_SUBJECT.PAGE]: {},
-        [COMMENT_SUBJECT.MEDIA]: {},
-      },
-      [LIVE_READ.POOL_ROWS]: {
-        [POOL_KIND.COMMENT_THREAD]: {
-          [POOL_INDEX.TASK]: { [TASK_ID]: { rows: [{ ...thread(KEPT), taskId: TASK_ID }] } },
-          [POOL_INDEX.PAGE]: {
-            [PAGE_ID]: {
-              rows: [{ ...thread(KEPT_PAGE), taskId: TASK_ID, page: { id: PAGE_ID, version: 1 } }],
-            },
-            [MANAGER_PAGE_ID]: {
-              rows: [{ ...thread(KEPT_MANAGER_PAGE), page: { id: MANAGER_PAGE_ID, version: 1 } }],
-            },
+  const document = stateWith({
+    [LIVE_READ.DESCRIPTION_COMMENTS]: {
+      [COMMENT_SUBJECT.DESCRIPTION]: heldAnswer(held),
+      [COMMENT_SUBJECT.PAGE]: {},
+      [COMMENT_SUBJECT.MEDIA]: {},
+    },
+    [LIVE_READ.POOL_ROWS]: {
+      [POOL_KIND.COMMENT_THREAD]: {
+        [POOL_INDEX.TASK]: { [TASK_ID]: { rows: [{ ...thread(KEPT), taskId: TASK_ID }] } },
+        [POOL_INDEX.PAGE]: {
+          [PAGE_ID]: {
+            rows: [{ ...thread(KEPT_PAGE), taskId: TASK_ID, page: { id: PAGE_ID, version: 1 } }],
+          },
+          [MANAGER_PAGE_ID]: {
+            rows: [{ ...thread(KEPT_MANAGER_PAGE), page: { id: MANAGER_PAGE_ID, version: 1 } }],
           },
         },
       },
     },
-  );
+  });
 
   fakeAppBridge({
     requestAppState: () => Promise.resolve(structuredClone(document)),

@@ -111,18 +111,15 @@ test("a task moves between Managers everyone can open, and a move into or out of
     },
   });
 
-  handState(
-    {},
-    {
-      tasks: {
-        ...IDLE_TASKS_VIEW,
-        listStatus: TASKS_READ.READY,
-        workspaces: [ACME],
-        tasks: [OPEN, CLOSED],
-        taskAgents: [CHIEF, SHARED, SECRET],
-      },
+  handState({
+    tasks: {
+      ...IDLE_TASKS_VIEW,
+      listStatus: TASKS_READ.READY,
+      workspaces: [ACME],
+      tasks: [OPEN, CLOSED],
+      taskAgents: [CHIEF, SHARED, SECRET],
     },
-  );
+  });
 
   root = createRoot(document.createElement("div"));
   act(() => root?.render(withQueryClient(createElement(Probe))));

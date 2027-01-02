@@ -9,7 +9,7 @@ export const DEVICE_STORED = {
   COMMENT_THREAD: { name: "commentThread", version: 2 },
   REVISION: { name: "revision", version: 1 },
   PLAN: { name: "plan", version: 2, readsFrom: 1 },
-  AGENT: { name: "agent", version: 5, readsFrom: 3 },
+  AGENT: { name: "agent", version: 6, readsFrom: 3 },
   TURN: { name: "turn", version: 1 },
   MANAGER_THREAD: { name: "managerThread", version: 5 },
   TRANSCRIPT_HEAD: { name: "transcriptHead", version: 2 },
@@ -24,6 +24,14 @@ export const CHAT_KEPT_READ = {
   TURNS: "turns",
   TRANSCRIPT_HEADS: "transcriptHeads",
   MANAGER_THREADS: "managerThreads",
+} as const;
+
+export const TASK_KEPT_READ = {
+  PLANS: "taskList.plans",
+  AGENTS: "taskList.agents",
+  COLD_PLANS: "coldTasks.plans",
+  COLD_AGENTS: "coldTasks.agents",
+  REVISIONS: "revisions",
 } as const;
 
 export const DEVICE_KEPT_KINDS: ReadonlySet<StoredKind["name"]> = new Set(

@@ -50,7 +50,7 @@ async function press(words: string): Promise<void> {
 }
 
 function draw(agent: AgentSummary): void {
-  writeAppState(stateWith({}, {}));
+  writeAppState(stateWith());
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   roots.push(root);
   act(() => root.render(withQueryClient(createElement(AgentPlace, { agent }))));
@@ -110,7 +110,7 @@ test("Reset sandbox in the + menu closes the menu and still resets once confirme
       return Promise.resolve({ agent: CODER });
     },
   });
-  writeAppState(stateWith({}, {}));
+  writeAppState(stateWith());
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   roots.push(root);
   act(() => root.render(withQueryClient(createElement(InPlus))));

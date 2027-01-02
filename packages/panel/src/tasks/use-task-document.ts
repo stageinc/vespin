@@ -1,3 +1,4 @@
+import type { FailureFacts } from "@repo/features/failure-facts";
 import { SURFACE_FAMILY, SURFACE_KIND } from "@repo/features/surface-open";
 import type { Task, TaskSummary } from "@repo/features/task-wire";
 import { type HeldDocumentRead, taskAsListed } from "@repo/features/tasks-model";
@@ -41,6 +42,7 @@ function drawnDocument(
   held: HeldTask | undefined,
   heldLive: boolean,
   heldFailed: boolean,
+  cause: FailureFacts | undefined,
   stored: Task | undefined,
 ): TaskDocument {
   if (held !== undefined && "gone" in held) {
@@ -54,7 +56,7 @@ function drawnDocument(
   }
 
   return {
-    read: { rows: held, failed: held === undefined && heldFailed },
+    read: { rows: held, failed: held === undefined && heldFailed, cause },
     local: held !== undefined && heldLive,
     from: held === undefined ? undefined : heldLive ? FIRST_DRAW.LIVE : FIRST_DRAW.KEPT,
   };
@@ -86,10 +88,11 @@ export function useTaskDocument(
   const heldRows = heldValue(held);
   const heldLive = held.standing === HELD_STANDING.LIVE;
   const heldFailed = held.standing === HELD_STANDING.NEVER_FAILED;
+  const heldCause = "cause" in held ? held.cause : undefined;
 
   return useMemo(
-    () => drawnDocument(heldRows, heldLive, heldFailed, stored),
-    [heldRows, heldLive, heldFailed, stored],
+    () => drawnDocument(heldRows, heldLive, heldFailed, heldCause, stored),
+    [heldRows, heldLive, heldFailed, heldCause, stored],
   );
 }
 

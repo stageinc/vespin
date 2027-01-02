@@ -28,7 +28,7 @@ async function mount(
 ): Promise<HTMLElement> {
   const { account } = signedInAs(MEMBER);
   assert.equal(account.status, ACCOUNT_STATUS.SIGNED_IN);
-  handState({}, { account: impersonated ? { ...account, impersonated: true } : account });
+  handState({ account: impersonated ? { ...account, impersonated: true } : account });
   fakeAppPlatform(stopImpersonating === undefined ? {} : { stopImpersonating });
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);

@@ -7,7 +7,6 @@ import type { DescriptionEditRequest } from "@repo/features/description-edit";
 import { DESCRIPTION_ACTOR, type Task } from "@repo/features/task-wire";
 import { TASK_CALL_FAILURE, type TasksEditAnswer } from "@repo/features/tasks-view";
 import { ACT_KIND } from "@repo/host/acts";
-import { NO_EXPERIMENTS } from "@repo/settings";
 import { APP_COMMAND } from "@repo/settings/shortcuts";
 import { DIAGRAM_DRAWING, type DiagramModule } from "@repo/ui/diagram-contract";
 import { loadMarkdown } from "@repo/ui/markdown-load";
@@ -26,7 +25,7 @@ import {
   type PlacedWords,
 } from "../description-editor/contract.js";
 import { fakeActPort } from "../testing/app-bridge.js";
-import { stateWith, writeExperiments } from "../testing/app-state.js";
+import { stateWith, writeStateWith } from "../testing/app-state.js";
 import {
   settledWrites,
   settleQueries,
@@ -190,7 +189,7 @@ function UnsavedWords(): ReactElement {
 
 function signInTeammate(): void {
   writeAppState(
-    stateWith(NO_EXPERIMENTS, {
+    stateWith({
       account: {
         status: ACCOUNT_STATUS.SIGNED_IN,
         id: "user-teammate",
@@ -219,7 +218,7 @@ function mount(
   document.body.append(container);
   const root = createRoot(container);
   roots.push(root);
-  writeExperiments(NO_EXPERIMENTS);
+  writeStateWith();
   const saved: TasksEditAnswer = { saved: true };
 
   const onEdit = (request: DescriptionEditRequest) => {

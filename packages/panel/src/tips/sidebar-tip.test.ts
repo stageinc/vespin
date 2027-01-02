@@ -33,13 +33,12 @@ test("the iPhone tip draws a QR code, opens TestFlight directly, and counts as t
     createElement(SidebarTip, { accountId: undefined, workspaceId: undefined, roomy: true }),
   );
 
-  const state = stateWith({}, {});
+  const state = stateWith();
   writeAppState({
     ...state,
     run: { ...state.run, profile: RUN_PROFILE.TASKS, fixtureStage: FIXTURE_STAGE.TIPS },
     settings: {
       stored: { ...APP_SETTING_DEFAULTS, tipsSeen },
-      experiments: {},
       accountRead: true,
     },
   });

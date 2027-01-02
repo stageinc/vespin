@@ -73,6 +73,7 @@ import {
   CHOICE_MARK,
   ConfirmAsk,
   ConnectionRow,
+  type ConnectionToggle,
   EmptyState,
   FORM_SPACING,
   GLYPH,
@@ -221,6 +222,7 @@ type HeldCredential = Credential<
 interface CredentialWrites {
   readonly rename: (credential: HeldCredential, name: string) => void;
   readonly move: (from: number, to: number) => void;
+  readonly setPaused: (credential: HeldCredential, paused: boolean) => void;
 }
 
 function useCredentialWrites(
@@ -256,6 +258,24 @@ function useCredentialWrites(
         refused: (answer) => ("failure" in answer ? CREDENTIAL_WORDS.REORDER_FAILED : undefined),
         unanswered: CREDENTIAL_WORDS.REORDER_FAILED,
       });
+    },
+    setPaused: (credential, paused) => {
+      if (workspaceId === undefined) return;
+      const kind = "plan" in credential ? credential.plan.kind : PROVIDER_KEY_KIND.API_KEY;
+      void write(
+        () =>
+          acts[ACT_KIND.PROVIDER_KEY_PAUSE]({
+            workspaceId,
+            provider,
+            kind,
+            subscriptionId: credential.id,
+            paused,
+          }),
+        {
+          refused: (answer) => ("failure" in answer ? CREDENTIAL_WORDS.PAUSE_FAILED : undefined),
+          unanswered: CREDENTIAL_WORDS.PAUSE_FAILED,
+        },
+      );
     },
   };
 }
@@ -365,6 +385,7 @@ function PlanCard({
   provider,
   plan,
   name,
+  toggle,
   moves,
   reset,
   onRename,
@@ -374,6 +395,7 @@ function PlanCard({
   readonly provider: PlanProvider;
   readonly plan: AppSending<SubscriptionKeySummary>;
   readonly name: string;
+  readonly toggle: ConnectionToggle | undefined;
   readonly moves: readonly MenuRowAct[];
   readonly reset: UsageLimitReset | undefined;
   readonly onRename: (name: string) => void;
@@ -458,6 +480,7 @@ function PlanCard({
       name={name}
       lines={lines}
       menu={settled ? menu : []}
+      toggle={toggle}
       menuTestId={moreTestId(plan.id)}
     >
       {offersFix ? (
@@ -512,6 +535,7 @@ function KeyRow({
   name = apiKeyName(held),
   scope,
   manages = true,
+  toggle,
   rename,
   moves = [],
   onRemove,
@@ -521,6 +545,7 @@ function KeyRow({
   readonly name?: string;
   readonly scope?: typeof PROVIDER_KEY_SCOPE.WORKSPACE;
   readonly manages?: boolean;
+  readonly toggle?: ConnectionToggle | undefined;
   readonly rename?: MenuRowAct | undefined;
   readonly moves?: readonly MenuRowAct[];
   readonly onRemove: (removal: Removal) => void;
@@ -558,6 +583,7 @@ function KeyRow({
             ]
           : []
       }
+      toggle={toggle}
       menuTestId={moreTestId(held.id ?? provider)}
     >
       {stands || !changes ? null : (
@@ -642,6 +668,19 @@ function ProviderSections({
     onPress: () => writes.rename(credential, name),
   });
 
+  const activeToggle = (credential: HeldCredential): ConnectionToggle | undefined => {
+    const row = "plan" in credential ? credential.plan : credential.key;
+
+    if (row.id === undefined) return undefined;
+
+    return {
+      on: row.paused !== true,
+      disabled: row.sending,
+      onChange: (on) => writes.setPaused(credential, !on),
+      testId: `credential-active-${row.id}`,
+    };
+  };
+
   const moveActs = (at: number): readonly MenuRowAct[] =>
     sending
       ? []
@@ -684,6 +723,7 @@ function ProviderSections({
                     ? undefined
                     : renameAct(credential, apiKeyName(credential.key))
                 }
+                toggle={activeToggle(credential)}
                 moves={moveActs(at)}
                 onRemove={onRemove}
               />
@@ -692,6 +732,7 @@ function ProviderSections({
                 provider={provider}
                 plan={credential.plan}
                 name={names.get(credential.plan.id) ?? HARNESS_PLAN[provider].planName}
+                toggle={activeToggle(credential)}
                 moves={moveActs(at)}
                 reset={offerReset(credential.plan)}
                 onRename={(name) => writes.rename(credential, name)}

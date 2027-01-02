@@ -35,6 +35,7 @@ import {
   fixedSize,
   foregroundStyle,
   frame,
+  labelsHidden,
   lineLimit,
   listRowBackground,
   listRowInsets,
@@ -149,7 +150,7 @@ export const FORM_SPACING = {
 
 export type FormSpacing = (typeof FORM_SPACING)[keyof typeof FORM_SPACING];
 
-const CARD_GAP = SPACE.S3;
+export const CARD_GAP = SPACE.S3;
 
 const ACCOUNT_FACE_SIZE = MARK_SIZE.ACCOUNT_FACE;
 
@@ -1772,6 +1773,13 @@ export function CardPart({
   );
 }
 
+export interface ConnectionToggle {
+  readonly on: boolean;
+  readonly disabled?: boolean | undefined;
+  readonly onChange: (on: boolean) => void;
+  readonly testId?: string | undefined;
+}
+
 type ConnectionRowProps = {
   readonly name: string;
   readonly mark?: IntegrationMarkAsset | undefined;
@@ -1783,6 +1791,7 @@ type ConnectionRowProps = {
   readonly macApp?: { readonly icon: MenuPhotoFile | undefined } | undefined;
   readonly lines: readonly ConnectionLine[];
   readonly act?: ConnectionAct | undefined;
+  readonly toggle?: ConnectionToggle | undefined;
   readonly menu?: readonly MemberRowAct[] | undefined;
   readonly menuTestId?: string | undefined;
   readonly swipeSymbols?: boolean | undefined;
@@ -1938,6 +1947,30 @@ function ConnectionActButton({ act }: { readonly act: ConnectionAct }) {
   );
 }
 
+function ConnectionSwitch({
+  name,
+  toggle,
+}: {
+  readonly name: string;
+  readonly toggle: ConnectionToggle;
+}) {
+  const colors = useColors();
+
+  return (
+    <Toggle
+      label={name}
+      isOn={toggle.on}
+      onIsOnChange={toggle.onChange}
+      modifiers={[
+        labelsHidden(),
+        tint(colors.ACCENT),
+        disabled(toggle.disabled === true),
+        ...(toggle.testId === undefined ? [] : [accessibilityIdentifier(toggle.testId)]),
+      ]}
+    />
+  );
+}
+
 export function ConnectionRow({
   name,
   mark,
@@ -1949,6 +1982,7 @@ export function ConnectionRow({
   macApp,
   lines,
   act,
+  toggle,
   menu = [],
   menuTestId,
   swipeSymbols = false,
@@ -1996,7 +2030,7 @@ export function ConnectionRow({
       }
       name={name}
       lines={lines}
-      fillsWords={act !== undefined && !large}
+      fillsWords={(act !== undefined || toggle !== undefined) && !large}
       end={
         onOpen !== undefined ? (
           <HStack spacing={SPACE_OFF_GRID.S2_5}>
@@ -2009,14 +2043,15 @@ export function ConnectionRow({
             )}
             <GoesMark goes={goes} />
           </HStack>
-        ) : act === undefined ? (
+        ) : act === undefined && toggle === undefined ? (
           more
         ) : (
           <HStack
             spacing={SPACE_OFF_GRID.S2_5}
             modifiers={large ? [] : [fixedSize({ horizontal: true, vertical: false })]}
           >
-            <ConnectionActButton act={act} />
+            {act === undefined ? null : <ConnectionActButton act={act} />}
+            {toggle === undefined ? null : <ConnectionSwitch name={name} toggle={toggle} />}
             {more}
           </HStack>
         )
@@ -2034,6 +2069,8 @@ export function ConnectionRow({
 
   const swiped = menu.filter((each) => each.destructive === true);
 
+  const spoken = toggle === undefined ? spokenValue(said) : [];
+
   const card =
     children === undefined ? (
       drawn
@@ -2043,12 +2080,12 @@ export function ConnectionRow({
         spacing={SPACE_OFF_GRID.S3_5}
         modifiers={[buttonStyle("borderless")]}
       >
-        <HStack modifiers={spokenValue(said)}>{drawn}</HStack>
+        <HStack modifiers={spoken}>{drawn}</HStack>
         {children}
       </VStack>
     );
 
-  const placed = children === undefined ? spokenValue(said) : [];
+  const placed = children === undefined ? spoken : [];
 
   if (swiped.length === 0) return <HStack modifiers={placed}>{card}</HStack>;
 

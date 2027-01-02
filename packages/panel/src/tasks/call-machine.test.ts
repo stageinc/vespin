@@ -55,7 +55,7 @@ async function rowOf(call: Pick<ToolPart, "tool" | "input" | "output">): Promise
   fakeActs({
     act: () => Promise.resolve({ status: FAKE_ANSWER.REFUSED, reason: "Not here." }),
   });
-  handState({}, { workspaceTools: { [AGENT]: { rows: TOOLS } } });
+  handState({ workspaceTools: { [AGENT]: { rows: TOOLS } } });
   root = createRoot(document.body.appendChild(document.createElement("div")));
 
   const part: ToolPart = {

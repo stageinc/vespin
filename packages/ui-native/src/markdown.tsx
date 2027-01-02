@@ -55,7 +55,7 @@ import { COPY_BAR_PADDING, CopyPress } from "./copy-press.js";
 import { DiagramBlock, DiagramRenderer } from "./diagram.js";
 import { type ExcerptRow, excerptGutter, excerptRowHeard } from "./diff-excerpt-model.js";
 import { DraftCard } from "./draft-card.js";
-import { ENTITY_GLYPH } from "./entity-glyph.js";
+import { entityGlyph } from "./entity-glyph.js";
 import { FileChip } from "./file-chip.js";
 import { ALERT_GLYPH, GLYPH, glyphSymbol } from "./glyph.js";
 import {
@@ -65,7 +65,12 @@ import {
   usePicturesView,
   usePictureView,
 } from "./held-menu.js";
-import { inlineChipDrop, inlineChipMaxWidth, wordsBesideChips } from "./inline-chip-model.js";
+import {
+  inlineChipDrop,
+  inlineChipMaxWidth,
+  wordsBesideChips,
+  wordsLeadingChip,
+} from "./inline-chip-model.js";
 import {
   INLINE_CODE_PAD,
   INLINE_CODE_PAD_TRIM,
@@ -453,7 +458,7 @@ function useDrawnChip(chip: MarkdownChip, drawing: Drawing) {
     lead: (size: number) =>
       mark === undefined ? (
         <ChipSymbol
-          glyph={closed ? GLYPH.CLOSED_CHIP : (standing?.glyph ?? ENTITY_GLYPH[chip.entity])}
+          glyph={closed ? GLYPH.CLOSED_CHIP : (standing?.glyph ?? entityGlyph(chip.entity))}
           size={size}
           color={standing === undefined ? colors.TEXT_MUTED : toneColor(colors, standing.tone)}
         />
@@ -771,9 +776,19 @@ function RunView({
     }
 
     case MARKDOWN_RUN.CHIP:
-      return <MentionChip chip={run.chip} drawing={drawing} />;
+      return (
+        <>
+          {wordsLeadingChip(before)}
+          <MentionChip chip={run.chip} drawing={drawing} />
+        </>
+      );
     case MARKDOWN_RUN.PICTURE:
-      return <PictureChip name={run.name} drawing={drawing} />;
+      return (
+        <>
+          {wordsLeadingChip(before)}
+          <PictureChip name={run.name} drawing={drawing} />
+        </>
+      );
     case MARKDOWN_RUN.BREAK:
       return <Text>{"\n"}</Text>;
   }

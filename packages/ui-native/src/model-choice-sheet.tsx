@@ -30,6 +30,7 @@ import {
   foregroundStyle,
   frame,
   lineLimit,
+  listRowSpacing,
   listSectionSpacing,
   monospacedDigit,
   navigationBarTitleDisplayMode,
@@ -69,7 +70,7 @@ import { HarnessMark } from "./marks.js";
 import { replayPrivate } from "./replay-private.js";
 import { SectionFooter } from "./row-list.js";
 import { FOOTER_TONE } from "./section-look.js";
-import { type PickOption, PickRows, ToggleRow } from "./settings-form.js";
+import { CARD_GAP, type PickOption, PickRows, ToggleRow } from "./settings-form.js";
 import { Text } from "./text.js";
 import { ElevatedGround, useColors } from "./tokens/colors.js";
 import { LAYOUT_SIZE, MARK_SIZE, SPACE, SPACE_OFF_GRID } from "./tokens/space.js";
@@ -500,11 +501,13 @@ function ModelPage({
   title,
   search,
   loading = false,
+  carded = false,
   children,
 }: {
   readonly title: string;
   readonly search?: ModelSearch | undefined;
   readonly loading?: boolean | undefined;
+  readonly carded?: boolean | undefined;
   readonly children: ReactNode;
 }) {
   const colors = useColors();
@@ -528,7 +531,11 @@ function ModelPage({
             scrollDismissesKeyboard("interactively"),
             softTopEdge(),
             ...(search === undefined
-              ? [listSectionSpacing("compact"), brandFont({ textStyle: TYPE_ROLE.ROW_TITLE })]
+              ? [
+                  listSectionSpacing("compact"),
+                  ...(carded ? [listRowSpacing(CARD_GAP)] : []),
+                  brandFont({ textStyle: TYPE_ROLE.ROW_TITLE }),
+                ]
               : []),
           ]}
         >
@@ -712,7 +719,9 @@ function ModelChoiceList(props: ModelChoices & { readonly onDone?: (() => void) 
       </NavigationDestination>
       {usagePages.map(({ provider, page }) => (
         <NavigationDestination key={provider} value={usagePage(provider)}>
-          <ModelPage title={CHOICE_WORDS.USAGE_OF(harnessNameOf(provider))}>{page}</ModelPage>
+          <ModelPage title={CHOICE_WORDS.USAGE_OF(harnessNameOf(provider))} carded>
+            {page}
+          </ModelPage>
         </NavigationDestination>
       ))}
     </NavigationStack>

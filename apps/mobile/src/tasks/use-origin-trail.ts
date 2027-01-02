@@ -7,11 +7,11 @@ import {
   taskOriginTrailOf,
 } from "@repo/features/origin-trail-model";
 import { heldValue } from "@repo/host/held-read";
+import { useEntityReads } from "@repo/host/react";
 import { pullRequestPlace } from "@repo/host/task-list-windows";
 import type { OriginMessageRead } from "@repo/ui-native";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useManagerChat, useManagerChatThread, useShownAgentRead } from "../agents/use-agent.js";
-import { useTaskListCollections } from "../host/host-provider.js";
 import { useAgentPullRequestsAt } from "./task-windows.js";
 
 export interface HeldOriginTrail {
@@ -48,7 +48,7 @@ function useExtraAgents(
 }
 
 export function useAgentOriginTrail(openerId: string | undefined): HeldOriginTrail | undefined {
-  const { agents } = useTaskListCollections();
+  const { agents } = useEntityReads();
   const held = useRef<HeldOriginTrail | undefined>(undefined);
   const [missingId, setMissingId] = useState<string | undefined>(undefined);
   const shownOpener = useShownAgentRead(openerId ?? "").agent;
@@ -57,20 +57,11 @@ export function useAgentOriginTrail(openerId: string | undefined): HeldOriginTra
 
   const rowOf = useCallback(
     (agentId: string): ListedAgent | undefined =>
-      agents.get(agentId) ??
+      agents.row(agentId) ??
       (shownOpener?.id === agentId ? shownOpener : undefined) ??
       (shownMissing?.id === agentId ? shownMissing : undefined) ??
       extras.get(agentId),
     [agents, shownOpener, shownMissing, extras],
-  );
-
-  const subscribe = useCallback(
-    (heard: () => void) => {
-      const subscription = agents.subscribeChanges(heard, { includeInitialState: false });
-
-      return () => subscription.unsubscribe();
-    },
-    [agents],
   );
 
   const read = (): HeldOriginTrail | undefined => {
@@ -94,7 +85,7 @@ export function useAgentOriginTrail(openerId: string | undefined): HeldOriginTra
     return held.current;
   };
 
-  const shown = useSyncExternalStore(subscribe, read, read);
+  const shown = useSyncExternalStore(agents.listen, read, read);
   const nextMissing = shown?.trail.missing;
 
   useEffect(() => {
@@ -107,7 +98,7 @@ export function useAgentOriginTrail(openerId: string | undefined): HeldOriginTra
 export function useTaskOriginTrail(
   task: OriginTask & { readonly workspaceId: string },
 ): HeldOriginTrail | undefined {
-  const { agents } = useTaskListCollections();
+  const { agents } = useEntityReads();
   const held = useRef<HeldOriginTrail | undefined>(undefined);
   const [missingId, setMissingId] = useState<string | undefined>(undefined);
   const shownMissing = useShownAgentRead(missingId ?? "").agent;
@@ -115,19 +106,10 @@ export function useTaskOriginTrail(
 
   const rowOf = useCallback(
     (agentId: string): ListedAgent | undefined =>
-      agents.get(agentId) ??
+      agents.row(agentId) ??
       (shownMissing?.id === agentId ? shownMissing : undefined) ??
       extras.get(agentId),
     [agents, shownMissing, extras],
-  );
-
-  const subscribe = useCallback(
-    (heard: () => void) => {
-      const subscription = agents.subscribeChanges(heard, { includeInitialState: false });
-
-      return () => subscription.unsubscribe();
-    },
-    [agents],
   );
 
   const read = (): HeldOriginTrail | undefined => {
@@ -146,7 +128,7 @@ export function useTaskOriginTrail(
     return held.current;
   };
 
-  const shown = useSyncExternalStore(subscribe, read, read);
+  const shown = useSyncExternalStore(agents.listen, read, read);
   const nextMissing = shown?.trail.missing;
 
   useEffect(() => {

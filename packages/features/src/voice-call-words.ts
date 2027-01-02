@@ -29,6 +29,10 @@ const CALL_AGENT_WORD = {
   WORKING: "Working",
 } as const;
 
+export const CALL_FAILURE_WORDS = {
+  MICROPHONE_FAILED: "Couldn't open the microphone.",
+} as const;
+
 export const CALL_MARK_WORDS = {
   STARTED: "Call started",
   TEAMMATE_STARTED: "started a call",

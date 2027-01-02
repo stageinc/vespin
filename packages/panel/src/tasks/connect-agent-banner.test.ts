@@ -101,18 +101,15 @@ test("the composer uses the agent workspace for provider offers, copying and set
     { workspaceId: "ws-stage", workspaceName: "Stage", providers: [MODEL_PROVIDER.ANTHROPIC] },
   ];
 
-  handState(
-    {},
-    {
-      account: signedInAs(account).account,
-      [LIVE_READ.PROVIDER_KEYS]: {
-        [account.id]: {
-          [SHOWN_WORKSPACE]: { rows: { keys: [], otherWorkspaces: otherWorkspaces.slice(0, 1) } },
-          [workspaceId]: { rows: { keys: [], otherWorkspaces } },
-        },
+  handState({
+    account: signedInAs(account).account,
+    [LIVE_READ.PROVIDER_KEYS]: {
+      [account.id]: {
+        [SHOWN_WORKSPACE]: { rows: { keys: [], otherWorkspaces: otherWorkspaces.slice(0, 1) } },
+        [workspaceId]: { rows: { keys: [], otherWorkspaces } },
       },
     },
-  );
+  });
 
   const host = drawClaudeBanner(workspaceId, openSettings);
   await vi.waitFor(() => expect(host.textContent).toContain("Your connections from Stage"));

@@ -1,6 +1,5 @@
 import { ACTION_RESULT_STATUS, type ActionResult } from "@repo/wire";
 import { Predicate, Schema } from "effect";
-import type { ExperimentChoices } from "./experiments.js";
 import { APP_SETTING_DEFAULTS, type StoredAppSettings } from "./schema-access.js";
 
 export type {
@@ -10,7 +9,6 @@ export type {
 
 export interface AppSettings {
   stored: StoredAppSettings;
-  experiments: ExperimentChoices;
   accountRead: boolean;
 }
 
@@ -38,12 +36,11 @@ type ResolvedSettingField =
 
 export type AppSettingsView = Omit<StoredAppSettings, ResolvedSettingField> & {
   [Field in ResolvedSettingField]-?: NonNullable<StoredAppSettings[Field]>;
-} & { experiments: ExperimentChoices; accountRead: boolean };
+} & { accountRead: boolean };
 
 export function appSettingsView(settings: AppSettings): AppSettingsView {
   return {
     ...settings.stored,
-    experiments: settings.experiments,
     accountRead: settings.accountRead,
     theme: settings.stored.theme ?? APP_SETTING_DEFAULTS.theme,
     zoom: settings.stored.zoom ?? APP_SETTING_DEFAULTS.zoom,
@@ -76,10 +73,7 @@ export type SettingsUpdateResult = ActionResult & {
 };
 
 export const appSettingsSchema = Schema.declare(
-  (value): value is AppSettings =>
-    Predicate.isObject(value) &&
-    Predicate.isObject(value.stored) &&
-    Predicate.isObject(value.experiments),
+  (value): value is AppSettings => Predicate.isObject(value) && Predicate.isObject(value.stored),
 );
 
 export const settingsUpdateResultSchema = Schema.Union([

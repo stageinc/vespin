@@ -197,7 +197,7 @@ export const heldTaskReads = /* @__PURE__ */ Effect.fn("host/heldTaskReads")(fun
 
       if (!opened.ok) {
         if (opened.failure !== TASK_CALL_FAILURE.NOT_FOUND) {
-          answers.unanswered();
+          answers.unanswered(opened.cause);
 
           return yield* Effect.fail(opened.failure);
         }
