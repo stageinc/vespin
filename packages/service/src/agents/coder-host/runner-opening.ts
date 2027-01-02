@@ -245,7 +245,7 @@ const recycledIdle = (ctx: RunnerContext, agent: Agent, handed: TurnHanded) =>
 
     if (Option.isSome(yield* readNativeRewind(target))) return false;
 
-    if (!(yield* lastStartedTurnSettled(agent.conversationId))) return false;
+    if (!(yield* lastStartedTurnSettled(target))) return false;
 
     return yield* statelessManagerSandboxesOn(agent);
   });

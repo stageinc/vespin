@@ -469,15 +469,21 @@ const findQueued = SqlSchema.findOneOption({
 });
 
 const findLastStarted = SqlSchema.findOneOption({
-  Request: Schema.Struct({ conversationId: Schema.String }),
+  Request: Schema.Struct({ userId: Schema.String, conversationId: Schema.String }),
   Result: Schema.Struct({ status: TurnStatusSchema }),
-  execute: ({ conversationId }) =>
+  execute: ({ userId, conversationId }) =>
     Database.use((db) =>
       db
         .select({ status: turns.status })
         .from(turns)
-        .where(and(eq(turns.conversationId, conversationId), isNotNull(turns.startedAt)))
-        .orderBy(desc(turns.queuedAt), desc(turns.id))
+        .where(
+          and(
+            eq(turns.userId, userId),
+            eq(turns.conversationId, conversationId),
+            isNotNull(turns.startedAt),
+          ),
+        )
+        .orderBy(desc(turns.startedAt), desc(turns.queuedAt), desc(turns.id))
         .limit(1),
     ),
 });
@@ -1431,9 +1437,12 @@ export function hasTurnAtWork(conversationId: string): TurnStateEffect<boolean> 
   return Effect.map(findStanding({ conversationId, statuses: TURN_OPEN }), Option.isSome);
 }
 
-export function lastStartedTurnSettled(conversationId: string): TurnStateEffect<boolean> {
+export function lastStartedTurnSettled(target: {
+  readonly userId: string;
+  readonly conversationId: string;
+}): TurnStateEffect<boolean> {
   return Effect.map(
-    findLastStarted({ conversationId }),
+    findLastStarted(target),
     Option.exists(({ status }) => status === TURN_STATUS.SETTLED),
   );
 }
