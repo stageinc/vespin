@@ -63,6 +63,7 @@ import { useNewestNote } from "../newest-note.js";
 import { LINK_OPENS, useOpenLink } from "../open-link.js";
 import { useSheetAtHalf } from "../sheet-stack.js";
 import { openingThread, sentBack, standingThread } from "../tasks/comment-refusals.js";
+import { type CommentSteps, commentSteps } from "../tasks/comment-steps.js";
 import { LinkWorkspace } from "../tasks/link-standings.js";
 import { useAgentsOnTasks } from "../tasks/task-windows.js";
 import {
@@ -97,6 +98,8 @@ const WORDS = {
   NOT_FOUND: "Comment not found",
   RESOLVE: "Resolve",
   REOPEN: "Reopen",
+  PREVIOUS: "Previous comment",
+  NEXT: "Next comment",
   CLOSE: "Close",
   COPY_LINK: "Copy link",
   ON_PAGE: "The whole page",
@@ -333,6 +336,25 @@ function threadHeading(thread: DescriptionCommentThread): string {
   return quoteOf(thread.quote);
 }
 
+function stepButtons({ previous, next }: CommentSteps, onStep: (threadId: string) => void) {
+  return [
+    { label: WORDS.PREVIOUS, symbol: GLYPH.BACK, to: previous },
+    { label: WORDS.NEXT, symbol: GLYPH.DISCLOSURE, to: next },
+  ].map(({ label, symbol, to }) => (
+    <Stack.Toolbar.Button
+      key={label}
+      icon={glyphSymbol(symbol)}
+      accessibilityLabel={label}
+      disabled={to === undefined}
+      onPress={() => {
+        if (to !== undefined) onStep(to);
+      }}
+    >
+      {label}
+    </Stack.Toolbar.Button>
+  ));
+}
+
 export function CommentThreadScreen() {
   const {
     id = "",
@@ -357,7 +379,12 @@ function CommentThread({
   const overview = useCommentTask(taskId);
   const openLink = useOpenLink(overview?.task.workspaceId, LINK_OPENS.OUT_OF_SHEET);
   const comments = useTaskCommentsRead(overview?.task.id, pageId);
-  const thread = heldValue(comments)?.find((each) => each.id === id);
+  const threads = heldValue(comments);
+  const thread = threads?.find((each) => each.id === id);
+
+  const steps =
+    threads === undefined || pageId !== undefined ? undefined : commentSteps(threads, id);
+
   const reply = useCommentReply(taskId, id);
   const media = useCommentMedia(overview?.task.id, thread);
   const settle = useCommentSettle(taskId);
@@ -370,6 +397,9 @@ function CommentThread({
   const leave = useCallback(() => {
     if (router.canGoBack()) router.back();
   }, [router]);
+
+  const stepTo = (threadId: string) =>
+    router.replace({ pathname: COMMENT_ROUTE.THREAD, params: { id: threadId, task: taskId } });
 
   const commentActsOf = useCommentActs(taskId, id, leave);
   const editField = useRef<PillFieldHandle | null>(null);
@@ -513,6 +543,7 @@ function CommentThread({
       <CommentSheetBar path={path} half={half} />
       {thread === undefined ? null : (
         <Stack.Toolbar placement="right">
+          {steps === undefined ? null : stepButtons(steps, stepTo)}
           <Stack.Toolbar.Button
             icon={glyphSymbol(threadOpen(thread) ? GLYPH.CHECK : GLYPH.RESTORE)}
             accessibilityLabel={threadOpen(thread) ? WORDS.RESOLVE : WORDS.REOPEN}
