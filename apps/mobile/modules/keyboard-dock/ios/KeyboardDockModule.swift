@@ -89,7 +89,7 @@ private let endReach: CGFloat = 48
 private let glideDuration: TimeInterval = 0.35
 private let glideBounce: CGFloat = 0.1
 
-final class KeyboardDockView: ExpoView {
+final class KeyboardDockView: ExpoView, RoomHoldingDock {
   let onOverlap = EventDispatcher()
 
   private var told: CGFloat?
@@ -124,6 +124,8 @@ final class KeyboardDockView: ExpoView {
   private weak var watchedBar: UIView?
 
   private var lastLift: CGFloat = 0
+
+  private var heldBar: CGFloat?
 
   var riseDuration: TimeInterval = 0
 
@@ -234,6 +236,11 @@ final class KeyboardDockView: ExpoView {
     }
   }
 
+  func holdRoom(_ held: Bool) {
+    heldBar = held && mounted.count > 1 ? mounted.last?.bounds.height : nil
+    roomScroll()
+  }
+
   func isRooming(_ scroller: UIScrollView?) -> Bool {
     roomed === scroller
   }
@@ -251,7 +258,7 @@ final class KeyboardDockView: ExpoView {
 
   private func roomScroll() {
     guard let scroller = roomed, scroller.window != nil, let bar = mounted.last, mounted.count > 1 else { return }
-    let barTop = bar.center.y - bar.bounds.height / 2 - lastLift
+    let barTop = bar.center.y + bar.bounds.height / 2 - (heldBar ?? bar.bounds.height) - lastLift
     let scrollerBottom = scroller.convert(CGPoint(x: 0, y: scroller.bounds.maxY), to: self).y
     let room = max(0, scrollerBottom - barTop)
     let indicatorRoom = max(0, room - safeAreaInsets.bottom)

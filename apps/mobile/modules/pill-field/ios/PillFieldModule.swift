@@ -7,8 +7,16 @@ public final class PillFieldModule: Module {
   public func definition() -> ModuleDefinition {
     Name("PillField")
 
+    OnCreate {
+      ExpandRegionModifier.register()
+    }
+
+    OnDestroy {
+      ExpandRegionModifier.unregister()
+    }
+
     View(PillFieldView.self) {
-      Events("onWords", "onHeight", "onFocusChange", "onPillPress", "onOffer", "onBareOffer", "onPastePictures")
+      Events("onWords", "onHeight", "onFocusChange", "onPillPress", "onOffer", "onBareOffer", "onPastePictures", "onExpansion")
 
       Prop("value") { (view: PillFieldView, value: ValueRecord) in
         view.take(joinedRuns(value.runs), seen: value.seen)
@@ -32,6 +40,10 @@ public final class PillFieldModule: Module {
 
       Prop("editable") { (view: PillFieldView, editable: Bool?) in
         view.editable = editable ?? true
+      }
+
+      Prop("expands") { (view: PillFieldView, expands: Bool?) in
+        view.expansion.enabled = expands ?? false
       }
 
       Prop("pastesPictures") { (view: PillFieldView, pastes: Bool?) in
@@ -797,6 +809,15 @@ final class PillTextView: UITextView {
     set { super.accessibilityValue = newValue }
   }
 
+  override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
+    get {
+      guard let expansion = field?.expansion, expansion.enabled else { return super.accessibilityCustomActions }
+      let toggle = UIAccessibilityCustomAction(name: expansion.expanded ? "Collapse" : "Expand") { _ in expansion.toggle() }
+      return [toggle] + (super.accessibilityCustomActions ?? [])
+    }
+    set { super.accessibilityCustomActions = newValue }
+  }
+
   override var keyCommands: [UIKeyCommand]? {
     guard let field, field.offerShown else { return super.keyCommands }
     var commands = [
@@ -830,6 +851,7 @@ final class PillFieldView: ExpoView, UITextViewDelegate {
   let onOffer = EventDispatcher()
   let onBareOffer = EventDispatcher()
   let onPastePictures = EventDispatcher()
+  let onExpansion = EventDispatcher()
   private var newestPaste = 0
   private var pastes: [Int: Task<[String], Never>] = [:]
 
@@ -884,8 +906,16 @@ final class PillFieldView: ExpoView, UITextViewDelegate {
 
   private lazy var heightMotion = HeightMotion(
     step: { [weak self] height in self?.setViewSize(CGSize(width: CGFloat.nan, height: height)) },
-    settle: { [weak self] height in self?.onHeight(["height": height]) },
+    settle: { [weak self] height in
+      self?.onHeight(["height": height])
+      self?.expansion.settled()
+    },
     seen: { [weak self] in self?.frame.height ?? 0 }
+  )
+
+  private(set) lazy var expansion = FieldExpansion(
+    field: self, textView: textView, motion: heightMotion,
+    onHold: { [weak self] held in self?.onExpansion(["held": held]) }
   )
 
   private var toldWidth: CGFloat?
@@ -1077,6 +1107,7 @@ final class PillFieldView: ExpoView, UITextViewDelegate {
     }
 
     quiet = false
+    expansion.collapse()
     followOffer(before: "", selected: false)
     return ["runs": held.map(\.told), "changes": changes]
   }
@@ -1176,6 +1207,11 @@ final class PillFieldView: ExpoView, UITextViewDelegate {
   override func willMove(toWindow newWindow: UIWindow?) {
     super.willMove(toWindow: newWindow)
     if newWindow == nil { bareOfferBar.hide() }
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    expansion.stand()
   }
 
   func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -1782,6 +1818,7 @@ final class PillFieldView: ExpoView, UITextViewDelegate {
         needsReveal = false
         if textView.isFirstResponder { textView.scrollRangeToVisible(textView.selectedRange) }
       }
+      expansion.keepPlace()
       return
     }
 
@@ -1817,14 +1854,19 @@ final class PillFieldView: ExpoView, UITextViewDelegate {
 
     let widthMoved = toldWidth.map { abs($0 - width) >= heightStep } ?? true
     toldWidth = width
-    if let target = heightMotion.target, abs(target - height) < heightStep, !widthMoved || !heightMotion.moving {
+    expansion.compact = height
+    expansion.keepPlace()
+    if widthMoved { expansion.collapse() }
+    guard !expansion.dragging else { return }
+    let standing = expansion.expanded ? expansion.full : height
+    if let target = heightMotion.target, abs(target - standing) < heightStep, !widthMoved || !heightMotion.moving {
       updateBareOfferBar()
       return
     }
     if widthMoved || window == nil {
-      heightMotion.jump(to: height)
+      heightMotion.jump(to: standing)
     } else {
-      heightMotion.move(to: height)
+      heightMotion.move(to: standing)
     }
     updateBareOfferBar()
   }

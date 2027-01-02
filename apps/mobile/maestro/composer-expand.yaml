@@ -1,0 +1,30 @@
+appId: dev.vespin.ios
+tags: [composer]
+---
+- launchApp:
+    clearState: true
+    arguments:
+      fixture: inbox
+      agent: 5ebf7192-3a6c-4d84-8fac-6b7c8d9eafb5
+- extendedWaitUntil:
+    visible: "Send a follow-up"
+    timeout: 30000
+- tapOn:
+    id: "composer-field"
+- inputText: "Keep this draft."
+- waitForAnimationToEnd
+- takeScreenshot: composer-compact
+- swipe:
+    from:
+      id: "composer-field"
+    direction: UP
+- waitForAnimationToEnd
+- takeScreenshot: composer-full
+- assertVisible: "Keep this draft."
+- swipe:
+    from:
+      id: "composer-field"
+    direction: DOWN
+- waitForAnimationToEnd
+- assertVisible: "Keep this draft."
+- takeScreenshot: composer-compact-again

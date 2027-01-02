@@ -18,3 +18,29 @@ export function resolvedDockRoom<Kind>(
 
   return kept.get(kind) ?? defaultRoom;
 }
+
+export interface HeldWhile {
+  readonly hold: (held: boolean) => void;
+  readonly run: (key: string, act: () => void) => void;
+}
+
+export function heldWhile(): HeldWhile {
+  let holding = false;
+  const waiting = new Map<string, () => void>();
+
+  return {
+    hold: (held) => {
+      holding = held;
+
+      if (held) return;
+      const acts = [...waiting.values()];
+      waiting.clear();
+
+      for (const act of acts) act();
+    },
+    run: (key, act) => {
+      if (holding) waiting.set(key, act);
+      else act();
+    },
+  };
+}

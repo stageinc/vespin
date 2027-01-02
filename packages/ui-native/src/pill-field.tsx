@@ -127,6 +127,8 @@ interface PillFieldProps {
   readonly placeholder?: string | undefined;
   readonly placeholderInReplay?: boolean | undefined;
   readonly maxLines?: number | undefined;
+  readonly expands?: boolean | undefined;
+  readonly onExpansion?: ((held: boolean) => void) | undefined;
   readonly editable?: boolean | undefined;
   readonly hidden?: boolean | undefined;
   readonly autoFocus?: boolean | undefined;
@@ -153,6 +155,8 @@ export function PillField({
   placeholder,
   placeholderInReplay,
   maxLines,
+  expands,
+  onExpansion,
   editable,
   hidden = false,
   autoFocus,
@@ -187,6 +191,8 @@ export function PillField({
   const focusHeard = useContext(FocusHeardContext);
 
   useEffect(() => () => focusHeard?.(false, performance.now(), keyField), [focusHeard, keyField]);
+
+  useEffect(() => () => onExpansion?.(false), [onExpansion]);
 
   const focusFirst = useCallback(() => {
     if (autoFocus !== true || !laidOut.current || focusedFirst.current) return;
@@ -326,6 +332,8 @@ export function PillField({
       placeholder={placeholder}
       placeholderInReplay={placeholderInReplay}
       maxLines={maxLines}
+      expands={expands}
+      onExpansion={({ nativeEvent }) => onExpansion?.(nativeEvent.held)}
       editable={editable}
       accessibilityElementsHidden={hidden}
       pastesPictures={onPastePictures !== undefined}

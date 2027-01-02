@@ -90,10 +90,14 @@ interface NativePillFieldProps {
   readonly editable?: boolean | undefined;
   readonly accessibilityElementsHidden: boolean;
   readonly pastesPictures?: boolean | undefined;
+  readonly expands?: boolean | undefined;
   readonly testID?: string | undefined;
   readonly onWords: (event: NativeSyntheticEvent<NativeWords>) => void;
   readonly onHeight: (event: NativeSyntheticEvent<{ readonly height: number }>) => void;
   readonly onFocusChange: (event: NativeSyntheticEvent<{ readonly focused: boolean }>) => void;
+  readonly onExpansion?:
+    | ((event: NativeSyntheticEvent<{ readonly held: boolean }>) => void)
+    | undefined;
   readonly onPillPress?:
     | ((event: NativeSyntheticEvent<{ readonly markdown: string }>) => void)
     | undefined;

@@ -50,6 +50,7 @@ import { type ComposerSend, type ComposerSendLater, pressSend } from "./composer
 import { DICTATION_PHASE, type DictationPhase } from "./dictation-model.js";
 import { levelOfPower, WAVE_SAMPLE_MS } from "./dictation-wave-model.js";
 import { useDockAbove } from "./dock-chips.js";
+import { useDockGuest } from "./dock-guest-room.js";
 import { useSaySent } from "./dock-latest.js";
 import { FadingScroll } from "./fading-scroll.js";
 import {
@@ -61,13 +62,19 @@ import {
   BarHead,
   DECK_BAR_MARGIN,
   DockBarMeasure,
+  DockRoomHold,
   GlassBar,
   useDockKeyboard,
 } from "./glass-bar.js";
 import { GLYPH, type Glyph, glyphImage } from "./glyph.js";
 import { actContent } from "./glyph-label.js";
 import { HostedRoomInset, HostedViews } from "./hosted-views.js";
-import { dictationWave, dropPictures, type TakeDroppedPictures } from "./interactions.js";
+import {
+  dictationWave,
+  dropPictures,
+  expandRegion,
+  type TakeDroppedPictures,
+} from "./interactions.js";
 import type { BareMentionOffer, FieldOffer } from "./offer-tree.js";
 import { PillField, type PillFieldHandle } from "./pill-field.js";
 import type { NativeBareHighlight } from "./pill-field-native.js";
@@ -708,6 +715,7 @@ function useComposerParts(
   props: ComposerProps,
   layoutHeld: boolean,
   oneLine = false,
+  docked = false,
 ): ComposerParts {
   const {
     placeholder,
@@ -803,6 +811,9 @@ function useComposerParts(
   };
 
   const inline = pill && !apart;
+  const holdRoom = useContext(DockRoomHold);
+  const guestStands = (useDockGuest()?.room ?? 0) > 0;
+  const expands = docked && !inline && !oneLine && !guestStands;
 
   const room = padding(composerFieldInsets({ pill, apart, leads }));
 
@@ -839,6 +850,8 @@ function useComposerParts(
           placeholder={placeholder}
           placeholderInReplay={placeholderInReplay}
           maxLines={lines}
+          expands={expands}
+          onExpansion={holdRoom}
           onAtWord={pills?.onAtWord}
           onBareWord={pills?.onBareWord}
           bareHighlight={pills?.bareHighlight}
@@ -1128,7 +1141,7 @@ export function Composer(props: ComposerProps) {
   const [layoutHeld, setLayoutHeld] = useState(false);
   const oneLine = useHeldWhile(useOneLine(props), layoutHeld);
   const standing = oneLine ? { ...props, look: COMPOSER_LOOK.PILL } : props;
-  const parts = useComposerParts(standing, layoutHeld, oneLine);
+  const parts = useComposerParts(standing, layoutHeld, oneLine, true);
   const motion = useMotion(COMPOSER_MOTION, parts.apart);
   const above = useDockAbove(props.above);
   const box = props.look === COMPOSER_LOOK.BOX;
@@ -1147,7 +1160,10 @@ export function Composer(props: ComposerProps) {
         givesSeat={props.givesSeat === true}
         foot={box && !dictating ? row : undefined}
         above={above}
-        modifiers={onDropPictures === undefined ? [] : [dropPictures(onDropPictures)]}
+        modifiers={[
+          expandRegion(),
+          ...(onDropPictures === undefined ? [] : [dropPictures(onDropPictures)]),
+        ]}
         motion={[...swap, ...motion]}
       >
         {dictating ? (

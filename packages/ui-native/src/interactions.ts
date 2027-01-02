@@ -22,6 +22,7 @@ const MODIFIER = {
   FLOATING_FIELD_ROOM: "vespinFloatingFieldRoom",
   DRAG_LINK: "vespinDragLink",
   DROP_PICTURES: "vespinDropPictures",
+  EXPAND_REGION: "vespinExpandRegion",
   DROP_LINK: "vespinDropLink",
   DROP_ON_ROW: "vespinDropOnRow",
   ROW_MENU: "vespinRowMenu",
@@ -87,6 +88,10 @@ export interface CornerDotOptions {
 
 export function cornerDot(options: CornerDotOptions): ModifierConfig {
   return createModifier(MODIFIER.CORNER_DOT, { ...options });
+}
+
+export function expandRegion(): ModifierConfig {
+  return createModifier(MODIFIER.EXPAND_REGION, {});
 }
 
 export function replayPrivate(): ModifierConfig {
