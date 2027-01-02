@@ -6,6 +6,7 @@ import { memberDb } from "@repo/database/core/scoped-db";
 import { readMemberPreferences, writeMemberPreferences } from "@repo/database/models/account-store";
 import { type Agent, createAgent } from "@repo/database/models/agent-store";
 import { bookAgentWakeup } from "@repo/database/models/agent-wakeups";
+import { writeWorkingBoard } from "@repo/database/models/agent-working-boards";
 import {
   createAutomation,
   updateAutomationCommitted,
@@ -19,6 +20,7 @@ import {
   WORKSPACE_MEMORIES,
 } from "@repo/database/models/memory-store";
 import { storeWriter } from "@repo/database/models/writer";
+import { agentTable } from "@repo/database/schemas/agent";
 import { user } from "@repo/database/schemas/auth";
 import { inboxMessage } from "@repo/database/schemas/inbox-message";
 import { task } from "@repo/database/schemas/task";
@@ -1030,5 +1032,101 @@ it.layer(getTestDB())("a coding agent's turn message", (it) => {
       expect(lines).toContain("- 2 more, not shown");
       expect(Math.max(...lines.map((line) => line.length))).toBeLessThan(300);
     }),
+  );
+
+  const BOARD = "## In flight\n\n- Invitations: waiting on review\n";
+  const BOARD_TAG = "<working-board>";
+  const BOARD_BLOCK = `${BOARD_TAG}${BOARD}</working-board>`;
+
+  it.effect.each([
+    { name: "a compaction", handed: handedAfterCompaction({}), fresh: false },
+    { name: "a fresh session", handed: handedToFreshSession({}), fresh: true },
+    {
+      name: "a fresh session after a compaction",
+      handed: handedToFreshSession(handedAfterCompaction({})),
+      fresh: true,
+    },
+  ])(
+    "a manager's first turn of $name ends with its working state, then its working board word for word, each once",
+    ({ handed, fresh }) =>
+      Effect.gen(function* () {
+        const { userId, agent, admitted } = yield* openManager;
+        const typed = typedWith(admitted, agent);
+        yield* bookedFor(agent, "Read the checks.");
+        yield* writeWorkingBoard({ userId, agentId: agent.id, body: BOARD });
+
+        const first = yield* typed(handed, fresh);
+        const text = first.text ?? "";
+        expect(workingStateIn(text)).toContain("Read the checks.");
+        expect(text.endsWith(`</working-state>\n\n${BOARD_BLOCK}`)).toBe(true);
+        expect(text.split("<working-state>")).toHaveLength(2);
+        expect(text.split(BOARD_TAG)).toHaveLength(2);
+        expect(first.handed.workingStateOwed).toBeUndefined();
+
+        const next = yield* typed(first.handed);
+        expect(next.text ?? "").not.toContain(BOARD_TAG);
+
+        const again = yield* typed(handedAfterCompaction(next.handed));
+        expect(again.text ?? "").toContain(BOARD_BLOCK);
+      }),
+  );
+
+  it.effect(
+    "a manager with no working board or an empty one, and a coding agent, are handed none after a compaction or on a fresh session",
+    () =>
+      Effect.gen(function* () {
+        const unsaved = yield* openManager;
+        const cleared = yield* openManager;
+        const coder = yield* openAgent;
+
+        yield* writeWorkingBoard({ userId: cleared.userId, agentId: cleared.agent.id, body: "" });
+        yield* Database.use((db) =>
+          db
+            .update(agentTable)
+            .set({ workingBoard: BOARD, workingBoardUpdatedAt: new Date(TURN_STARTS_AT) })
+            .where(eq(agentTable.id, coder.agent.id)),
+        );
+
+        for (const { agent, admitted } of [unsaved, cleared, coder]) {
+          const typed = typedWith(admitted, agent);
+
+          for (const turn of [
+            yield* typed(handedAfterCompaction({})),
+            yield* typed(handedToFreshSession({}), true),
+          ]) {
+            expect(turn.text ?? "").not.toContain(BOARD_TAG);
+            expect(turn.handed.workingStateOwed).toBeUndefined();
+          }
+        }
+      }),
+  );
+
+  it.effect(
+    "a working board that cannot be read leaves the turn and its working state standing, and is handed on the next one",
+    () =>
+      Effect.gen(function* () {
+        const { userId, agent, admitted } = yield* openManager;
+        const typed = typedWith(admitted, agent);
+        yield* bookedFor(agent, "Read the checks.");
+        yield* writeWorkingBoard({ userId, agentId: agent.id, body: BOARD });
+        const sql = yield* SqlClient.SqlClient;
+
+        yield* sql`alter table "agent" rename column "working_board" to "working_board_away"`;
+
+        const unread = yield* typed(handedToFreshSession({}), true).pipe(
+          Effect.ensuring(
+            Effect.orDie(
+              sql`alter table "agent" rename column "working_board_away" to "working_board"`,
+            ),
+          ),
+        );
+
+        expect(workingStateIn(unread.text)).toContain("Read the checks.");
+        expect(unread.text ?? "").not.toContain(BOARD_TAG);
+
+        const next = yield* typed(unread.handed);
+        expect(next.text ?? "").toContain(BOARD_BLOCK);
+        expect(next.handed.workingStateOwed).toBeUndefined();
+      }),
   );
 });

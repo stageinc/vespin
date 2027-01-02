@@ -7,6 +7,7 @@ import {
   readNativeHanded,
   recordNativeHanded,
 } from "@repo/database/models/agent-store";
+import { readWorkingBoard } from "@repo/database/models/agent-working-boards";
 import { readDescriptionCommentThreads } from "@repo/database/models/description-comments";
 import { readMemberReactionsSince } from "@repo/database/models/manager-chat-reactions";
 import { turnsBefore } from "@repo/database/models/message-reads";
@@ -48,6 +49,7 @@ import {
   taskKey,
   taskWithLead,
   turnKindWords,
+  workingBoardWords,
 } from "./turn-context.js";
 import { managerWorkingState } from "./working-state.js";
 import { workingStyleChangedWords } from "./working-style-lines.js";
@@ -250,6 +252,21 @@ const workingStateOf = (agent: Agent, handed: TurnHanded, now: number) => {
   );
 };
 
+const workingBoardOf = (agent: Agent, handed: TurnHanded) => {
+  if (handed.workingStateOwed !== true || agent.kind !== AGENT_KIND.MANAGER) {
+    return Effect.succeed({ owed: false, text: undefined });
+  }
+
+  return readWorkingBoard({ userId: agent.userId, agentId: agent.id }).pipe(
+    Effect.map((board) => ({
+      owed: false,
+      text: Option.isSome(board) ? workingBoardWords(board.value.body) : undefined,
+    })),
+    Effect.tapError(logStoreFailure),
+    Effect.orElseSucceed(() => ({ owed: true, text: undefined })),
+  );
+};
+
 const promptBased = (turn: CoderTurn, handed: TurnHanded, held: Option.Option<PromptHeld>) => {
   const told = turn.fresh === true ? handedToldPrompt(handed) : handed;
 
@@ -302,6 +319,7 @@ export function coderTurnMessage<R = never>(
     const rules = yield* rulesOf(agent, based);
     const reactions = yield* reactionsOf(admitted, agent, turn, handed, now);
     const workingState = yield* workingStateOf(agent, handed, now);
+    const workingBoard = yield* workingBoardOf(agent, handed);
 
     const next: TurnHanded = {
       ...(taskHanded === undefined ? undefined : { task: taskHanded }),
@@ -315,7 +333,7 @@ export function coderTurnMessage<R = never>(
         : { prefixWorkingStyle: based.prefixWorkingStyle }),
       ...(based.prefixTokens === undefined ? undefined : { prefixTokens: based.prefixTokens }),
       ...(based.toldPrompt === true ? { toldPrompt: true } : undefined),
-      ...(workingState.owed ? { workingStateOwed: true } : undefined),
+      ...(workingState.owed || workingBoard.owed ? { workingStateOwed: true } : undefined),
     };
 
     const parts = [
@@ -328,6 +346,7 @@ export function coderTurnMessage<R = never>(
       task?.text,
       memories,
       workingState.text,
+      workingBoard.text,
     ].filter((part) => part !== undefined);
 
     return { text: parts.length === 0 ? undefined : parts.join("\n\n"), handed: next, clock };
