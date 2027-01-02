@@ -146,6 +146,8 @@ private final class MessageBar: UIView, UIGestureRecognizerDelegate {
     layoutIfNeeded()
     UIView.animate(withDuration: 0.15, delay: 0, options: .curveEaseOut) {
       self.glass.effect = UIGlassEffect(style: .regular)
+    }
+    UIView.animate(withDuration: 0.1, delay: 0.05, options: .curveEaseOut) {
       self.buttons.alpha = 1
     }
   }
