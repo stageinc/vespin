@@ -162,8 +162,7 @@ data with:
 - **Apple:** to deliver push notifications to the iOS app.
 - **Infrastructure providers:** Vercel (hosting, sandboxes, storage), Sail
   and Instabox (sandboxes), Neon and Upstash (databases), PostHog (usage data
-  and session replays), Sentry (error monitoring), Resend (email), Stripe (billing),
-  and Slack.
+  and session replays), Sentry (error monitoring), Resend (email), and Slack.
 - **Integrations you connect:** they receive what your agents send them.
 - **Legal requirements:** where required by law, regulation, or legal process.
 
