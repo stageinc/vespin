@@ -7,6 +7,7 @@ import type {
   GitHubTokenAnswerView,
   GitHubTokenSaveParams,
   MemorySaveParams,
+  ProviderKeyPausedParams,
   ProviderKeyRemoveParams,
   ProviderKeySaveParams,
   ProviderKeysAnswerView,
@@ -28,7 +29,6 @@ import { MACHINE_ASKS_READ } from "@repo/features/machine-ask-live";
 import { MACHINES_READ } from "@repo/features/machine-live";
 import { WORKSPACE_MEMORIES_READ } from "@repo/features/memory-live";
 import { CHATGPT_DEVICE_LOGIN, type ProviderKeysAnswer } from "@repo/features/provider-key-wire";
-import { sentListedSchema } from "@repo/features/sent-wire";
 import { VIEW_CHOICES_READ } from "@repo/features/view-choice-live";
 import {
   declaredWrite,
@@ -37,6 +37,7 @@ import {
   NOT_KEPT,
   type WriteDeclaration,
 } from "@repo/sync";
+import { sentListedSchema } from "@repo/wire/sent";
 import { Clock, Duration, Effect, Option, Schedule, Schema, type Scope } from "effect";
 import * as HttpClient from "effect/http/HttpClient";
 import {
@@ -105,6 +106,7 @@ import {
   githubTokenSaved,
   heldToAccount,
   PROVIDER_KEYS_KIND,
+  providerKeyPausedSet,
   providerKeyRemoved,
   providerKeySaved,
   subscriptionRenamed,
@@ -134,6 +136,7 @@ export type AccountAsksClient = Pick<
   | "refreshPlanUsage"
   | "renameSubscription"
   | "setSubscriptionStopAt"
+  | "setProviderKeyForAgents"
   | "reorderSubscriptions"
   | "startChatGptDeviceLogin"
   | "pollChatGptDeviceLogin"
@@ -724,6 +727,9 @@ function actsOf(
   const rename = (label: SubscriptionLabelParams) =>
     keysWritten(label, (sent) => asked(client.renameSubscription(sent)));
 
+  const setPaused = (turn: ProviderKeyPausedParams) =>
+    keysWritten(turn, (sent) => asked(client.setProviderKeyForAgents(sent)));
+
   const tokenSave = (save: GitHubTokenSaveParams) =>
     tokenWritten(asked(client.saveGitHubToken(save)));
 
@@ -750,6 +756,7 @@ function actsOf(
     SUBSCRIPTION_RENAME: instantly(subscriptionRenamed(rename), SIGNED_OUT_SINCE),
     SUBSCRIPTION_STOP_AT: (stopAt) =>
       keysWritten(stopAt, (sent) => asked(client.setSubscriptionStopAt(sent))),
+    PROVIDER_KEY_PAUSE: instantly(providerKeyPausedSet(setPaused), SIGNED_OUT_SINCE),
     SUBSCRIPTIONS_REORDER: instantly(subscriptionsReordered(reorder), SIGNED_OUT_SINCE),
     CHATGPT_DEVICE_START: (start) =>
       Effect.tap(asked(client.startChatGptDeviceLogin(start)), (answer) =>

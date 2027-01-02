@@ -139,7 +139,7 @@ export interface FeedTaskThread<Holder, Item extends InboxRow>
   readonly kind: typeof FEED_ENTRY.TASK_THREAD;
 }
 
-export interface FeedDueItem<Item> {
+interface FeedDueItem<Item> {
   readonly item: Item;
   readonly dueAt: number;
 }
@@ -210,10 +210,6 @@ function threadReminder(thread: ManagerThreadView, now: number): ReminderStandin
     : { activityAt: Math.max(lastActivityAt, remindAt), due: true, dueAt: remindAt };
 }
 
-export function threadReminderDue(thread: ManagerThreadView, now: number): boolean {
-  return threadReminder(thread, now).due;
-}
-
 function itemReminder(item: InboxFields, now: number): ReminderStanding {
   const { updatedAt } = inboxItemAtNow(item, now);
   const { remindAt } = item;
@@ -237,7 +233,7 @@ function reminderFields(
   };
 }
 
-export function mentionsReader(text: string, readerId: string): boolean {
+function mentionsReader(text: string, readerId: string): boolean {
   return mentionsIn(text, null).some(
     ({ mention }) => mention.kind === MENTION_KIND.PERSON && mention.userId === readerId,
   );
@@ -1054,12 +1050,6 @@ export function limitGroupedEntries<Holder, Item extends InboxRow, Agent extends
   ];
 }
 
-export interface MessageReminder {
-  readonly messageId: string;
-  readonly due: boolean;
-  readonly at?: number;
-}
-
 export interface FeedOrder {
   readonly keys: readonly string[];
   readonly due: readonly string[];
@@ -1316,10 +1306,6 @@ export function feedFresh<Holder, Item extends InboxRow, Agent extends FeedAgent
   return first === undefined
     ? undefined
     : { count: landed.length, more, first: { id: first.id, at: first.at } };
-}
-
-export function feedUnreadCount(entries: readonly FeedStanding[]): number {
-  return entries.filter((entry) => entry.unread).length;
 }
 
 export function feedNeedsYouCount(entries: readonly FeedStanding[]): number {

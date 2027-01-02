@@ -101,28 +101,25 @@ async function drawReply(
     });
 
   fakeActPort({ ...fakeActPortCalls(), [ACT_KIND.AGENTS_PICTURE]: readPicture });
-  handState(
-    {},
-    {
-      tasks: {
-        ...IDLE_TASKS_VIEW,
-        workspaces: [
-          {
-            id: "workspace-stage",
-            slug: "stage",
-            name: "Stage",
-            role: WORKSPACE_ROLE.OWNER,
-            github: null,
-          },
-        ],
-      },
-      [LIVE_READ.DESCRIPTION_COMMENTS]: {
-        [COMMENT_SUBJECT.DESCRIPTION]: {},
-        [COMMENT_SUBJECT.PAGE]: {},
-        [COMMENT_SUBJECT.MEDIA]: { [PICTURE]: { rows: threads } },
-      },
+  handState({
+    tasks: {
+      ...IDLE_TASKS_VIEW,
+      workspaces: [
+        {
+          id: "workspace-stage",
+          slug: "stage",
+          name: "Stage",
+          role: WORKSPACE_ROLE.OWNER,
+          github: null,
+        },
+      ],
     },
-  );
+    [LIVE_READ.DESCRIPTION_COMMENTS]: {
+      [COMMENT_SUBJECT.DESCRIPTION]: {},
+      [COMMENT_SUBJECT.PAGE]: {},
+      [COMMENT_SUBJECT.MEDIA]: { [PICTURE]: { rows: threads } },
+    },
+  });
 
   const container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);

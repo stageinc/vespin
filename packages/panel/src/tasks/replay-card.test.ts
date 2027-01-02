@@ -47,7 +47,7 @@ async function transcriptsReadFor(replay: Replay): Promise<readonly unknown[]> {
     },
   });
 
-  handState({});
+  handState();
   root = createRoot(document.body.appendChild(document.createElement("div")));
 
   act(() =>

@@ -14,12 +14,49 @@ const HeaderCredentialSchema = Schema.Struct({
   value: Schema.String,
 });
 
+const Strings = Schema.mutable(Schema.Array(Schema.String));
+
+const OAuthClientSchema = Schema.Struct({
+  client_id: Schema.String,
+  client_secret: Schema.optional(Schema.String),
+  client_id_issued_at: Schema.optional(Schema.Number),
+  client_secret_expires_at: Schema.optional(Schema.Number),
+  issuer: Schema.optional(Schema.String),
+  redirect_uris: Schema.optional(Strings),
+  token_endpoint_auth_method: Schema.optional(Schema.String),
+  grant_types: Schema.optional(Strings),
+  response_types: Schema.optional(Strings),
+  application_type: Schema.optional(Schema.String),
+  client_name: Schema.optional(Schema.String),
+  client_uri: Schema.optional(Schema.String),
+  logo_uri: Schema.optional(Schema.String),
+  scope: Schema.optional(Schema.String),
+  contacts: Schema.optional(Strings),
+  tos_uri: Schema.optional(Schema.String),
+  policy_uri: Schema.optional(Schema.String),
+  jwks_uri: Schema.optional(Schema.String),
+  jwks: Schema.optional(Schema.Unknown),
+  software_id: Schema.optional(Schema.String),
+  software_version: Schema.optional(Schema.String),
+  software_statement: Schema.optional(Schema.String),
+});
+
+const OAuthTokensSchema = Schema.Struct({
+  access_token: Schema.String,
+  id_token: Schema.optional(Schema.String),
+  token_type: Schema.String,
+  expires_in: Schema.optional(Schema.Number),
+  scope: Schema.optional(Schema.String),
+  refresh_token: Schema.optional(Schema.String),
+  issuer: Schema.optional(Schema.String),
+});
+
 const OAuthCredentialSchema = Schema.Struct({
   kind: Schema.Literal(CUSTOM_MCP_AUTH.OAUTH),
   redirectUrl: Schema.String,
   pastedClient: Schema.Boolean,
-  client: Schema.optionalKey(Schema.Unknown),
-  tokens: Schema.optionalKey(Schema.Unknown),
+  client: Schema.optionalKey(OAuthClientSchema),
+  tokens: Schema.optionalKey(OAuthTokensSchema),
   issuedAt: Schema.optionalKey(Schema.Number),
   codeVerifier: Schema.optionalKey(Schema.String),
   authorizationUrl: Schema.optionalKey(Schema.String),

@@ -13,9 +13,7 @@ import {
   githubRepositoriesAnswerSchema,
   workspaceTokenRepositorySchema,
 } from "@repo/features/github-repositories-wire";
-import { workspaceLinearAnswerSchema } from "@repo/features/linear-install-wire";
 import { LIVE_READ } from "@repo/features/live-wire";
-import { workspaceSentryAnswerSchema } from "@repo/features/sentry-install-wire";
 import {
   workspaceSlackBotAnswerSchema,
   workspaceSlackBotChannelsAnswerSchema,
@@ -33,7 +31,6 @@ import {
   tasksWorkspaceMemberRoleParamsSchema,
   tasksWorkspaceParamsSchema,
   tasksWorkspacePhotoSetParamsSchema,
-  tasksWorkspacePullRequestFooterSetParamsSchema,
   tasksWorkspaceRenameParamsSchema,
   tasksWorkspaceSentryDisconnectParamsSchema,
   tasksWorkspaceSlugSetParamsSchema,
@@ -42,12 +39,6 @@ import {
   tasksWorkspaceTransferParamsSchema,
   workspacePeopleFollowSchema,
 } from "@repo/features/tasks-view";
-import {
-  workspaceEnvironmentAnswerSchema,
-  workspaceVariableDeleteRequestSchema,
-  workspaceVariablePutRequestSchema,
-  workspaceVariablesSaveRequestSchema,
-} from "@repo/features/workspace-environment-wire";
 import {
   workspaceInvitationSchema,
   workspaceInviteBatchAnswerSchema,
@@ -70,6 +61,14 @@ import {
   workspaceSchema,
 } from "@repo/features/workspace-wire";
 import { ACT } from "@repo/sync";
+import {
+  workspaceEnvironmentAnswerSchema,
+  workspaceVariableDeleteRequestSchema,
+  workspaceVariablePutRequestSchema,
+  workspaceVariablesSaveRequestSchema,
+} from "@repo/wire/workspace-environment";
+import { workspaceLinearAnswerSchema } from "@repo/wire/workspace-linear";
+import { workspaceSentryAnswerSchema } from "@repo/wire/workspace-sentry";
 import { Schema as EffectSchema } from "effect";
 import { contractOf, declaredActs, hostAct } from "./declared-act.js";
 import { followsContractOf, HOLD, liveFollow, liveFollows } from "./live-follow.js";
@@ -88,13 +87,6 @@ export const WORKSPACE_ACTS = declaredActs({
     input: tasksWorkspaceRenameParamsSchema,
     output: workspaceSchema,
     refusal: "Could not rename that workspace on this system.",
-    panelOnly: true,
-    door: ACT.ROW_WRITE,
-  }),
-  WORKSPACE_PULL_REQUEST_FOOTER_SET: hostAct({
-    input: tasksWorkspacePullRequestFooterSetParamsSchema,
-    output: workspaceSchema,
-    refusal: "Could not change the pull request footer on this system.",
     panelOnly: true,
     door: ACT.ROW_WRITE,
   }),
@@ -473,28 +465,6 @@ export const WORKSPACE_FOLLOWS = liveFollows({
     retry: {
       name: "WORKSPACE_PERSON_MACHINES_RETRY",
       refusal: "Could not read that member's machines again on this system.",
-    },
-  }),
-  WORKSPACE_BILLING_FOLLOW: liveFollow({
-    slice: LIVE_READ.WORKSPACE_BILLING,
-    hold: HOLD.WINDOW,
-    key: tasksWorkspaceParamsSchema,
-    refusal: "Could not follow that workspace's billing on this system.",
-    panelOnly: true,
-    retry: {
-      name: "WORKSPACE_BILLING_RETRY",
-      refusal: "Could not read that workspace's billing again on this system.",
-    },
-  }),
-  WORKSPACE_BILLING_USAGE_FOLLOW: liveFollow({
-    slice: LIVE_READ.WORKSPACE_BILLING_USAGE,
-    hold: HOLD.WINDOW,
-    key: tasksWorkspaceParamsSchema,
-    refusal: "Could not follow that workspace's usage on this system.",
-    panelOnly: true,
-    retry: {
-      name: "WORKSPACE_BILLING_USAGE_RETRY",
-      refusal: "Could not read that workspace's usage again on this system.",
     },
   }),
   WORKSPACE_TOKEN_REPOSITORIES_FOLLOW: liveFollow({

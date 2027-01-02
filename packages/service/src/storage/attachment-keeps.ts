@@ -1,11 +1,11 @@
 import type { DatabaseServices } from "@repo/database/core/query";
 import type { MemberDatabase } from "@repo/database/core/scoped-db";
 import type { HandedFile } from "@repo/database/models/attached-file-parts";
+import type { StoredAttachment } from "@repo/database/models/attachment-body";
 import {
-  keepConversationPicture,
   keepConversationPictures,
   type PictureToKeep,
-  readConversationStoredFile,
+  readConversationStoredFiles,
 } from "@repo/database/models/conversation-pictures";
 import {
   type DescriptionAttachmentKeep,
@@ -27,7 +27,6 @@ import {
   type PictureOmission,
 } from "@repo/features/conversation-picture-wire";
 import type { DescriptionFile } from "@repo/features/description-attachment-wire";
-import { isStillGif } from "@repo/features/gif-frames";
 import {
   imageDimensions,
   PICTURE_TYPE,
@@ -37,6 +36,7 @@ import {
 import { type MeasuredMedia, measuredMedia, sniffMediaType } from "@repo/features/media-signature";
 import type { RecordingMark } from "@repo/features/recording-wire";
 import { sha256Hex } from "@repo/wire";
+import { isStillGif } from "@repo/wire/media";
 import { Effect, Option } from "effect";
 import { FAN_OUT } from "../fan-out.js";
 import {
@@ -236,37 +236,70 @@ function landedStillGif(name: string, landed: LandedUpload): HandedFile | undefi
   };
 }
 
-export function keepLandedMedia(
+export function keepLandedMediaMany(
   target: ConversationTarget,
-  file: LandedFile,
-): Effect.Effect<Option.Option<HandedFile>, TaskStoreFailure, DatabaseServices> {
-  const { reserved, landed } = file;
-  const media = landedMedia(landed.sample, landed.byteCount);
+  files: readonly LandedFile[],
+): Effect.Effect<readonly Option.Option<HandedFile>[], TaskStoreFailure, DatabaseServices> {
+  const measured = files.map((file) => ({
+    file,
+    media: landedMedia(file.landed.sample, file.landed.byteCount),
+  }));
 
-  if (media === undefined) {
-    return Effect.succeed(Option.fromNullishOr(landedStillGif(file.name, landed)));
-  }
+  const toKeep = measured.flatMap(({ file: { reserved, landed }, media }): PictureToKeep[] =>
+    media === undefined
+      ? []
+      : [
+          {
+            stored: { id: reserved.id, blobKey: reserved.blobKey, byteCount: landed.byteCount },
+            sha256: landed.sha256,
+            ...media,
+          },
+        ],
+  );
 
   return Effect.gen(function* () {
-    const kept = yield* keepConversationPicture(target, {
-      stored: { id: reserved.id, blobKey: reserved.blobKey, byteCount: landed.byteCount },
-      sha256: landed.sha256,
-      ...media,
-    });
+    const kept =
+      toKeep.length === 0
+        ? []
+        : Option.getOrElse(
+            yield* keepConversationPictures(target, toKeep),
+            (): readonly KeptPicture[] => [],
+          );
 
-    if (Option.isNone(kept)) return Option.none();
-    const { id, width, height, mediaType } = kept.value;
-    const stored = yield* readConversationStoredFile(target.conversationId, id);
+    const stored =
+      kept.length === 0
+        ? new Map<string, StoredAttachment>()
+        : yield* readConversationStoredFiles(
+            target.conversationId,
+            kept.map(({ id }) => id),
+          );
 
-    return Option.map(
-      stored,
-      (body): HandedFile => ({
+    const rows = kept.values();
+
+    return measured.map(({ file, media }): Option.Option<HandedFile> => {
+      if (media === undefined) return Option.fromNullishOr(landedStillGif(file.name, file.landed));
+      const row = rows.next().value;
+      const body = row === undefined ? undefined : stored.get(row.id);
+
+      if (row === undefined || body === undefined) return Option.none();
+      const { id, width, height, mediaType } = row;
+
+      return Option.some({
         name: file.name,
         mediaType: agentAttachmentTypeOf(mediaType),
         data: "",
         kept: { id, width, height },
         stored: body,
-      }),
-    );
+      });
+    });
   });
+}
+
+export function keepLandedMedia(
+  target: ConversationTarget,
+  file: LandedFile,
+): Effect.Effect<Option.Option<HandedFile>, TaskStoreFailure, DatabaseServices> {
+  return Effect.map(keepLandedMediaMany(target, [file]), ([kept]) =>
+    Option.flatten(Option.fromNullishOr(kept)),
+  );
 }

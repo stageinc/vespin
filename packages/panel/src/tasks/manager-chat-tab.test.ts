@@ -8,6 +8,7 @@ import { bootStartingWords } from "@repo/features/agent-boot-words";
 import { REWIND_WORDS } from "@repo/features/agent-rewind-model";
 import {
   AGENT_CALL_FAILURE,
+  type AgentChatSendParams,
   type AgentInboxMessageParams,
   INBOX_SCOPE_KIND,
 } from "@repo/features/agent-view";
@@ -71,9 +72,14 @@ import { installShownFailureReporter } from "../failure-report.js";
 import { installFlagClient } from "../feature-flags.js";
 import { fixtureFlagClient } from "../feature-flags-fixture.js";
 import { type FakeActPort, fakeActPort, fakeActPortCalls } from "../testing/app-bridge.js";
-import { handState, writeExperiments } from "../testing/app-state.js";
+import { handState, writeStateWith } from "../testing/app-state.js";
 import { settleWindow } from "../testing/app-window.js";
-import { installEditorLayout, pressInComposer } from "../testing/composer.js";
+import {
+  composerEditor,
+  installEditorLayout,
+  pressInComposer,
+  typeInComposer,
+} from "../testing/composer.js";
 import { settleQueries, testQueryClientNow, withQueryClient } from "../testing/copy-feedback.js";
 import { liveStreams } from "../testing/live-streams.js";
 import { threadRow } from "../testing/manager-threads.js";
@@ -144,7 +150,7 @@ async function settle(): Promise<void> {
 
 test("a Manager whose first launch failed says it by its boot alone, never as an agent that never started", async () => {
   installScrollIntoView();
-  handState({}, stagedChatReads({ chats: { [MANAGER]: { rows: { messages: [] } } } }));
+  handState(stagedChatReads({ chats: { [MANAGER]: { rows: { messages: [] } } } }));
 
   pushedTranscripts(() => [
     {
@@ -180,7 +186,7 @@ test("a Manager whose first launch failed says it by its boot alone, never as an
 
 test("a Manager on a host VM whose Mac went to sleep ends its chat on the Mac's name", async () => {
   installScrollIntoView();
-  handState({}, stagedChatReads({ chats: { [MANAGER]: { rows: { messages: [] } } } }));
+  handState(stagedChatReads({ chats: { [MANAGER]: { rows: { messages: [] } } } }));
   const asleep: AgentSummary = { ...FAILED_BOOT, turnId: "turn-1" };
 
   pushedTranscripts(() => [
@@ -217,15 +223,12 @@ test("a Manager on a host VM whose Mac went to sleep ends its chat on the Mac's 
 
 test("a Manager's chat whose device read failed says so with a retry rather than loading on", async () => {
   installScrollIntoView();
-  handState(
-    {},
-    {
-      syncApplied: [SYNC_FAMILY.MESSAGES.switch],
-      [LIVE_READ.POOL_ROWS]: {
-        [POOL_KIND.MESSAGE]: { [POOL_INDEX.CHAT]: { [MANAGER]: { failed: true } } },
-      },
+  handState({
+    syncApplied: [SYNC_FAMILY.MESSAGES.switch],
+    [LIVE_READ.POOL_ROWS]: {
+      [POOL_KIND.MESSAGE]: { [POOL_INDEX.CHAT]: { [MANAGER]: { failed: true } } },
     },
-  );
+  });
 
   pushedTranscripts(() => []);
 
@@ -318,16 +321,13 @@ async function threadOnDevice(
   const manager: AgentSummary = { ...FAILED_BOOT, status: AGENT_STATUS.COMPLETED };
   const gone = vi.fn();
 
-  handState(
-    {},
-    {
-      syncApplied: [SYNC_FAMILY.MESSAGES.switch],
-      [LIVE_READ.POOL_ROWS]: {
-        [POOL_KIND.MESSAGE]: { [POOL_INDEX.CHAT]: { [MANAGER]: { rows: chat } } },
-      },
-      [LIVE_READ.POOL_THREAD]: { [MANAGER]: thread },
+  handState({
+    syncApplied: [SYNC_FAMILY.MESSAGES.switch],
+    [LIVE_READ.POOL_ROWS]: {
+      [POOL_KIND.MESSAGE]: { [POOL_INDEX.CHAT]: { [MANAGER]: { rows: chat } } },
     },
-  );
+    [LIVE_READ.POOL_THREAD]: { [MANAGER]: thread },
+  });
   pushedTranscripts(() => [
     { messages: [], cursor: "0:0", status: AGENT_STATUS.COMPLETED, title: null },
   ]);
@@ -375,16 +375,13 @@ test("a thread opened under sync-messages draws its root and replies from the de
     topLevel: false,
   });
 
-  handState(
-    {},
-    {
-      syncApplied: [SYNC_FAMILY.MESSAGES.switch],
-      [LIVE_READ.POOL_ROWS]: {
-        [POOL_KIND.MESSAGE]: { [POOL_INDEX.CHAT]: { [MANAGER]: { rows: [] } } },
-      },
-      [LIVE_READ.POOL_THREAD]: { [MANAGER]: { a1b2c3d4: { rows: [reply, root] } } },
+  handState({
+    syncApplied: [SYNC_FAMILY.MESSAGES.switch],
+    [LIVE_READ.POOL_ROWS]: {
+      [POOL_KIND.MESSAGE]: { [POOL_INDEX.CHAT]: { [MANAGER]: { rows: [] } } },
     },
-  );
+    [LIVE_READ.POOL_THREAD]: { [MANAGER]: { a1b2c3d4: { rows: [reply, root] } } },
+  });
   pushedTranscripts(() => [
     { messages: [], cursor: "0:0", status: AGENT_STATUS.COMPLETED, title: null },
   ]);
@@ -725,16 +722,13 @@ test("a reply still sending in an Inbox thread card joins the reader's own reply
     refused: { failure: AGENT_CALL_FAILURE.UNANSWERED },
   });
 
-  handState(
-    {},
-    {
-      syncApplied: [SYNC_FAMILY.MESSAGES.switch],
-      [LIVE_READ.POOL_ROWS]: {
-        [POOL_KIND.MESSAGE]: { [POOL_INDEX.CHAT]: { [MANAGER]: { rows: [] } } },
-      },
-      [LIVE_READ.POOL_THREAD]: { [MANAGER]: { a1b2c3d4: { rows: [third, second, first, root] } } },
+  handState({
+    syncApplied: [SYNC_FAMILY.MESSAGES.switch],
+    [LIVE_READ.POOL_ROWS]: {
+      [POOL_KIND.MESSAGE]: { [POOL_INDEX.CHAT]: { [MANAGER]: { rows: [] } } },
     },
-  );
+    [LIVE_READ.POOL_THREAD]: { [MANAGER]: { a1b2c3d4: { rows: [third, second, first, root] } } },
+  });
   pushedTranscripts(() => [
     { messages: [], cursor: "0:0", status: AGENT_STATUS.COMPLETED, title: null },
   ]);
@@ -845,31 +839,28 @@ async function threadWithAsks(
     text: "Cut the release tonight?",
   });
 
-  handState(
-    {},
-    {
-      syncApplied: [SYNC_FAMILY.MESSAGES.switch],
-      [LIVE_READ.POOL_ROWS]: {
-        [POOL_KIND.MESSAGE]: {
-          [POOL_INDEX.CHAT]: { [MANAGER]: { rows: [] } },
-          [POOL_INDEX.OUTBOX]: { "user-dana": { rows: outbox } },
-        },
-        [POOL_KIND.INBOX_MESSAGE]: {
-          [POOL_INDEX.THREAD]: {
-            [ASKED_ITEM_ID]: {
-              rows: keptMessages.map((message) => ({ ...message, threadId: ASKED_ITEM_ID })),
-            },
+  handState({
+    syncApplied: [SYNC_FAMILY.MESSAGES.switch],
+    [LIVE_READ.POOL_ROWS]: {
+      [POOL_KIND.MESSAGE]: {
+        [POOL_INDEX.CHAT]: { [MANAGER]: { rows: [] } },
+        [POOL_INDEX.OUTBOX]: { "user-dana": { rows: outbox } },
+      },
+      [POOL_KIND.INBOX_MESSAGE]: {
+        [POOL_INDEX.THREAD]: {
+          [ASKED_ITEM_ID]: {
+            rows: keptMessages.map((message) => ({ ...message, threadId: ASKED_ITEM_ID })),
           },
         },
       },
-      ...(keptMessages.length === 0
-        ? undefined
-        : {
-            [LIVE_READ.INBOX_ITEMS]: { rows: { [INBOX_SCOPE_KIND.TASK]: {} }, stored: true },
-          }),
-      [LIVE_READ.POOL_THREAD]: { [MANAGER]: { a1b2c3d4: { rows: [...rows, root] } } },
     },
-  );
+    ...(keptMessages.length === 0
+      ? undefined
+      : {
+          [LIVE_READ.INBOX_ITEMS]: { rows: { [INBOX_SCOPE_KIND.TASK]: {} }, stored: true },
+        }),
+    [LIVE_READ.POOL_THREAD]: { [MANAGER]: { a1b2c3d4: { rows: [...rows, root] } } },
+  });
   pushedTranscripts(() => [
     { messages: [], cursor: "0:0", status: AGENT_STATUS.COMPLETED, title: null },
   ]);
@@ -1418,16 +1409,13 @@ test("a thread whose device read failed says so with a retry that asks the devic
   installScrollIntoView();
   const manager: AgentSummary = { ...FAILED_BOOT, status: AGENT_STATUS.COMPLETED };
 
-  handState(
-    {},
-    {
-      syncApplied: [SYNC_FAMILY.MESSAGES.switch],
-      [LIVE_READ.POOL_ROWS]: {
-        [POOL_KIND.MESSAGE]: { [POOL_INDEX.CHAT]: { [MANAGER]: { rows: [] } } },
-      },
-      [LIVE_READ.POOL_THREAD]: { [MANAGER]: { a1b2c3d4: { failed: true } } },
+  handState({
+    syncApplied: [SYNC_FAMILY.MESSAGES.switch],
+    [LIVE_READ.POOL_ROWS]: {
+      [POOL_KIND.MESSAGE]: { [POOL_INDEX.CHAT]: { [MANAGER]: { rows: [] } } },
     },
-  );
+    [LIVE_READ.POOL_THREAD]: { [MANAGER]: { a1b2c3d4: { failed: true } } },
+  });
   pushedTranscripts(() => [
     { messages: [], cursor: "0:0", status: AGENT_STATUS.COMPLETED, title: null },
   ]);
@@ -1507,7 +1495,6 @@ test("a Manager's message it edited says (edited), whose press opens on the newe
   const manager: AgentSummary = { ...FAILED_BOOT, status: AGENT_STATUS.COMPLETED };
 
   handState(
-    {},
     stagedChatReads({
       chats: {
         [MANAGER]: { rows: { messages: [{ ...SAID, text: "Edit test C", editedAt: 3_000 }] } },
@@ -1604,7 +1591,7 @@ test("a Manager's message it edited says (edited), whose press opens on the newe
 
 test("a connection's call a member answered stands while its turn works, a follow-up queued behind it included, and folds once the turn ends for good", async () => {
   installScrollIntoView();
-  handState({}, stagedChatReads({ chats: { [MANAGER]: { rows: { messages: [SAID] } } } }));
+  handState(stagedChatReads({ chats: { [MANAGER]: { rows: { messages: [SAID] } } } }));
   pushedTranscripts(() => []);
 
   const ask = {
@@ -1685,16 +1672,13 @@ test("a thread's box carries the reader's open ask in place of its message's inl
     text: "Cut the release tonight?",
   });
 
-  handState(
-    {},
-    {
-      syncApplied: [SYNC_FAMILY.MESSAGES.switch],
-      [LIVE_READ.POOL_ROWS]: {
-        [POOL_KIND.MESSAGE]: { [POOL_INDEX.CHAT]: { [MANAGER]: { rows: [] } } },
-      },
-      [LIVE_READ.POOL_THREAD]: { [MANAGER]: { a1b2c3d4: { rows: [root] } } },
+  handState({
+    syncApplied: [SYNC_FAMILY.MESSAGES.switch],
+    [LIVE_READ.POOL_ROWS]: {
+      [POOL_KIND.MESSAGE]: { [POOL_INDEX.CHAT]: { [MANAGER]: { rows: [] } } },
     },
-  );
+    [LIVE_READ.POOL_THREAD]: { [MANAGER]: { a1b2c3d4: { rows: [root] } } },
+  });
   pushedTranscripts(() => [
     { messages: [], cursor: "0:0", status: AGENT_STATUS.COMPLETED, title: null },
   ]);
@@ -1860,16 +1844,13 @@ test("a thread's ask box and its reply box are one draft, so what was typed whil
     text: "Cut the release tonight?",
   });
 
-  handState(
-    {},
-    {
-      syncApplied: [SYNC_FAMILY.MESSAGES.switch],
-      [LIVE_READ.POOL_ROWS]: {
-        [POOL_KIND.MESSAGE]: { [POOL_INDEX.CHAT]: { [MANAGER]: { rows: [] } } },
-      },
-      [LIVE_READ.POOL_THREAD]: { [MANAGER]: { a1b2c3d4: { rows: [root] } } },
+  handState({
+    syncApplied: [SYNC_FAMILY.MESSAGES.switch],
+    [LIVE_READ.POOL_ROWS]: {
+      [POOL_KIND.MESSAGE]: { [POOL_INDEX.CHAT]: { [MANAGER]: { rows: [] } } },
     },
-  );
+    [LIVE_READ.POOL_THREAD]: { [MANAGER]: { a1b2c3d4: { rows: [root] } } },
+  });
   pushedTranscripts(() => [
     { messages: [], cursor: "0:0", status: AGENT_STATUS.COMPLETED, title: null },
   ]);
@@ -1996,8 +1977,123 @@ test("a thread's ask box and its reply box are one draft, so what was typed whil
   expect(replyDraft?.text).toContain("Ship it Friday");
 });
 
+test("words typed in a thread stay in its box when an ask arrives there before the Inbox lists it, and once it does", async () => {
+  installScrollIntoView();
+  installEditorLayout();
+
+  const manager: AgentSummary = { ...FAILED_BOOT, status: AGENT_STATUS.COMPLETED };
+  const control = agentsControl({ agents: [manager], me: "user-dana" });
+
+  const root = kept("0b7c1f52-9e1a-4f43-a7f6-0d4c8e2a9b10", "a1b2c3d4", 1, {
+    text: "How is the release going?",
+  });
+
+  const asking = kept("7a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "e5f6a7b8", 2, {
+    itemId: ASKED_ITEM_ID,
+    text: "Cut the release tonight?",
+    threadRoot: "a1b2c3d4",
+    topLevel: false,
+    ask: {
+      type: INBOX_ASK.DECIDE,
+      status: INBOX_ASK_STATUS.OPEN,
+      options: [{ label: "Cut it" }, { label: "Wait" }],
+    },
+    item: {
+      id: ASKED_ITEM_ID,
+      key: "e5f6a7b8",
+      title: "Cut the release tonight?",
+      revision: 1,
+      status: INBOX_STATUS.OPEN,
+      waitsOn: { userId: "user-dana", name: "Dana" },
+      closedReason: null,
+      closedBy: null,
+      settledAt: null,
+      updatedAt: 1_800_000_000_002,
+    },
+  });
+
+  const deviceHolds = (rows: readonly Message[]) => ({
+    syncApplied: [SYNC_FAMILY.MESSAGES.switch],
+    [LIVE_READ.POOL_ROWS]: {
+      [POOL_KIND.MESSAGE]: { [POOL_INDEX.CHAT]: { [MANAGER]: { rows: [] } } },
+    },
+    [LIVE_READ.POOL_THREAD]: { [MANAGER]: { a1b2c3d4: { rows } } },
+  });
+
+  handState(deviceHolds([root]));
+  pushedTranscripts(() => [
+    { messages: [], cursor: "0:0", status: AGENT_STATUS.COMPLETED, title: null },
+  ]);
+
+  const container = document.body.appendChild(document.createElement("div"));
+  const rendered = createRoot(container);
+  roots.push(rendered);
+
+  const draw = async (listed: readonly InboxItem[]) => {
+    await act(async () =>
+      rendered.render(
+        withQueryClient(
+          createElement(
+            WithAsks,
+            { control, listed },
+            createElement(ManagerThreadTab, {
+              chatBeside: false,
+              agent: manager,
+              control,
+              shown: true,
+              root: "a1b2c3d4",
+            }),
+          ),
+        ),
+      ),
+    );
+    await settle();
+  };
+
+  await testQueryClientNow().prefetchQuery(SIDE_BUNDLES.descriptionEditor);
+  await draw([]);
+  typeInComposer(container, "Hold it until");
+  expect(composerEditor(container).textContent).toBe("Hold it until");
+
+  await act(async () => writeStateWith(deviceHolds([asking, root])));
+  await settle();
+  expect(container.textContent).toContain("Cut it");
+  expect(composerEditor(container).textContent).toBe("Hold it until");
+
+  await draw([
+    {
+      id: ASKED_ITEM_ID,
+      agentId: MANAGER,
+      key: "e5f6a7b8",
+      chatThread: "a1b2c3d4",
+      revision: 1,
+      version: INBOX_WIRE_VERSION,
+      title: "Cut the release tonight?",
+      needsReply: true,
+      status: INBOX_STATUS.OPEN,
+      waitsOn: { userId: "user-dana", name: "Dana" },
+      thread: [
+        {
+          id: asking.id,
+          author: INBOX_MESSAGE_AUTHOR.AGENT,
+          text: asking.text,
+          ask: {
+            type: INBOX_ASK.DECIDE,
+            status: INBOX_ASK_STATUS.OPEN,
+            options: [{ label: "Cut it" }, { label: "Wait" }],
+          },
+          createdAt: asking.createdAt,
+        },
+      ],
+      postedAt: asking.createdAt,
+      updatedAt: asking.createdAt,
+    },
+  ]);
+  expect(composerEditor(container).textContent).toBe("Hold it until");
+});
+
 test("thread button hides the draft label while that exact thread is open and shows it when closed or another thread is open", async () => {
-  handState({}, {});
+  handState();
 
   const container = document.body.appendChild(document.createElement("div"));
   const rendered = createRoot(container);
@@ -2157,8 +2253,8 @@ test("a pending thread reply shows 1 reply on the parent message immediately, do
       },
     });
 
-    handState({}, patch);
-    writeExperiments({}, patch);
+    handState(patch);
+    writeStateWith(patch);
     await act(async () =>
       rendered.render(
         withQueryClient(
@@ -2266,8 +2362,8 @@ test("under sync-messages, a pending thread reply shows 1 reply on both the pare
       [LIVE_READ.POOL_THREAD]: { [MANAGER]: { a1b2c3d4: { rows: threadRows } } },
     };
 
-    handState({}, patch);
-    writeExperiments({}, patch);
+    handState(patch);
+    writeStateWith(patch);
     await act(async () =>
       rendered.render(
         withQueryClient(
@@ -2307,6 +2403,131 @@ test("under sync-messages, a pending thread reply shows 1 reply on both the pare
   expect(container.querySelector(".ui-thread-rule")).toBeNull();
 });
 
+test("a message still sending opens its thread, which takes a reply at once and stays open as the message lands, and closes only where the send is refused", async () => {
+  installScrollIntoView();
+  installEditorLayout();
+  await testQueryClientNow().prefetchQuery(SIDE_BUNDLES.descriptionEditor);
+  const manager: AgentSummary = { ...FAILED_BOOT, status: AGENT_STATUS.COMPLETED };
+  const control = agentsControl({ agents: [manager], me: "user-dana" });
+  const key = "5d2e8a41-3c6b-4f0e-9a17-2b8c4d6e0f31";
+  const opened = vi.fn<(thread: { readonly root: string }) => void>();
+  const gone = vi.fn();
+  const sent: AgentChatSendParams[] = [];
+
+  const pending = kept(key, key, UNSEQUENCED, {
+    clientKey: key,
+    author: INBOX_MESSAGE_AUTHOR.MEMBER,
+    userId: "user-dana",
+    name: "Dana",
+    text: "Cut the release tonight?",
+    createdAt: 1_800_000_000_000,
+  });
+
+  const landed: Message = { ...pending, id: "0b7c1f52-9e1a-4f43-a7f6-0d4c8e2a9b10", seq: 2 };
+  const refused: Message = { ...pending, refused: { failure: AGENT_CALL_FAILURE.NOT_PERMITTED } };
+
+  pushedTranscripts(() => [
+    { messages: [], cursor: "0:0", status: AGENT_STATUS.COMPLETED, title: null },
+  ]);
+  Object.assign(fakeActPortCalls(), {
+    [ACT_KIND.AGENTS_CHAT_SEND]: (params: AgentChatSendParams) => {
+      sent.push(params);
+
+      return Promise.resolve({ agent: manager, messageId: "reply" });
+    },
+  });
+
+  const chat = document.body.appendChild(document.createElement("div"));
+  const thread = document.body.appendChild(document.createElement("div"));
+  const chatRoot = createRoot(chat);
+  const threadRoot = createRoot(thread);
+  roots.push(chatRoot, threadRoot);
+
+  const write = (row: Message, threads: DeviceThreads) => {
+    const patch = {
+      syncApplied: [SYNC_FAMILY.MESSAGES.switch],
+      [LIVE_READ.POOL_ROWS]: {
+        [POOL_KIND.MESSAGE]: { [POOL_INDEX.CHAT]: { [MANAGER]: { rows: [row] } } },
+      },
+      [LIVE_READ.POOL_THREAD]: { [MANAGER]: threads },
+    };
+
+    handState(patch);
+    writeStateWith(patch);
+  };
+
+  write(pending, {});
+  await act(async () =>
+    chatRoot.render(
+      withQueryClient(
+        createElement(
+          ThreadDoorsProvider,
+          { value: { open: undefined, onOpen: opened } },
+          createElement(ManagerChatTab, { agent: manager, control, shown: true }),
+        ),
+      ),
+    ),
+  );
+  await settle();
+
+  const reply = () =>
+    chat.querySelector<HTMLButtonElement>(
+      `[data-message-id="${key}"] button[aria-label="${CHAT_THREAD_WORDS.REPLY}"]`,
+    );
+
+  const hover = () =>
+    act(async () => {
+      chat
+        .querySelector(`[data-message-id="${key}"] .ui-channel-message`)
+        ?.dispatchEvent(new MouseEvent("pointerover", { bubbles: true }));
+    });
+
+  await hover();
+  await act(async () => reply()?.click());
+  expect(opened).toHaveBeenCalledWith({ agentId: MANAGER, root: key });
+
+  await act(async () =>
+    threadRoot.render(
+      withQueryClient(
+        createElement(ManagerThreadTab, {
+          chatBeside: true,
+          agent: manager,
+          control,
+          shown: true,
+          root: key,
+          onGone: gone,
+        }),
+      ),
+    ),
+  );
+  await settle();
+  expect(thread.textContent).toContain(pending.text);
+
+  await act(async () => write(pending, { [key]: { rows: [pending] } }));
+  await settle();
+  expect(thread.textContent).toContain(pending.text);
+
+  typeInComposer(thread, "Yes, tonight.");
+  pressInComposer(thread, "Enter");
+  await settle();
+  expect(sent).toEqual([expect.objectContaining({ text: "Yes, tonight.", threadRoot: key })]);
+
+  for (const rows of [[pending], [landed]]) {
+    await act(async () => write(landed, { [key]: { rows } }));
+    await settle();
+    expect(thread.textContent?.split(pending.text)).toHaveLength(2);
+  }
+
+  expect(gone).not.toHaveBeenCalled();
+
+  await act(async () => write(refused, { [key]: { rows: [refused] } }));
+  await settle();
+  await hover();
+  expect(gone).toHaveBeenCalled();
+  expect(reply()).toBeNull();
+  expect(chat.textContent).toContain(VERB.TRY_AGAIN);
+});
+
 test.each([{ beside: "alone" }, { beside: "a Thread" }] as const)(
   "a link to a message pages back in a Manager's chat brings it in, with $beside open, and never says it is gone while its last page is still landing",
   async ({ beside }) => {
@@ -2340,8 +2561,8 @@ test.each([{ beside: "alone" }, { beside: "a Thread" }] as const)(
         },
       };
 
-      handState({}, patch);
-      writeExperiments({}, patch);
+      handState(patch);
+      writeStateWith(patch);
     };
 
     const pages = [{ rows: [top(50)], more: true }];
@@ -2451,8 +2672,8 @@ test("a thread opened while the device's list of threads is still partly read dr
       [LIVE_READ.POOL_THREAD]: { [MANAGER]: { a1b2c3d4: { rows: [reply, root] } } },
     };
 
-    handState({}, patch);
-    writeExperiments({}, patch);
+    handState(patch);
+    writeStateWith(patch);
   };
 
   write({ rows: [], kept: true });
@@ -2509,8 +2730,8 @@ test("a link to a Thread's reply that is deleted while the Thread is open says i
       },
     };
 
-    handState({}, patch);
-    writeExperiments({}, patch);
+    handState(patch);
+    writeStateWith(patch);
   };
 
   Object.assign(fakeActPortCalls(), {
@@ -2571,7 +2792,6 @@ async function chiefOlderReads(): Promise<readonly unknown[]> {
   installScrollIntoView();
 
   handState(
-    {},
     stagedChatReads({
       chats: { [MANAGER]: { rows: { messages: FULL_PAGE }, kept: true } },
       readerThreads: { [READER]: { rows: { threads: [] } } },
@@ -2621,7 +2841,6 @@ test("a Chief of Staff's setup checklist stands over every message, so one landi
   installScrollIntoView();
 
   handState(
-    {},
     stagedChatReads({
       chats: { [MANAGER]: { rows: { messages: [SAID] } } },
       readerThreads: { [READER]: { rows: { threads: [] } } },
@@ -2678,7 +2897,7 @@ test("a Chief of Staff's setup checklist stands over every message, so one landi
 });
 
 test("ChatMessageAsk renders inline fields and Send for an answer ask with fields, a pick-several card's own Send naming its picks, and a pick-one card whose pick waits for its Send, while leaving a free-text answer ask without inline controls", async () => {
-  handState({}, {});
+  handState();
 
   const manager: AgentSummary = {
     ...FAILED_BOOT,
@@ -2996,7 +3215,7 @@ test.each([true, false])(
       turn: { id: "turn-working", queuedAt: 1_000, status: TURN_STATUS.RUNNING },
     };
 
-    handState({});
+    handState();
     pushedTranscripts(() => [
       { messages: [], cursor: "0:0", status: AGENT_STATUS.RUNNING, title: null },
     ]);
@@ -3055,7 +3274,7 @@ test("a thread's card read alone says its Manager is starting in place of the wo
     turn: { id: "turn-starting", queuedAt: 1_000, status: TURN_STATUS.QUEUED },
   };
 
-  handState({});
+  handState();
   pushedTranscripts(() => [
     {
       messages: [],
@@ -3097,7 +3316,7 @@ test("a thread's card read alone says its Manager is starting in place of the wo
 
 test("a thought cut short under a Manager's working line reads whole once opened", async () => {
   installScrollIntoView();
-  handState({});
+  handState();
   const turnId = "5c2e9a71-3b64-4f0d-8a1e-6d7f8091a2b3";
 
   const readPart = vi.fn(async () => ({
@@ -3166,7 +3385,7 @@ test("a thought cut short under a Manager's working line reads whole once opened
 
 test("a Manager held at a usage limit mid-turn keeps the work it did open to its reader, and draws no working line", async () => {
   installScrollIntoView();
-  handState({}, stagedChatReads({ chats: { [MANAGER]: { rows: { messages: [] } } } }));
+  handState(stagedChatReads({ chats: { [MANAGER]: { rows: { messages: [] } } } }));
   const turnId = "0b7f3c2e-5d41-4c8a-9e2f-1a6b7c8d9e04";
 
   pushedTranscripts(() => [
@@ -3288,8 +3507,8 @@ test("resolving a thread folds it to one line, neighbors fold together across da
       [LIVE_READ.POOL_THREAD]: { [MANAGER]: threads },
     };
 
-    handState({}, patch);
-    writeExperiments({}, patch);
+    handState(patch);
+    writeStateWith(patch);
     await act(async () =>
       rendered.render(
         withQueryClient(
@@ -3454,7 +3673,7 @@ test("a thread's head offers Resolve over an unread mention, and not while an as
     [LIVE_READ.POOL_THREAD]: { [MANAGER]: { a1b2c3d4: { rows: thread } } },
   });
 
-  handState({}, holding([reply, root]));
+  handState(holding([reply, root]));
 
   const waiting: InboxItem = {
     id: ASKED_ITEM_ID,
@@ -3551,7 +3770,7 @@ test("a thread's head offers Resolve over an unread mention, and not while an as
     updatedAt: 2_000,
   });
 
-  await act(async () => writeExperiments({}, holding([asking, reply, root])));
+  await act(async () => writeStateWith(holding([asking, reply, root])));
   await settle();
   assert.equal(offered(), false);
 });
@@ -3591,8 +3810,8 @@ test("a link to a reply in a folded thread unfolds the threads folded with it", 
     [LIVE_READ.POOL_THREAD]: { [MANAGER]: { [sought]: { rows: [reply, one] } } },
   };
 
-  handState({}, patch);
-  writeExperiments({}, patch);
+  handState(patch);
+  writeStateWith(patch);
   pushedTranscripts(() => [
     { messages: [], cursor: "0:0", status: AGENT_STATUS.COMPLETED, title: null },
   ]);

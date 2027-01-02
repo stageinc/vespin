@@ -1,4 +1,4 @@
-import { CHOICE_BAR_LOOK, ChoiceBar, IconButton, IconButtonLink, Tooltip } from "@repo/ui";
+import { IconButton, IconButtonLink, TabBar, Tooltip } from "@repo/ui";
 import { GLYPH } from "@repo/ui/icons";
 import type { AdminPlaceFrame } from "../admin/chrome/page-header.js";
 import { ADMIN_PLACES } from "../admin/chrome/places.js";
@@ -41,11 +41,10 @@ export function adminFrame(
   return {
     title: ADMIN_TITLE,
     sections: (
-      <ChoiceBar<AdminTab>
+      <TabBar<AdminTab>
         label="Admin sections"
         items={APP_SECTIONS}
         value={adminSectionOf(view)}
-        look={CHOICE_BAR_LOOK.UNDERLINE}
         onChange={(tab) => onOpen({ kind: tab })}
       />
     ),

@@ -54,7 +54,7 @@ async function codeField(): Promise<HTMLInputElement> {
 beforeEach(() => {
   sent = [];
   fakeAppPlatform(QUIET_PANEL);
-  handState({});
+  handState();
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
 

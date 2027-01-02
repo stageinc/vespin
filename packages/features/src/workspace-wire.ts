@@ -1,3 +1,4 @@
+import { PICTURE_TYPE, type PictureType, pictureTypeSchema } from "@repo/wire/task-files";
 import {
   WORKSPACE_BOUNDS,
   WORKSPACE_ROLE,
@@ -5,7 +6,6 @@ import {
   type WorkspaceRole,
 } from "@repo/wire/workspaces";
 import { RESERVED_WORKSPACE_SLUGS } from "./link-home.js";
-import { PICTURE_TYPE, type PictureType, pictureTypeSchema } from "./picture-wire.js";
 
 export {
   TOKEN_REPOSITORIES_MAX,
@@ -50,7 +50,6 @@ export {
   workspaceMembersAnswerSchema,
   workspacePhotoOfDataUrl,
   workspacePhotoSetRequestSchema,
-  workspacePullRequestFooterSetRequestSchema,
   workspaceRenameRequestSchema,
   workspaceSchema,
   workspaceSlugSetRequestSchema,

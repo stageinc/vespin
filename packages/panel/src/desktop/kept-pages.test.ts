@@ -205,7 +205,7 @@ async function drawApp(sent: SentAct[]): Promise<(address: string) => Promise<vo
     },
   });
 
-  handState({}, { tasks: listed(undefined, 5_000), ...chatThrough(5) });
+  handState({ tasks: listed(undefined, 5_000), ...chatThrough(5) });
 
   return drawAppWindow();
 }

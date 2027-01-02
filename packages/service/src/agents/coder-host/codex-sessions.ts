@@ -114,10 +114,20 @@ function homeOf(layout: Pick<MachineLayout, "codexHome">): Readonly<Record<strin
 }
 
 function apiKeyLaunch(
-  { key, baseUrl }: AgentApiKey,
+  { key, baseUrl }: Omit<AgentApiKey, "id">,
   layout: Pick<MachineLayout, "codexHome">,
 ): HarnessLaunch {
-  if (baseUrl === undefined) return { env: homeOf(layout), credentials: [apiKeyCredential(key)] };
+  if (baseUrl === undefined) {
+    return {
+      env: homeOf(layout),
+      credentials: [apiKeyCredential(key)],
+      proxied: {
+        provider: PROVIDER_KEY_PROVIDER.OPENAI,
+        launch: (proxyUrl, token) =>
+          apiKeyLaunch({ key: token, baseUrl: `${proxyUrl}/v1` }, layout),
+      },
+    };
+  }
 
   return {
     env: {

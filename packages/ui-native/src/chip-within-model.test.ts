@@ -4,7 +4,7 @@ import { type LinkStanding, PULL_REQUEST_MOMENT } from "@repo/features/link-stan
 import { describe, expect, it } from "vitest";
 import { chipStanding } from "./chip-standing-model.js";
 import { chipWithin } from "./chip-within-model.js";
-import { ENTITY_GLYPH } from "./entity-glyph.js";
+import { entityGlyph } from "./entity-glyph.js";
 import {
   MARKDOWN_BLOCK,
   MARKDOWN_RUN,
@@ -94,7 +94,7 @@ describe("a comment chip's long press", () => {
     expect(chipWithin(comment, undefined, STANDING)).toEqual([
       {
         label: "On #131 Resend an expired invite",
-        glyph: ENTITY_GLYPH[comment.entity],
+        glyph: entityGlyph(comment.entity),
         href: PULL,
       },
     ]);

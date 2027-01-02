@@ -97,6 +97,8 @@ function askedItemOf(agentId: string, rows: readonly PooledMessage[]): InboxItem
     closedReason: item.closedReason,
   };
 
+  const chatThread = asking.threadRoot ?? asking.chatId;
+
   const thread = rows
     .filter((row) => row.seq !== UNSEQUENCED)
     .toSorted(inboxThreadOrder)
@@ -117,6 +119,7 @@ function askedItemOf(agentId: string, rows: readonly PooledMessage[]): InboxItem
     ...(item.closedReason === null ? undefined : { closedReason: item.closedReason }),
     ...(item.closedBy === null ? undefined : { closedBy: item.closedBy }),
     ...(item.settledAt === null ? undefined : { settledAt: item.settledAt }),
+    ...(chatThread === null ? undefined : { chatThread }),
     thread,
   };
 }

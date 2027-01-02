@@ -70,7 +70,7 @@ async function drawnMessage(words: string, listed: readonly TaskSummary[], edit?
   await landDrawn();
   fakeAppBridge(fakeAppBridgeCalls());
   fakeActPort(fakeActPortCalls());
-  writeAppState(stateWith({}, { tasks: { ...IDLE_TASKS_VIEW, workspaces: [STAGE] } }));
+  writeAppState(stateWith({ tasks: { ...IDLE_TASKS_VIEW, workspaces: [STAGE] } }));
   const following = taskListFollowing();
   let version = 0;
   let linked: string[] = [];

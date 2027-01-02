@@ -547,6 +547,7 @@
   --spacing-portrait-mark: 28px;
   --grid-template-columns-usage-meters: auto minmax(0, var(--container-progress)) auto auto;
   --grid-template-columns-usage-meters-fill: auto minmax(0, 1fr) auto auto;
+  --grid-template-columns-usage-meters-fill-end: auto minmax(0, 1fr) auto auto auto;
   --spacing-toast-gap: var(--ui-space-8);
   --spacing-toast-inset: var(--ui-space-12);
   --spacing-toast-line-gap: var(--ui-space-2);
@@ -749,6 +750,11 @@
   --color-count-tile-accent-edge: color-mix(in srgb, var(--ui-color-accent) 25%, transparent);
   --spacing-bar-action: calc(var(--ui-space-48) + 2 * var(--ui-space-4));
   --spacing-pane-bar: var(--ui-pane-bar-height);
+  --spacing-tab-bar: calc(var(--ui-control-height) + 2 * var(--ui-tight-gap) + 1px);
+  --spacing-tab-bar-inset: var(
+    --ui-tab-bar-inset,
+    calc(var(--ui-list-inset) + var(--ui-row-inset))
+  );
   --spacing-workspace-tile: calc(var(--ui-space-32) + var(--ui-space-4));
   --shadow-workspace-tile-current:
     0 0 0 var(--ui-space-2) var(--ui-color-frame), 0 0 0 var(--ui-space-4) var(--ui-color-text);
@@ -842,6 +848,7 @@
     var(--ui-settings-row-words-inset)
   );
   --spacing-settings-row-words-inset: var(--ui-settings-row-words-inset);
+  --spacing-settings-row-waiting-outdent: var(--ui-settings-row-waiting-outdent, 0px);
   --spacing-settings-row-mark: var(--ui-settings-row-mark-size, 20px);
 
   --spacing-collection-page-inset: var(--ui-collection-page-inset);
@@ -920,6 +927,7 @@
   --spacing-popover-narrow: var(--ui-popover-width-narrow);
   --spacing-popover-regular: var(--ui-popover-width-regular);
   --spacing-popover-wide: var(--ui-popover-width-wide);
+  --spacing-popover-extra-wide: var(--ui-popover-width-extra-wide);
   --spacing-image-diff-side: 200px;
   --spacing-snippet-pending: calc(var(--snippet-rows) * var(--snippet-row));
   --spacing-picture-held: var(--picture-held-height);

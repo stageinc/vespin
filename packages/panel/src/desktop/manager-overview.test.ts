@@ -163,7 +163,7 @@ async function drawOverview(
       return Promise.resolve({ status: FAKE_ANSWER.REFUSED, reason: "Not here." });
     },
   });
-  handState({}, { tasks: listed });
+  handState({ tasks: listed });
   const visit = await drawAppWindow();
   await visit(`/${ACME.slug}/agent/${MANAGER.id}`);
 

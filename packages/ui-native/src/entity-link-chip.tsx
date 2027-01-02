@@ -17,7 +17,7 @@ import { useChipNames } from "./chip-names.js";
 import { useChipPullRequest } from "./chip-pull-requests.js";
 import { closedChipMenu } from "./closed-chip-model.js";
 import { ContextMenu } from "./context-menu.js";
-import { ENTITY_GLYPH } from "./entity-glyph.js";
+import { entityGlyph } from "./entity-glyph.js";
 import { GLYPH } from "./glyph.js";
 import { useLinkStanding } from "./link-standings.js";
 import { NativeText as Text } from "./native-text.js";
@@ -99,7 +99,7 @@ export function PlaceLinkChip({
     >
       {mark === undefined ? (
         <ChipSymbol
-          glyph={closed ? GLYPH.CLOSED_CHIP : ENTITY_GLYPH[entity.kind]}
+          glyph={closed ? GLYPH.CLOSED_CHIP : entityGlyph(entity.kind)}
           size={MARK_SIZE.INLINE_GLYPH}
           color={colors.TEXT_MUTED}
         />

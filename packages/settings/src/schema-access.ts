@@ -1,7 +1,6 @@
 import type { ProductSettingValue } from "@repo/features/analytics";
 import { isRecord, isWireString, type UnparsedWireValue } from "@repo/wire";
 import type { AppSettingId, DescribedSetting } from "@repo/wire/app-settings";
-import type { ExperimentChoices } from "./experiments.js";
 import { APP_SETTING_SCHEMA } from "./schema.js";
 import type {
   AppSettingReader,
@@ -82,6 +81,10 @@ export const ACCOUNT_PREFERENCE_FIELDS = [
   APP_SETTING_SCHEMA.githubWakesOff.field,
   APP_SETTING_SCHEMA.newAgentServersOff.field,
   APP_SETTING_SCHEMA.workspaceOrder.field,
+  APP_SETTING_SCHEMA.usageInSidebar.field,
+  APP_SETTING_SCHEMA.usageDisplayMode.field,
+  APP_SETTING_SCHEMA.pinnedUsageWindows.field,
+  APP_SETTING_SCHEMA.usageProviderOrder.field,
   APP_SETTING_SCHEMA.inbox.field,
   APP_SETTING_SCHEMA.developerMode.field,
   ...DIFF_DISPLAY_FIELDS,
@@ -263,7 +266,7 @@ export function settingIdVisible(id: string, view: SettingsVisibility): boolean 
 }
 
 export interface SettingsRowsInput extends SettingsVisibility {
-  settings: Pick<StoredAppSettings, AppSettingField> & { experiments: ExperimentChoices };
+  settings: Pick<StoredAppSettings, AppSettingField>;
 }
 
 interface SchemaSettingRow {

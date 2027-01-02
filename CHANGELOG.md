@@ -4,6 +4,86 @@ Vespin is an inbox for all your coding agents. These are its notable changes,
 newest first. Each heading is a released version and the date its release was
 published.
 
+## 0.79.0 — 2027-01-02
+
+### Plan usage in the sidebar
+
+The foot of the sidebar shows how much of each plan you've used. Press it, or
+Usage in the account menu, for every limit and its reset time, and pin the ones
+you want to see. Plan limits and usage caps are now in Settings › Usage, where
+you can also show what's left instead of what's used.
+
+[#18276](https://github.com/stageinc/vespin/pull/18276)
+[#18277](https://github.com/stageinc/vespin/pull/18277)
+[#18281](https://github.com/stageinc/vespin/pull/18281)
+
+### Pause a plan or API key
+
+Each of your plans and API keys in Settings › Agents has a switch. Turn one off
+and agents skip it from their next turn, while it stays connected. You can also
+ask a manager to pause one of your plans.
+
+[#18292](https://github.com/stageinc/vespin/pull/18292)
+[#18294](https://github.com/stageinc/vespin/pull/18294)
+
+### Managers keep working when a plan leaves out their model
+
+A manager whose plan doesn't include its model now runs on one from the same
+provider that it does include. The model picker shows which one, and the manager
+switches back once its own model is available.
+
+[#18273](https://github.com/stageinc/vespin/pull/18273)
+[#18280](https://github.com/stageinc/vespin/pull/18280)
+
+### Improvements
+
+- Reply in a thread, or copy a link, while your message is still sending
+  ([#18263](https://github.com/stageinc/vespin/pull/18263))
+- A message that can't reach Vespin offers Try again right away
+  ([#18290](https://github.com/stageinc/vespin/pull/18290))
+- Pasting or dropping several pictures at once is faster
+  ([#18255](https://github.com/stageinc/vespin/pull/18255))
+- Calls stay open while the agent works, and tell you if its turn fails
+  ([#18305](https://github.com/stageinc/vespin/pull/18305),
+  [#18309](https://github.com/stageinc/vespin/pull/18309))
+- Agents hear what you say on a call without finishing their current work first
+  ([#18300](https://github.com/stageinc/vespin/pull/18300))
+- Grok Build's key form and errors say it needs a personal User API key
+  ([#18256](https://github.com/stageinc/vespin/pull/18256),
+  [#18258](https://github.com/stageinc/vespin/pull/18258))
+- Tabs look the same on every page, with a line across the full width
+  ([#18390](https://github.com/stageinc/vespin/pull/18390))
+
+### Fixes
+
+- Fixed a thread's draft disappearing for a moment when an ask arrived
+  ([#18393](https://github.com/stageinc/vespin/pull/18393))
+- Fixed answered asks going back to open on a slow connection
+  ([#18325](https://github.com/stageinc/vespin/pull/18325))
+- Fixed a thread briefly showing the last thread's messages when you switched
+  ([#18243](https://github.com/stageinc/vespin/pull/18243))
+- Fixed a sent reply staying below newer messages in a long thread
+  ([#18115](https://github.com/stageinc/vespin/pull/18115))
+- Fixed new messages arriving late when the disk or one request was slow
+  ([#18242](https://github.com/stageinc/vespin/pull/18242),
+  [#18244](https://github.com/stageinc/vespin/pull/18244))
+- Fixed offline search missing old Inbox threads
+  ([#18302](https://github.com/stageinc/vespin/pull/18302))
+- Fixed messages failing while their agent was being continued in a new one
+  ([#18283](https://github.com/stageinc/vespin/pull/18283))
+- Fixed cloud agents failing when their machine stopped as a turn began
+  ([#18383](https://github.com/stageinc/vespin/pull/18383))
+- Fixed session replay restarting when you joined a beta with usage data off
+  ([#18167](https://github.com/stageinc/vespin/pull/18167))
+- Fixed the sign-in spinner sitting out of line with account logos
+  ([#18238](https://github.com/stageinc/vespin/pull/18238))
+
+### Misc
+
+- Updated the privacy policy on feedback, and removed Stripe from it
+  ([#18222](https://github.com/stageinc/vespin/pull/18222),
+  [#18395](https://github.com/stageinc/vespin/pull/18395))
+
 ## 0.78.0 — 2027-01-01
 
 ### Usage for each manager

@@ -52,6 +52,7 @@ export const accountProviderKey = pgTable(
     fastAccess: text("fast_access").$type<FastAccess>(),
     accessExpiresAt: timestamptz("access_expires_at"),
     forAgents: boolean("for_agents").notNull().default(true),
+    paused: boolean("paused").notNull().default(false),
     limitResetsAt: timestamptz("limit_resets_at"),
     usageWindows: jsonb("usage_windows").$type<readonly StoredUsageWindow[]>(),
     usageHeardAt: timestamptz("usage_heard_at"),

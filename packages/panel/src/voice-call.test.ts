@@ -46,7 +46,7 @@ function Caller(): null {
 async function callWithMicrophone(platform: { browserTab?: true }, cause: Error) {
   const reports: ShownFailureReport[] = [];
   fakeActs({ act: () => Promise.resolve({ status: FAKE_ANSWER.REFUSED, reason: "Not here." }) });
-  handState({});
+  handState();
   restores = [
     fakeAppPlatform(platform),
     installShownFailureReporter((report) => {

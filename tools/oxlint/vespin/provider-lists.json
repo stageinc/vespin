@@ -1,4 +1,5 @@
 {
   "packages/host/src/fixture-inbox.ts": "Fixture data: one Mac's providers as its offer reports them.",
+  "packages/service/src/agents/sandbox-llm-proxy-token.ts": "The providers the LLM proxy serves, a subset on purpose: Cursor's key still goes to its launch.",
   "packages/wire/src/agents/model-provider.ts": "`MODEL_API_PROVIDERS` is the providers whose API keys write replay summaries, a subset on purpose."
 }

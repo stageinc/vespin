@@ -79,7 +79,7 @@ test("a route that is not lazy draws our reload state when its page throws", asy
   fakeActs({
     act: () => Promise.resolve({ status: FAKE_ANSWER.REFUSED, reason: "Not here." }),
   });
-  handState({});
+  handState();
 
   await drawAppWindow();
 

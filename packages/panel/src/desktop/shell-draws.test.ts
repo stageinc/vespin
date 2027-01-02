@@ -180,7 +180,7 @@ async function drawOpenTask(): Promise<(entries: Entries) => Promise<void>> {
       return Promise.resolve({ status: FAKE_ANSWER.DONE, value: true });
     },
   });
-  handState({}, { tasks: VIEW });
+  handState({ tasks: VIEW });
   fakeAppBridge({
     ...fakeAppBridgeCalls(),
     onAppState: (listener) => {
