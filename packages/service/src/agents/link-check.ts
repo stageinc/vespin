@@ -18,7 +18,7 @@ import {
   taskNumberOf,
   withTaskId,
 } from "@repo/features/link-grammar";
-import { homeLinksIn } from "@repo/features/mention-link";
+import { decodeMention, homeLinksIn } from "@repo/features/mention-link";
 import { PAGE_OWNER } from "@repo/features/page-wire";
 import { Effect, Option, Result, Schema } from "effect";
 import {
@@ -40,6 +40,9 @@ const LINK_MISS = {
   AUTOMATION: "no automation of this workspace you can open has that id",
   THREAD: "no thread of this workspace you can open has that id",
   COMMENT: "no comment thread on that task you can open has that id",
+  PATH:
+    "no page of the workspace has that address; its links are /task/<id>, /agent/<id>, " +
+    "/automation/<id>, /person/<id>, and /inbox/<id>",
 } as const;
 
 type LinkMiss = (typeof LINK_MISS)[keyof typeof LINK_MISS];
@@ -240,15 +243,19 @@ export const checkedLinks = (
     const missed = new Map<string, LinkMiss>();
 
     for (const { target } of links) {
+      if (moved.has(target) || missed.has(target)) continue;
       const written = readLink(target);
-
-      if (moved.has(target) || missed.has(target) || written === undefined) continue;
-
-      const step = written.workspace;
-      const own = ownSteps.get(step) ?? (yield* ownStep(sender, written.workspace));
+      const step = written?.workspace ?? new URL(target).pathname.split("/")[1] ?? "";
+      const own = ownSteps.get(step) ?? (yield* ownStep(sender, step));
       ownSteps.set(step, own);
 
       if (!own) continue;
+
+      if (written === undefined) {
+        if (decodeMention(target, null) === undefined) missed.set(target, LINK_MISS.PATH);
+        continue;
+      }
+
       const read = yield* placeRead(sender, written.workspace, written.place);
 
       if (Result.isFailure(read)) {

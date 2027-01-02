@@ -38,6 +38,7 @@ import {
   slackTriggerSchema,
 } from "@repo/features/automation-wire";
 import { integrationConnectionOf } from "@repo/features/integration-wire";
+import { LINK_DESTINATION, linkOf, mentionMarkdownLink } from "@repo/features/link-grammar";
 import { cleanMachineName } from "@repo/features/machine-name";
 import { type ModelChoice, modelChoiceSchema } from "@repo/features/models-wire";
 import { PRODUCT_NAME } from "@repo/features/product-name";
@@ -100,6 +101,7 @@ import type { InboxSandboxDoor } from "./coder-host/inbox-image.js";
 import { acceptedAgentChoice } from "./coder-host/start.js";
 import { PROPOSE_INPUT, proposalAddresseeOf, proposalCardPosted } from "./proposal-cards.js";
 import { workspaceAgent } from "./workspace-agents.js";
+import { workspaceStepOf } from "./written-mentions.js";
 
 const RUNS_READ = 10;
 
@@ -438,9 +440,10 @@ export const LIST_AUTOMATIONS_TOOL = {
   name: AGENT_TOOL.LIST_AUTOMATIONS,
   description:
     "List the automations of your workspace that the developer you work for may read, newest " +
-    "first: each with its id, name, whether it is on, its trigger, the start of its prompt, the " +
-    "model and effort its runs take, its repositories, where its runs land, its scope, " +
-    "when it is next due, its newest run, and whether the developer made it. Name an " +
+    "first: each with its id, name, `mention`, its mention link, whether it is on, its trigger, " +
+    "the start of its prompt, the model and effort its runs take, its repositories, where its " +
+    "runs land, its scope, when it is next due, its newest run, and whether the developer " +
+    "made it. Name an " +
     "automationId to read that one whole, its prompt in full and its newest runs, each with why " +
     "it was skipped or failed and the agent it started, or an agentId to list only those whose " +
     "runs land on that agent. An automation fires on a schedule, a " +
@@ -470,7 +473,7 @@ export const SAVE_AUTOMATION_TOOL = {
     "pass propose: true, which sends them a card to approve it or edit it first. Read " +
     `${AGENT_TOOL.LIST_AUTOMATIONS} first so you make none they already have. The answer's ` +
     "created says whether it made one. When you tell the developer about one you " +
-    "made or changed, link its name by the id answered.",
+    "made or changed, write its `mention` as answered.",
   inputSchema: Schema.Struct({ ...SAVE_AUTOMATION_INPUT.fields, ...PROPOSE_FIELDS }),
 } as const;
 
@@ -693,7 +696,7 @@ function landingOf(summary: AutomationSummary): WireRecord | string {
   return { kind: AUTOMATION_TARGET.SAME_AGENT, agentId: target.agentId };
 }
 
-function automationReading(summary: AutomationSummary, whole: boolean): WireRecord {
+function automationReading(summary: AutomationSummary, whole: boolean, step: string): WireRecord {
   const { prompt } = summary.action;
 
   const shown =
@@ -704,6 +707,10 @@ function automationReading(summary: AutomationSummary, whole: boolean): WireReco
   return {
     id: summary.id,
     name: summary.name,
+    mention: mentionMarkdownLink(
+      summary.name,
+      linkOf({ kind: LINK_DESTINATION.AUTOMATION, automationId: summary.id }, step),
+    ),
     enabled: summary.enabled,
     trigger: { ...summary.trigger },
     prompt: shown,
@@ -876,7 +883,9 @@ export function runListAutomations(
       const workspace = yield* callerWorkspace(call.caller);
 
       if (Option.isNone(workspace)) return agentToolRejected(AGENT_TOOL_REFUSAL.NO_WORKSPACE);
-      const db = yield* memberDb(callerUserId(call.caller));
+      const userId = callerUserId(call.caller);
+      const db = yield* memberDb(userId);
+      const step = yield* workspaceStepOf(userId, workspace.value);
 
       const found =
         automationId === undefined
@@ -909,7 +918,7 @@ export function runListAutomations(
 
           return {
             status: ACTION_RESULT_STATUS.ACCEPTED,
-            automations: summaries.map((summary) => automationReading(summary, false)),
+            automations: summaries.map((summary) => automationReading(summary, false, step)),
           };
         }
 
@@ -921,7 +930,7 @@ export function runListAutomations(
 
         return {
           status: ACTION_RESULT_STATUS.ACCEPTED,
-          automation: automationReading(summary, true),
+          automation: automationReading(summary, true, step),
           runs: (yield* runSummaries(db, runs)).map(runReading),
         };
       }).pipe(Effect.result);
@@ -1017,12 +1026,13 @@ function writeRefused(
 function savedAutomation(
   summary: AutomationSummary,
   created: boolean,
+  step: string,
   slackChannels: readonly SlackChannelStanding[] | undefined,
 ): WireRecord {
   return {
     status: ACTION_RESULT_STATUS.ACCEPTED,
     created,
-    automation: automationReading(summary, false),
+    automation: automationReading(summary, false, step),
     ...(slackChannels === undefined
       ? undefined
       : { slackChannels: slackChannels.map((standing) => ({ ...standing })) }),
@@ -1046,6 +1056,7 @@ function runCreateAutomation(
       const userId = callerUserId(call.caller);
       const db = yield* memberDb(userId);
       const id = calledId(userId, call.clientKey);
+      const step = yield* workspaceStepOf(userId, workspace.value);
 
       const already = yield* workspaceAutomation(db, workspace.value, id, callerAgent(call.caller));
 
@@ -1056,6 +1067,7 @@ function runCreateAutomation(
           ? savedAutomation(
               kept.success,
               true,
+              step,
               yield* joinTriggerChannels(workspace.value, already.value.trigger),
             )
           : agentToolRejected(refusalWords(kept.failure));
@@ -1079,7 +1091,7 @@ function runCreateAutomation(
         return agentToolRejected(AUTOMATION_TOOL_REFUSAL.UNAVAILABLE);
       }
 
-      return savedAutomation(written.success.automation, true, written.success.slackChannels);
+      return savedAutomation(written.success.automation, true, step, written.success.slackChannels);
     }),
   );
 }
@@ -1241,7 +1253,14 @@ function runUpdateAutomation(
 
       if (Result.isFailure(written)) return writeRefused(written.failure, rest);
 
-      return savedAutomation(written.success.automation, false, written.success.slackChannels);
+      const step = yield* workspaceStepOf(userId, workspaceId);
+
+      return savedAutomation(
+        written.success.automation,
+        false,
+        step,
+        written.success.slackChannels,
+      );
     }),
   );
 }
