@@ -30,7 +30,7 @@ import { NewWorkspaceSteps } from "../onboarding/new-workspace-steps.js";
 import { landOnSettingsRow } from "../settings-search.js";
 import { type AnyAct, FAKE_ANSWER, type FakeActAnswer, fakeActs } from "../testing/app-bridge.js";
 import { fakeAppPlatform, QUIET_PANEL } from "../testing/app-platform.js";
-import { handState, signedInAs, writeExperiments } from "../testing/app-state.js";
+import { handState, signedInAs, writeStateWith } from "../testing/app-state.js";
 import { testQueryClientNow, withQueryClient } from "../testing/copy-feedback.js";
 import { inShown, inShownWorkspace, SHOWN_WORKSPACE } from "../testing/shown-workspace.js";
 import { tasksControl } from "../testing/tasks-control.js";
@@ -116,15 +116,12 @@ const availableConnections = [
 ] as const;
 
 async function openCursorSettings() {
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      [LIVE_READ.PROVIDER_KEYS]: {
-        [ACCOUNT.id]: inShown({ rows: { keys: [], availableConnections } }),
-      },
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    [LIVE_READ.PROVIDER_KEYS]: {
+      [ACCOUNT.id]: inShown({ rows: { keys: [], availableConnections } }),
     },
-  );
+  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -186,13 +183,10 @@ test("a connection chosen from Settings' Add menu is copied alone and keeps a ke
 
       sent.push(request);
 
-      writeExperiments(
-        {},
-        {
-          account: signedInAs(ACCOUNT).account,
-          [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows: copied }) },
-        },
-      );
+      writeStateWith({
+        account: signedInAs(ACCOUNT).account,
+        [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows: copied }) },
+      });
 
       return { status: FAKE_ANSWER.DONE, value: copied };
     },
@@ -247,29 +241,26 @@ test("a key the provider rejects stays open while it is checked, shows the refus
     expect(container.querySelector('[role="status"]')?.textContent).toBe("Checking"),
   );
   act(() =>
-    writeExperiments(
-      {},
-      {
-        account: signedInAs(ACCOUNT).account,
-        [LIVE_READ.PROVIDER_KEYS]: {
-          [ACCOUNT.id]: inShown({
-            rows: {
-              availableConnections,
-              keys: [
-                {
-                  provider: PROVIDER_KEY_PROVIDER.CURSOR,
-                  hint: "…mnop",
-                  addedAt: 1,
-                  status: PROVIDER_KEY_STATUS.UNVERIFIED,
-                  statusAt: 1,
-                  sending: true as const,
-                },
-              ],
-            },
-          }),
-        },
+    writeStateWith({
+      account: signedInAs(ACCOUNT).account,
+      [LIVE_READ.PROVIDER_KEYS]: {
+        [ACCOUNT.id]: inShown({
+          rows: {
+            availableConnections,
+            keys: [
+              {
+                provider: PROVIDER_KEY_PROVIDER.CURSOR,
+                hint: "…mnop",
+                addedAt: 1,
+                status: PROVIDER_KEY_STATUS.UNVERIFIED,
+                statusAt: 1,
+                sending: true as const,
+              },
+            ],
+          },
+        }),
       },
-    ),
+    }),
   );
   await vi.waitFor(() =>
     expect(container.querySelector('[aria-label="Grok Build"] li')).not.toBeNull(),
@@ -314,13 +305,10 @@ test("pasting full claude setup-token terminal output extracts the token and sen
       return Promise.resolve({ status: FAKE_ANSWER.DONE, value: { keys: [] } });
     },
   });
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows: { keys: [] } }) },
-    },
-  );
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows: { keys: [] } }) },
+  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -407,13 +395,10 @@ test("pasting an Anthropic API key into the Claude setup-token box shows actiona
       return Promise.resolve({ status: FAKE_ANSWER.DONE, value: { keys: [] } });
     },
   });
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows: { keys: [] } }) },
-    },
-  );
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows: { keys: [] } }) },
+  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -511,13 +496,10 @@ function drawConnect(sent: AnyAct[], rows: ProviderKeysAnswer = { keys: [] }): H
       });
     },
   });
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows }) },
-    },
-  );
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows }) },
+  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -674,12 +656,12 @@ test.each([
 
         const { paused } = request.payload;
 
-        if (landing) writeExperiments({}, state(paused));
+        if (landing) writeStateWith(state(paused));
 
         return Promise.resolve({ status: FAKE_ANSWER.DONE, value: rows({ ...row, paused }) });
       },
     });
-    handState({}, state());
+    handState(state());
 
     const container = document.createElement("div");
     document.body.append(container);
@@ -761,20 +743,17 @@ test("a Gemini plan whose usage was never read is read once, and its menu offers
       return Promise.resolve({ status: FAKE_ANSWER.DONE, value: refreshed });
     },
   });
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      [LIVE_READ.PROVIDER_KEYS]: {
-        [ACCOUNT.id]: inShown({
-          rows: {
-            keys: [],
-            subscriptions: [plan],
-          },
-        }),
-      },
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    [LIVE_READ.PROVIDER_KEYS]: {
+      [ACCOUNT.id]: inShown({
+        rows: {
+          keys: [],
+          subscriptions: [plan],
+        },
+      }),
     },
-  );
+  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -847,15 +826,12 @@ test.each([
         }
       },
     });
-    handState(
-      {},
-      {
-        account: signedInAs(ACCOUNT).account,
-        [LIVE_READ.PROVIDER_KEYS]: {
-          [ACCOUNT.id]: inShown({ rows: { keys: [], subscriptions: [plan] } }),
-        },
+    handState({
+      account: signedInAs(ACCOUNT).account,
+      [LIVE_READ.PROVIDER_KEYS]: {
+        [ACCOUNT.id]: inShown({ rows: { keys: [], subscriptions: [plan] } }),
       },
-    );
+    });
 
     const container = document.createElement("div");
     document.body.append(container);
@@ -959,39 +935,36 @@ test("a connected provider in Settings leaves its meters, cap, and limit to Usag
   const { ANTHROPIC } = PROVIDER_KEY_PROVIDER;
   const now = Date.now();
 
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      [LIVE_READ.PROVIDER_KEYS]: {
-        [ACCOUNT.id]: inShown({
-          rows: {
-            keys: [],
-            subscriptions: [
-              {
-                provider: ANTHROPIC,
-                kind: PROVIDER_KEY_KIND.CLAUDE_SETUP_TOKEN,
-                id: "team-plan",
-                position: 0,
-                label: "Team",
-                hint: "",
-                addedAt: 1,
-                status: PROVIDER_KEY_STATUS.VERIFIED,
-                statusAt: 1,
-                stopAtPercent: 80,
-                usageWindows: [{ usedPercent: 83, windowMins: 300, resetsAt: now + 3_600_000 }],
-                usageHeardAt: now,
-              },
-            ],
-            availableConnections: [
-              ...availableConnections,
-              { ...availableConnections[0], id: "spare", provider: ANTHROPIC, label: "Spare" },
-            ],
-          },
-        }),
-      },
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    [LIVE_READ.PROVIDER_KEYS]: {
+      [ACCOUNT.id]: inShown({
+        rows: {
+          keys: [],
+          subscriptions: [
+            {
+              provider: ANTHROPIC,
+              kind: PROVIDER_KEY_KIND.CLAUDE_SETUP_TOKEN,
+              id: "team-plan",
+              position: 0,
+              label: "Team",
+              hint: "",
+              addedAt: 1,
+              status: PROVIDER_KEY_STATUS.VERIFIED,
+              statusAt: 1,
+              stopAtPercent: 80,
+              usageWindows: [{ usedPercent: 83, windowMins: 300, resetsAt: now + 3_600_000 }],
+              usageHeardAt: now,
+            },
+          ],
+          availableConnections: [
+            ...availableConnections,
+            { ...availableConnections[0], id: "spare", provider: ANTHROPIC, label: "Spare" },
+          ],
+        },
+      }),
     },
-  );
+  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -1037,29 +1010,26 @@ test("a refused key removal closes the question and shows its toast", async () =
         : Promise.resolve({ status: FAKE_ANSWER.DONE, value: undefined });
     },
   });
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      [LIVE_READ.PROVIDER_KEYS]: {
-        [ACCOUNT.id]: inShown({
-          rows: {
-            keys: [
-              {
-                provider: PROVIDER_KEY_PROVIDER.CURSOR,
-                id: "spare-key",
-                label: "Spare",
-                hint: "mnop",
-                addedAt: 1,
-                status: PROVIDER_KEY_STATUS.VERIFIED,
-                statusAt: 1,
-              },
-            ],
-          },
-        }),
-      },
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    [LIVE_READ.PROVIDER_KEYS]: {
+      [ACCOUNT.id]: inShown({
+        rows: {
+          keys: [
+            {
+              provider: PROVIDER_KEY_PROVIDER.CURSOR,
+              id: "spare-key",
+              label: "Spare",
+              hint: "mnop",
+              addedAt: 1,
+              status: PROVIDER_KEY_STATUS.VERIFIED,
+              statusAt: 1,
+            },
+          ],
+        },
+      }),
     },
-  );
+  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -1196,7 +1166,7 @@ test.each([
             connectedFromSource: complete ? [ANTHROPIC] : [],
           };
 
-          writeExperiments({}, state(copied));
+          writeStateWith(state(copied));
 
           return Promise.resolve({ status: FAKE_ANSWER.DONE, value: copied });
         }
@@ -1204,7 +1174,7 @@ test.each([
         return Promise.resolve({ status: FAKE_ANSWER.DONE, value: undefined });
       },
     });
-    handState({}, state({ keys: [], availableConnections }));
+    handState(state({ keys: [], availableConnections }));
     const onClose = vi.fn();
     const container = document.createElement("div");
     document.body.append(container);
@@ -1267,7 +1237,7 @@ test.each([
     if (!manual) act(() => button("Cancel").click());
 
     if (manual) {
-      act(() => writeExperiments({}, state({ keys, availableConnections })));
+      act(() => writeStateWith(state({ keys, availableConnections })));
       await vi.waitFor(() => expect(button("Continue").disabled).toBe(false));
     }
 
@@ -1315,17 +1285,14 @@ const sharedWorkspace = (id: string): Workspace => ({
 test("a workspace key being typed is dropped when Settings moves to another workspace", async () => {
   const other = "workspace-other";
   const read = { rows: { keys: [] } };
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      tasks: {
-        ...IDLE_TASKS_VIEW,
-        workspaces: [sharedWorkspace(SHOWN_WORKSPACE), sharedWorkspace(other)],
-      },
-      [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: { [SHOWN_WORKSPACE]: read, [other]: read } },
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    tasks: {
+      ...IDLE_TASKS_VIEW,
+      workspaces: [sharedWorkspace(SHOWN_WORKSPACE), sharedWorkspace(other)],
     },
-  );
+    [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: { [SHOWN_WORKSPACE]: read, [other]: read } },
+  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -1370,31 +1337,28 @@ test("a workspace key being typed is dropped when Settings moves to another work
 
 test("replacing a workspace key starts over when another admin replaces it first", async () => {
   const hand = (give: typeof handState, addedAt: number, baseUrl: string) =>
-    give(
-      {},
-      {
-        account: signedInAs(ACCOUNT).account,
-        tasks: { ...IDLE_TASKS_VIEW, workspaces: [sharedWorkspace(SHOWN_WORKSPACE)] },
-        [LIVE_READ.PROVIDER_KEYS]: {
-          [ACCOUNT.id]: inShown({
-            rows: {
-              keys: [],
-              workspaceKeys: [
-                {
-                  id: "shared-key",
-                  provider: PROVIDER_KEY_PROVIDER.ANTHROPIC,
-                  hint: "…1234",
-                  addedAt,
-                  status: PROVIDER_KEY_STATUS.INVALID,
-                  statusAt: addedAt,
-                  baseUrl,
-                },
-              ],
-            },
-          }),
-        },
+    give({
+      account: signedInAs(ACCOUNT).account,
+      tasks: { ...IDLE_TASKS_VIEW, workspaces: [sharedWorkspace(SHOWN_WORKSPACE)] },
+      [LIVE_READ.PROVIDER_KEYS]: {
+        [ACCOUNT.id]: inShown({
+          rows: {
+            keys: [],
+            workspaceKeys: [
+              {
+                id: "shared-key",
+                provider: PROVIDER_KEY_PROVIDER.ANTHROPIC,
+                hint: "…1234",
+                addedAt,
+                status: PROVIDER_KEY_STATUS.INVALID,
+                statusAt: addedAt,
+                baseUrl,
+              },
+            ],
+          },
+        }),
       },
-    );
+    });
 
   hand(handState, 1, "https://one.example.com");
 
@@ -1430,7 +1394,7 @@ test("replacing a workspace key starts over when another admin replaces it first
   act(() => typeInto(field, "gateway-token"));
   expect(typed()).toEqual(["https://one.example.com", "gateway-token"]);
 
-  act(() => hand(writeExperiments, 2, "https://two.example.com"));
+  act(() => hand(writeStateWith, 2, "https://two.example.com"));
   await vi.waitFor(() => expect(typed()).toEqual(["https://two.example.com", ""]));
 });
 
@@ -1447,19 +1411,16 @@ function drawWorkspaceKeys(
     statusAt: 1,
   }));
 
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      tasks: {
-        ...IDLE_TASKS_VIEW,
-        workspaces: [{ ...sharedWorkspace(SHOWN_WORKSPACE), name: "Acme", ...workspace }],
-      },
-      [LIVE_READ.PROVIDER_KEYS]: {
-        [ACCOUNT.id]: inShown({ rows: { keys: [], workspaceKeys } }),
-      },
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    tasks: {
+      ...IDLE_TASKS_VIEW,
+      workspaces: [{ ...sharedWorkspace(SHOWN_WORKSPACE), name: "Acme", ...workspace }],
     },
-  );
+    [LIVE_READ.PROVIDER_KEYS]: {
+      [ACCOUNT.id]: inShown({ rows: { keys: [], workspaceKeys } }),
+    },
+  });
 
   const container = document.createElement("div");
   document.body.append(container);

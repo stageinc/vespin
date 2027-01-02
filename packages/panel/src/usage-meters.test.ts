@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 test("a row describes itself with usage meters without invalid DOM nesting", () => {
-  handState({}, {});
+  handState();
   const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
   const host = document.createElement("div");
   document.body.append(host);
@@ -44,10 +44,9 @@ test("a row describes itself with usage meters without invalid DOM nesting", () 
 });
 
 test("meters drawn as what remains turn over the words, the bar, and the cap's mark", async () => {
-  handState(
-    {},
-    { settings: appSettingsWire(settingsView({ usageDisplayMode: USAGE_DISPLAY_MODE.REMAINING })) },
-  );
+  handState({
+    settings: appSettingsWire(settingsView({ usageDisplayMode: USAGE_DISPLAY_MODE.REMAINING })),
+  });
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);

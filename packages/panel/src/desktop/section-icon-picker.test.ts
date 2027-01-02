@@ -30,7 +30,7 @@ async function press(label: string): Promise<void> {
   await settle();
 }
 
-beforeEach(() => handState({}));
+beforeEach(() => handState());
 
 test("an emoji with skin tones asks which, takes it, and is drawn in it from then on", async () => {
   const onIcon = vi.fn();

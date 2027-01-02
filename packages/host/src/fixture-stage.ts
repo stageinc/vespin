@@ -205,7 +205,6 @@ export function stagedThreadDraft(state: StagedAppState): FixtureComposerDraft |
 function applyTips(state: StagedAppState): StagedAppState {
   const settings = state.settings ?? {
     stored: APP_SETTING_DEFAULTS,
-    experiments: {},
     accountRead: true,
   };
 
@@ -261,7 +260,7 @@ function openedOnSetupGitHub(state: StagedAppState): StagedAppState {
   const audience = SETUP_AUDIENCE.TEAM;
   const at = setupSteps(audience).indexOf(SETUP_STEP.GITHUB);
 
-  const settings = state.settings ?? { experiments: {}, stored: APP_SETTING_DEFAULTS };
+  const settings = state.settings ?? { stored: APP_SETTING_DEFAULTS };
 
   return {
     ...state,

@@ -14,7 +14,7 @@ Object.assign(document.documentElement.dataset, { uiProfile: "web", uiDensity: "
 test.each([COMMIT_AUTHOR.DEVELOPER_WITH_APP, COMMIT_AUTHOR.DEVELOPER])(
   "the commit author field and its menu show every name whole with %s chosen",
   async (commitAuthor) => {
-    handState({}, {});
+    handState();
     const card = document.body.appendChild(document.createElement("div"));
     card.style.width = "640px";
     const root = createRoot(card);

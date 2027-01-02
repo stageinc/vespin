@@ -12,7 +12,6 @@ import { sandboxSizeWords } from "@repo/features/sandbox-size";
 import { WORKSPACE_SETUP_KEY } from "@repo/features/workspace-setup-wire";
 import { Schema } from "effect";
 import { HOST_CAPABILITY } from "./capabilities.js";
-import { NO_EXPERIMENTS } from "./experiments.js";
 import { APP_SETTING_SCHEMA } from "./schema.js";
 import {
   ACCOUNT_PREFERENCE_FIELDS,
@@ -77,7 +76,7 @@ const isToggle = Schema.is(Schema.Boolean);
 const isCount = Schema.is(Schema.Number);
 
 const EVERY_CLIENT: SettingsVisibility = {
-  settings: { experiments: NO_EXPERIMENTS, soundWhen: SOUND_WHEN.ALWAYS },
+  settings: { soundWhen: SOUND_WHEN.ALWAYS },
   accountDrawn: true,
   workspace: {},
   capabilities: Object.values(HOST_CAPABILITY),

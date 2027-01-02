@@ -15,7 +15,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
 import { type AnyAct, FAKE_ANSWER, type FakeActAnswer, fakeActs } from "../testing/app-bridge.js";
-import { handState, signedInAs, writeExperiments } from "../testing/app-state.js";
+import { handState, signedInAs, writeStateWith } from "../testing/app-state.js";
 import { settle, withQueryClient } from "../testing/copy-feedback.js";
 import { inShown, inShownWorkspace, SHOWN_WORKSPACE } from "../testing/shown-workspace.js";
 import { standingToastWords } from "../testing/toast.js";
@@ -72,15 +72,12 @@ async function drawPlans(
       return answer();
     },
   });
-  handState(
-    {},
-    {
-      account: signedInAs(ACCOUNT).account,
-      [LIVE_READ.PROVIDER_KEYS]: {
-        [ACCOUNT.id]: inShown({ rows: { keys: [], subscriptions: [...subscriptions] } }),
-      },
+  handState({
+    account: signedInAs(ACCOUNT).account,
+    [LIVE_READ.PROVIDER_KEYS]: {
+      [ACCOUNT.id]: inShown({ rows: { keys: [], subscriptions: [...subscriptions] } }),
     },
-  );
+  });
 
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
@@ -347,16 +344,13 @@ test("the sidebar preview follows the display choices, the order, and the pins, 
 
   const store = async (stored: StoredUsagePreferences) => {
     act(() =>
-      writeExperiments(
-        {},
-        {
-          account: signedInAs(ACCOUNT).account,
-          settings: appSettingsWire(settingsView(stored)),
-          [LIVE_READ.PROVIDER_KEYS]: {
-            [ACCOUNT.id]: inShown({ rows: { keys: [], subscriptions: [claude, codex] } }),
-          },
+      writeStateWith({
+        account: signedInAs(ACCOUNT).account,
+        settings: appSettingsWire(settingsView(stored)),
+        [LIVE_READ.PROVIDER_KEYS]: {
+          [ACCOUNT.id]: inShown({ rows: { keys: [], subscriptions: [claude, codex] } }),
         },
-      ),
+      }),
     );
     await settle();
   };
@@ -444,7 +438,7 @@ test("a plan whose usage was never read holds its place with a skeleton until th
     },
   });
 
-  handState({}, state([heard, failed, down, limited]));
+  handState(state([heard, failed, down, limited]));
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -479,7 +473,7 @@ test("a plan whose usage was never read holds its place with a skeleton until th
   };
 
   await act(async () => {
-    writeExperiments({}, state(answer.subscriptions));
+    writeStateWith(state(answer.subscriptions));
     reads.get(heard.id)?.resolve({ status: FAKE_ANSWER.DONE, value: answer });
   });
   await vi.waitFor(() => expect(container.textContent).toContain("38%"));

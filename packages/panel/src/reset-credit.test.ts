@@ -95,7 +95,7 @@ const question = () =>
   document.querySelector<HTMLElement>('[role="alertdialog"], [role="dialog"]') ?? undefined;
 
 test("a question asked on one plan never spends another's credit when the agent moves to it", async () => {
-  handState({});
+  handState();
   handHostReads({ keys: { rows: KEYS } });
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);

@@ -39,7 +39,6 @@ function seedState(accountId: string, setupPlace?: string): void {
     },
     settings: {
       accountRead: true,
-      experiments: {},
       stored,
     },
     tasks: {

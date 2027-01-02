@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 async function drawn(text: string, citations = true) {
-  handState({});
+  handState();
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   roots.push(root);

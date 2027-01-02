@@ -37,16 +37,13 @@ test("your own profile draws its usage and activity cards without a duplicate Re
       Promise.resolve({ status: FAKE_ANSWER.DONE, value: undefined }),
   });
 
-  handState(
-    {},
-    {
-      tasks: {
-        ...stateWith({}, {}).tasks,
-        workspaces: [WORKSPACE],
-        workspacesStatus: TASKS_READ.READY,
-      },
+  handState({
+    tasks: {
+      ...stateWith().tasks,
+      workspaces: [WORKSPACE],
+      workspacesStatus: TASKS_READ.READY,
     },
-  );
+  });
 
   const container = document.createElement("div");
   document.body.append(container);

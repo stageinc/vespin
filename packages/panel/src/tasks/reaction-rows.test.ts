@@ -63,26 +63,23 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  handState(
-    {},
-    {
-      tasks: {
-        ...IDLE_TASKS_VIEW,
-        workspaces: [
-          {
-            id: WORKSPACE_ID,
-            slug: "stage",
-            name: "Stage",
-            role: WORKSPACE_ROLE.OWNER,
-            github: null,
-          },
-        ],
-        taskAgents: [SENDER, LISTED_MANAGER].map((agent) =>
-          listedAgent(agent, { workspaceId: WORKSPACE_ID }),
-        ),
-      },
+  handState({
+    tasks: {
+      ...IDLE_TASKS_VIEW,
+      workspaces: [
+        {
+          id: WORKSPACE_ID,
+          slug: "stage",
+          name: "Stage",
+          role: WORKSPACE_ROLE.OWNER,
+          github: null,
+        },
+      ],
+      taskAgents: [SENDER, LISTED_MANAGER].map((agent) =>
+        listedAgent(agent, { workspaceId: WORKSPACE_ID }),
+      ),
     },
-  );
+  });
   fakeActPort({
     [ACT_KIND.AGENTS_MESSAGE_PREVIEW]: () =>
       Promise.resolve({
