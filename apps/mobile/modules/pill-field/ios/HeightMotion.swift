@@ -36,17 +36,24 @@ final class HeightMotion: NSObject {
     settle(height)
   }
 
-  func move(to height: CGFloat) {
+  func follow(to height: CGFloat) {
+    stop()
+    shown = height
+    target = height
+    step(height)
+  }
+
+  func move(to height: CGFloat, speed thrown: CGFloat? = nil) {
     guard let shown, !UIAccessibility.isReduceMotionEnabled else { return jump(to: height) }
     let now = CACurrentMediaTime()
-    speed = link == nil ? 0 : velocity(at: now - began)
+    speed = thrown.map { unbounced($0, over: height - shown) } ?? (link == nil ? 0 : velocity(at: now - began))
     from = shown
     began = now
     target = height
     heldTime = nil
     guard link == nil else { return }
     rest = seen()
-    landing = true
+    landing = thrown == nil
     let link = CADisplayLink(target: WeakTick(self), selector: #selector(WeakTick.tick))
     link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
     link.add(to: .main, forMode: .common)
@@ -65,6 +72,11 @@ final class HeightMotion: NSObject {
   }
 
   private var omega: CGFloat { 2 * .pi / CGFloat(settleResponse) }
+
+  private func unbounced(_ speed: CGFloat, over way: CGFloat) -> CGFloat {
+    let most = omega * abs(way)
+    return speed * way >= 0 ? min(max(speed, -most), most) : speed
+  }
 
   private func offset(at time: CFTimeInterval) -> CGFloat {
     guard let target else { return 0 }

@@ -39,7 +39,7 @@ import {
 } from "./dock-guest-room.js";
 import { DockLatestProvider } from "./dock-latest.js";
 import { DOCK_SPRING } from "./dock-spring.js";
-import { type MeasuredDockRoom, resolvedDockRoom } from "./glass-dock-model.js";
+import { heldWhile, type MeasuredDockRoom, resolvedDockRoom } from "./glass-dock-model.js";
 import { HostedRoomInset } from "./hosted-views.js";
 import { KeyboardDockArea } from "./keyboard-dock.js";
 import { SCROLL_BAR, Scroll } from "./scroll.js";
@@ -65,6 +65,8 @@ const DockInset = createContext<number | undefined>(undefined);
 const DockMeasure = createContext<((room: number) => void) | undefined>(undefined);
 
 export const DockBarMeasure = createContext<((height: number) => void) | undefined>(undefined);
+
+export const DockRoomHold = createContext<((held: boolean) => void) | undefined>(undefined);
 
 const ABOVE_GAP = SPACE.S2;
 
@@ -393,14 +395,24 @@ export function GlassDock({ children, bar }: DockProps) {
   const room = barRoom + seatRoom + overRoom;
   useDockGuestFoot(seated ? 0 : barRoom - SPACE_OFF_GRID.S2_5);
 
+  const [held] = useState(heldWhile);
+
   const measure = (measured: number) => {
-    KEPT_ROOMS.set(kind, measured);
-    setMeasuredRoom((was) =>
-      was !== undefined && was.kind === kind && was.room === measured
-        ? was
-        : { kind, room: measured },
+    if (!held.holding()) KEPT_ROOMS.set(kind, measured);
+
+    held.run("room", () =>
+      setMeasuredRoom((was) =>
+        was !== undefined && was.kind === kind && was.room === measured
+          ? was
+          : { kind, room: measured },
+      ),
     );
   };
+
+  const measureBar = useCallback(
+    (height: number) => held.run("bar", () => setBarHeight(height)),
+    [held],
+  );
 
   return (
     <DockLatestProvider>
@@ -418,11 +430,13 @@ export function GlassDock({ children, bar }: DockProps) {
           </DockRoom>
           <View style={styles.docked} collapsable={false}>
             <DockInset value={inset}>
-              <DockBarMeasure value={setBarHeight}>
-                <DockGuestRoom room={overRoom} />
-                <DockColumn bar={bar} onRoom={measure} />
-                <DockGuestRoom room={seatRoom} />
-              </DockBarMeasure>
+              <DockRoomHold value={held.hold}>
+                <DockBarMeasure value={measureBar}>
+                  <DockGuestRoom room={overRoom} />
+                  <DockColumn bar={bar} onRoom={measure} />
+                  <DockGuestRoom room={seatRoom} />
+                </DockBarMeasure>
+              </DockRoomHold>
             </DockInset>
           </View>
         </DockKeyboard>
