@@ -369,6 +369,18 @@ func drawItemMark(_ mark: ItemMark, textStart: CGFloat, baseline: CGFloat, font:
 
 private let codeFillKey = NSAttributedString.Key("VespinCodeFill")
 
+private let threadKey = NSAttributedString.Key("VespinThread")
+
+private struct ThreadMark: Equatable {
+  let range: NSRange
+  let id: String
+}
+
+private struct ThreadLook: Equatable {
+  var ink: UIColor = .systemOrange
+  var fill: UIColor = .clear
+}
+
 private enum CodeFill {
   static let across: CGFloat = 2
   static let over: CGFloat = 0.22
@@ -606,8 +618,8 @@ final class DocumentFieldView: ExpoView, UITextViewDelegate, UIGestureRecognizer
   let onBlockComment = EventDispatcher()
   let onOpenMarked = EventDispatcher()
 
-  private var marked: [(range: NSRange, id: String)] = []
-  private var markedInk: UIColor = .systemOrange
+  private var marked: [ThreadMark] = []
+  private var threadLook = ThreadLook()
   let onComment = EventDispatcher()
   let onOpenLink = EventDispatcher()
   let onOpenMedia = EventDispatcher()
@@ -753,7 +765,7 @@ final class DocumentFieldView: ExpoView, UITextViewDelegate, UIGestureRecognizer
   private func openedAtRest(_ at: Int, point: CGPoint) -> Bool {
     let attributes = textView.textStorage.attributes(at: at, effectiveRange: nil)
 
-    if attributes[.attachment] == nil, let thread = marked.first(where: { NSLocationInRange(at, $0.range) })?.id {
+    if attributes[.attachment] == nil, let thread = attributes[threadKey] as? String {
       onOpenMarked(["id": thread])
       return true
     }
@@ -1052,6 +1064,7 @@ final class DocumentFieldView: ExpoView, UITextViewDelegate, UIGestureRecognizer
     }
 
     redraw(lines, keepUndo: looksOnly)
+    if !looksOnly { drawMarks(marked) }
   }
 
   override var accessibilityElements: [Any]? {
@@ -1074,6 +1087,7 @@ final class DocumentFieldView: ExpoView, UITextViewDelegate, UIGestureRecognizer
     if let restKept { return restKept }
     guard let layout = textView.textLayoutManager, let content = layout.textContentManager else { return [] }
     let string = textView.textStorage.string as NSString
+    let threads = drawnMarks()
     var elements: [UIAccessibilityElement] = []
     var location = 0
 
@@ -1098,7 +1112,7 @@ final class DocumentFieldView: ExpoView, UITextViewDelegate, UIGestureRecognizer
       }
       element.accessibilityFrameInContainerSpace = textView.convert(laid, to: self)
       var offered: Set<String> = []
-      element.accessibilityCustomActions = marked.compactMap { span in
+      element.accessibilityCustomActions = threads.compactMap { span in
         let within = NSIntersectionRange(span.range, paragraph)
         guard within.length > 0, offered.insert(span.id).inserted else { return nil }
         let words = string.substring(with: within).replacingOccurrences(of: "\u{FFFC}", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1420,7 +1434,6 @@ final class DocumentFieldView: ExpoView, UITextViewDelegate, UIGestureRecognizer
     focusWhenShown = nil
     retrying = false
     onFocusChange(["focused": true])
-    layMarks()
     followCaret()
   }
 
@@ -1436,7 +1449,6 @@ final class DocumentFieldView: ExpoView, UITextViewDelegate, UIGestureRecognizer
     }
     onFocusChange(["focused": false])
     followCaret()
-    layMarks()
   }
 
   func textViewDidChangeSelection(_ textView: UITextView) {
@@ -1501,6 +1513,9 @@ final class DocumentFieldView: ExpoView, UITextViewDelegate, UIGestureRecognizer
   private func redraw(_ lines: [DocumentLine], keepUndo: Bool = false) {
     forgetRestParagraphs()
     let selected = textView.selectedRange
+    let threads = drawnMarks().map { mark in
+      (from: linePlace(of: mark.range.location), to: linePlace(of: NSMaxRange(mark.range)), id: mark.id)
+    }
     quietly {
       pendingLine = nil
       linkRange = nil
@@ -1509,7 +1524,6 @@ final class DocumentFieldView: ExpoView, UITextViewDelegate, UIGestureRecognizer
       let storage = textView.textStorage
 
       let inPlace = keepUndo && next.string == storage.string
-      underlined = []
 
       if inPlace {
         storage.beginEditing()
@@ -1537,65 +1551,64 @@ final class DocumentFieldView: ExpoView, UITextViewDelegate, UIGestureRecognizer
       forgetTypedFacts()
     }
     placeholderLabel.isHidden = textView.textStorage.length > 0
-    layMarks()
+    drawMarks(threads.map { thread in
+      let from = location(of: thread.from)
+      return ThreadMark(range: NSRange(location: from, length: max(0, location(of: thread.to) - from)), id: thread.id)
+    })
     setNeedsLayout()
   }
 
   func takeMarked(_ record: MarkedRecord?) {
-    marked = (record?.spans ?? []).map { (range: NSRange(location: $0.from, length: max(0, $0.to - $0.from)), id: $0.id) }
-    if let ink = record?.ink { markedInk = ink }
-    forgetRestParagraphs()
-    layMarks()
+    guard let record, record.seen >= changes else { return }
+    let look = ThreadLook(ink: record.ink ?? threadLook.ink, fill: record.fill ?? threadLook.fill)
+    let repaints = look != threadLook
+    threadLook = look
+
+    if let spans = record.spans {
+      marked = spans.map { ThreadMark(range: NSRange(location: $0.from, length: max(0, $0.to - $0.from)), id: $0.id) }
+      drawMarks(marked, repaints: repaints)
+    } else if repaints {
+      drawMarks(drawnMarks(), repaints: true)
+    }
   }
 
-  private func layMarks() {
+  private func drawnMarks() -> [ThreadMark] {
     let storage = textView.textStorage
-    let length = storage.length
-    let shown = tapsToEdit && !typing && !copying
-      ? marked.map(\.range).filter { NSMaxRange($0) <= length && $0.length > 0 }
-      : []
-    let was = underlined.filter { NSMaxRange($0) <= length && $0.length > 0 }
-    guard shown != was || underlinedInk != markedInk else { return }
+    var drawn: [ThreadMark] = []
+    storage.enumerateAttribute(threadKey, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+      if let id = value as? String { drawn.append(ThreadMark(range: range, id: id)) }
+    }
+    return drawn
+  }
+
+  private func drawMarks(_ marks: [ThreadMark], repaints: Bool = false) {
+    let storage = textView.textStorage
+    let next = marks.filter { NSMaxRange($0.range) <= storage.length && $0.range.length > 0 }
+    let drawn = drawnMarks()
+    guard next != drawn || repaints else { return }
+    forgetRestParagraphs()
 
     let undo = textView.undoManager
     undo?.disableUndoRegistration()
     quietly {
       storage.beginEditing()
-
-      for range in was {
-        storage.removeAttribute(.underlineColor, range: range)
-        restyleWords(in: range)
-      }
-
-      for range in shown {
-        storage.enumerateAttribute(.attachment, in: range) { attachment, piece, _ in
-          guard attachment == nil else { return }
-          storage.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: piece)
-          storage.addAttribute(.underlineColor, value: self.markedInk, range: piece)
-        }
-      }
-
+      for mark in drawn { storage.removeAttribute(threadKey, range: mark.range) }
+      for mark in next.reversed() { storage.addAttribute(threadKey, value: mark.id, range: mark.range) }
+      for mark in drawn + next { restyleWords(in: mark.range) }
       storage.endEditing()
     }
     undo?.enableUndoRegistration()
-    underlined = shown
-    underlinedInk = markedInk
   }
 
-  private var underlined: [NSRange] = []
-
-  private var copying = false
-
   private func copyUnmarked(_ copy: () -> Void) {
-    copying = true
-    layMarks()
+    let drawn = drawnMarks()
+    drawMarks([])
     copy()
-    copying = false
-    layMarks()
+    drawMarks(drawn)
   }
 
   func textDraggableView(_ textDraggableView: UIView & UITextDraggable, itemsForDrag dragRequest: UITextDragRequest) -> [UIDragItem] {
-    guard !underlined.isEmpty else { return dragRequest.suggestedItems }
+    guard !drawnMarks().isEmpty else { return dragRequest.suggestedItems }
     let range = dragRequest.dragRange
     let from = textView.offset(from: textView.beginningOfDocument, to: range.start)
     let to = textView.offset(from: textView.beginningOfDocument, to: range.end)
@@ -1604,20 +1617,16 @@ final class DocumentFieldView: ExpoView, UITextViewDelegate, UIGestureRecognizer
     guard picked.length > 0, NSMaxRange(picked) <= storage.length else { return dragRequest.suggestedItems }
 
     let words = NSMutableAttributedString(attributedString: storage.attributedSubstring(from: picked))
-    for mark in underlined {
-      let within = NSIntersectionRange(mark, picked)
-      guard within.length > 0 else { continue }
-      let local = NSRange(location: within.location - picked.location, length: within.length)
-      words.removeAttribute(.underlineColor, range: local)
-      words.enumerateAttribute(linkKey, in: local) { link, piece, _ in
-        if link == nil { words.removeAttribute(.underlineStyle, range: piece) }
-      }
+    words.enumerateAttributes(in: NSRange(location: 0, length: words.length)) { attributes, piece, _ in
+      guard attributes[threadKey] != nil else { return }
+      words.removeAttribute(threadKey, range: piece)
+      words.removeAttribute(.underlineColor, range: piece)
+      words.removeAttribute(.backgroundColor, range: piece)
+      if attributes[linkKey] == nil { words.removeAttribute(.underlineStyle, range: piece) }
     }
 
     return [UIDragItem(itemProvider: NSItemProvider(object: words))]
   }
-
-  private var underlinedInk: UIColor?
 
   private func relayFacts(_ lines: [DocumentLine]) {
     let storage = textView.textStorage
@@ -1873,8 +1882,24 @@ final class DocumentFieldView: ExpoView, UITextViewDelegate, UIGestureRecognizer
         self.typingMarks = (NSMaxRange(piece), typingMarks.marks)
       }
 
+      carryThread(to: piece)
       storage.endEditing()
     }
+  }
+
+  private func carryThread(to piece: NSRange) {
+    let storage = textView.textStorage
+    let end = NSMaxRange(piece)
+    let before = piece.location > 0 ? storage.attribute(threadKey, at: piece.location - 1, effectiveRange: nil) as? String : nil
+    let after = end < storage.length ? storage.attribute(threadKey, at: end, effectiveRange: nil) as? String : nil
+    let thread = before == after ? before : nil
+    var held = NSRange()
+    let drawn = storage.attribute(threadKey, at: piece.location, longestEffectiveRange: &held, in: piece) as? String
+    guard drawn != thread || held != piece else { return }
+
+    storage.removeAttribute(threadKey, range: piece)
+    if let thread { storage.addAttribute(threadKey, value: thread, range: piece) }
+    restyleWords(in: piece)
   }
 
   private func takePendingLine() {
@@ -2185,10 +2210,15 @@ final class DocumentFieldView: ExpoView, UITextViewDelegate, UIGestureRecognizer
       let link = attributes[linkKey] as? String
       storage.removeAttribute(.strikethroughStyle, range: piece)
       storage.removeAttribute(.underlineStyle, range: piece)
+      storage.removeAttribute(.underlineColor, range: piece)
       storage.removeAttribute(.backgroundColor, range: piece)
       storage.removeAttribute(codeFillKey, range: piece)
       storage.removeAttribute(linkKey, range: piece)
       storage.addAttributes(wordAttributes(facts?.drawnKind ?? .paragraph, facts?.level, marks, link), range: piece)
+      guard attributes[threadKey] != nil else { return }
+      storage.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: piece)
+      storage.addAttribute(.underlineColor, value: threadLook.ink, range: piece)
+      storage.addAttribute(.backgroundColor, value: threadLook.fill, range: piece)
     }
   }
 

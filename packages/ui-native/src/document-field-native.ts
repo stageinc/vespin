@@ -184,11 +184,15 @@ interface NativeDocumentFieldProps {
   readonly marked?:
     | {
         readonly ink: ColorValue;
-        readonly spans: readonly {
-          readonly from: number;
-          readonly to: number;
-          readonly id: string;
-        }[];
+        readonly fill: ColorValue;
+        readonly seen: number;
+        readonly spans:
+          | readonly {
+              readonly from: number;
+              readonly to: number;
+              readonly id: string;
+            }[]
+          | undefined;
       }
     | undefined;
   readonly onOpenMarked?:

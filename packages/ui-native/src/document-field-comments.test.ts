@@ -13,6 +13,7 @@ import {
   commentPlace,
   drawnBlockSpans,
   drawnDocument,
+  fieldMarked,
   keptWrites,
   markedDrawn,
   readSpans,
@@ -177,5 +178,33 @@ describe("markedDrawn", () => {
         : markedDrawn(opening, shown, drawn, [{ from: at, to: at + 7, id: "p" }]);
 
     expect(marks).toEqual([{ from: 7, to: 14, id: "p" }]);
+  });
+});
+
+describe("fieldMarked", () => {
+  const body = "Context";
+  const opened = { markdown: body, spans: readSpans(documentBlocks(body)) };
+  const comments = { markdown: body, marked: [{ from: 0, to: 7, id: "c" }] };
+
+  const lines = [
+    { block: 0, kind: "paragraph", from: 0, runs: [{ text: "Context", marks: [] }] },
+  ] as const;
+
+  it("leaves the field to carry its marks while a draft is ahead of the saved words", () => {
+    const wrote = writtenSpans(["Context now"], [0]);
+
+    expect(fieldMarked(comments, body, opened, undefined, lines)).toEqual([
+      { from: 0, to: 7, id: "c" },
+    ]);
+    expect(fieldMarked(comments, wrote.markdown, opened, [wrote], lines)).toBeUndefined();
+  });
+
+  it("clears the marks once no thread is open, or the words shown are not the thread's", () => {
+    const wrote = writtenSpans(["Context now"], [0]);
+
+    expect(
+      fieldMarked({ ...comments, marked: [] }, wrote.markdown, opened, [wrote], lines),
+    ).toEqual([]);
+    expect(fieldMarked(comments, "Elsewhere", opened, undefined, lines)).toEqual([]);
   });
 });

@@ -704,6 +704,7 @@ function markedLook(marked: string | undefined, drawing: Drawing, struck = false
     style: {
       textDecorationLine: struck ? "underline line-through" : "underline",
       textDecorationColor: colors.ATTENTION,
+      backgroundColor: colors.ATTENTION_TINT,
     },
     onPress: () => openMarked(marked),
   };

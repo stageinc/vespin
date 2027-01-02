@@ -57,10 +57,8 @@ import {
   commentableBlocks,
   commentPlace,
   type DocumentComments,
-  drawnBlockSpans,
-  drawnDocument,
+  fieldMarked,
   keptWrites,
-  markedDrawn,
   readSpans,
   type WrittenSpans,
   writtenSpans,
@@ -744,24 +742,20 @@ function FieldWords({
   );
 
   const marked = useMemo(() => {
-    const spans = comments?.marked;
+    if (!tapsToEdit || comments === undefined) return undefined;
 
-    if (!tapsToEdit || spans === undefined || spans.length === 0 || value !== comments?.markdown) {
-      return undefined;
-    }
-
-    const shown = drawnBlockSpans(comments.markdown, opened, own ? told.written : undefined);
-
-    if (shown === undefined) return undefined;
-
-    const drawnMarks = markedDrawn(
-      comments.markdown,
-      shown,
-      drawnDocument(handed.value.lines),
-      spans,
-    );
-
-    return { ink: colors.ATTENTION, spans: drawnMarks };
+    return {
+      ink: colors.ATTENTION,
+      fill: colors.ATTENTION_TINT,
+      seen: handed.value.seen,
+      spans: fieldMarked(
+        comments,
+        value,
+        opened,
+        own ? told.written : undefined,
+        handed.value.lines,
+      ),
+    };
   }, [tapsToEdit, comments, value, handed, colors, opened, own, told]);
 
   const commentable = useMemo(
