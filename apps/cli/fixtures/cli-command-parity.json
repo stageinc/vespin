@@ -810,7 +810,7 @@
     "keys for-agents": {
       "operation": "account.setProviderKeyForAgents",
       "output": "json",
-      "unsuppliedInputs": ["kind", "forAgents"],
+      "unsuppliedInputs": ["kind", "paused"],
       "handWrittenOnly": ["<provider>", "<on|off>"],
       "generatedOnly": ["--provider"]
     },

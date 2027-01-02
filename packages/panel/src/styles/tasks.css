@@ -612,6 +612,10 @@
   }
 }
 
+.pull-request-tab > .ui-tab-bar {
+  --ui-tab-bar-inset: var(--ui-list-inset);
+}
+
 .pull-request-header {
   container: pull-request-header ui-room / inline-size;
 }
