@@ -157,7 +157,8 @@ final class FieldExpansion: NSObject, UIGestureRecognizerDelegate {
 
   private func keyboardLift(_ frame: CGRect?) -> CGFloat {
     guard let frame, let window = field.window else { return 0 }
-    return max(0, window.bounds.maxY - window.safeAreaInsets.bottom - frame.minY)
+    let keyboard = window.convert(frame, from: window.screen.coordinateSpace)
+    return max(0, window.bounds.maxY - window.safeAreaInsets.bottom - keyboard.minY)
   }
 
   @objc private func keyboardWillMove(_ note: Notification) {
@@ -201,15 +202,15 @@ final class FieldExpansion: NSObject, UIGestureRecognizerDelegate {
       guard dragging else { return }
       let wanted = start - pan.translation(in: nil).y
       motion.follow(to: wanted > full ? full + (wanted - full) * overpull : max(wanted, compact))
-    case .ended, .cancelled, .failed:
+    case .possible:
+      break
+    default:
       guard dragging else { return }
       dragging = false
       let speed = pan.state == .ended ? -pan.velocity(in: nil).y : 0
       let landing = (motion.shown ?? start) + speed * flingTime
       expanded = enabled && landing > (compact + full) / 2
       motion.move(to: expanded ? full : compact, speed: speed)
-    default:
-      break
     }
   }
 
