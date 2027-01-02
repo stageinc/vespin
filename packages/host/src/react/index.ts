@@ -20,6 +20,17 @@ export { computerUseStatusQuery } from "./computer-use-status.js";
 
 export { devicePresenceQuery } from "./device-presence.js";
 
+export {
+  AGENT_GROUP,
+  type AgentGroup,
+  type EntityChange,
+  type EntityReadPort,
+  EntityReadProvider,
+  entityReadsInMemory,
+  TASK_GROUP,
+  useEntityReads,
+} from "./entity-read-port.js";
+
 export { heldTaskQuery } from "./held-task.js";
 
 export { holderInboxQuery } from "./holder-inbox.js";

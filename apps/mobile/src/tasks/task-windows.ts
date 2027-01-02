@@ -9,111 +9,69 @@ import type {
   TaskStatus,
   TaskSummary,
 } from "@repo/features/task-wire";
+import {
+  AGENT_GROUP,
+  type AgentGroup,
+  type EntityChange,
+  TASK_GROUP,
+  useEntityReads,
+} from "@repo/host/react";
 import { type ReadWindow, WINDOW_READ, windowRows } from "@repo/host/read-window";
-import { type AskedRows, askedRows } from "@repo/host/task-list-row-readers";
+import type { AskedRows } from "@repo/host/task-list-row-readers";
 import {
   type AgentWindow,
-  agentWindowWhere,
   byCodeUnit,
-  managerAskedForAgent,
-  managerAskedForTask,
-  newestTaskFirst,
-  parentOfTask,
   placeOfPullRequest,
-  starterOfAgent,
   TASK_WINDOW,
   type TaskWindow,
-  taskOfAgent,
   taskOfPullRequest,
-  taskWindowWhere,
-  workspaceOfAgent,
-  workspaceOfManager,
-  workspaceOfTask,
 } from "@repo/host/task-list-windows";
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { useEffect, useMemo, useReducer, useState, useSyncExternalStore } from "react";
 import {
   useTaskListCollections,
   useTaskListGroupsRead,
-  useTaskListHoldsAny,
   useTaskListRow,
   useTaskListRowsOf,
 } from "../host/host-provider.js";
-import { useWindow } from "../host/use-window.js";
 
 const NO_IDS: readonly string[] = [];
 
 const NO_ROWS: readonly never[] = [];
 
-function oldestAgentFirst(one: ListedAgent, other: ListedAgent): number {
-  return one.createdAt - other.createdAt || byCodeUnit(one.id, other.id);
-}
-
 function byAgentOfPullRequest(one: ListedPullRequest, other: ListedPullRequest): number {
   return byCodeUnit(one.agentId, other.agentId);
 }
 
-function useCopiedTasks(window: TaskWindow | undefined): ReadWindow<TaskSummary> {
-  const { tasks } = useTaskListCollections();
-
-  return useWindow((q) =>
-    window === undefined
-      ? undefined
-      : q
-          .from({ task: tasks })
-          .where(({ task }) => taskWindowWhere(task, window))
-          .orderBy(({ task }) => task.createdAt, "desc")
-          .orderBy(({ task }) => task.id, { direction: "desc", stringSort: "lexical" }),
-  );
-}
-
-function useCopiedAgents(window: AgentWindow | undefined): ReadWindow<ListedAgent> {
-  const { agents } = useTaskListCollections();
-
-  return useWindow((q) =>
-    window === undefined
-      ? undefined
-      : q
-          .from({ agent: agents })
-          .where(({ agent }) => agentWindowWhere(agent, window))
-          .orderBy(({ agent }) => agent.createdAt)
-          .orderBy(({ agent }) => agent.id, { stringSort: "lexical" }),
-  );
-}
-
 const READING: ReadWindow<never> = { status: WINDOW_READ.READING };
 
-function useAgentsInGroup(
-  groupOf: (agent: ListedAgent) => string | undefined,
-  group: string | undefined,
-): ReadWindow<ListedAgent> {
-  const { agents } = useTaskListCollections();
-  const asked = group === undefined ? NO_IDS : [group];
-  const read = useTaskListGroupsRead(agents, groupOf, asked, oldestAgentFirst);
+function useAgentsInGroup(group: AgentGroup, id: string | undefined): ReadWindow<ListedAgent> {
+  const { agents } = useEntityReads();
+  const read = agents.useGroups(group, id === undefined ? NO_IDS : [id]);
 
-  return group === undefined ? READING : read;
+  return id === undefined ? READING : read;
 }
 
 export function useTasksAskedByManager(managerId: string | undefined): readonly TaskSummary[] {
-  const { tasks } = useTaskListCollections();
+  const { tasks } = useEntityReads();
   const asked = managerId === undefined ? NO_IDS : [managerId];
 
-  return windowRows(useTaskListGroupsRead(tasks, managerAskedForTask, asked, newestTaskFirst));
+  return windowRows(tasks.useGroups(TASK_GROUP.MANAGER_ASKED, asked));
 }
 
 export function useAgentsAskedByManager(managerId: string | undefined): readonly ListedAgent[] {
-  return windowRows(useAgentsInGroup(managerAskedForAgent, managerId));
+  return windowRows(useAgentsInGroup(AGENT_GROUP.MANAGER_ASKED, managerId));
 }
 
 export function useAgentsStartedBy(agentId: string): readonly ListedAgent[] {
-  return windowRows(useAgentsInGroup(starterOfAgent, agentId));
+  return windowRows(useAgentsInGroup(AGENT_GROUP.STARTER, agentId));
 }
 
 export function useWorkspaceAgents(workspaceId: string | undefined): readonly ListedAgent[] {
-  return windowRows(useAgentsInGroup(workspaceOfAgent, workspaceId));
+  return windowRows(useAgentsInGroup(AGENT_GROUP.WORKSPACE, workspaceId));
 }
 
 export function useManagersRead(workspaceId: string | undefined): ReadWindow<ListedAgent> {
-  return useAgentsInGroup(workspaceOfManager, workspaceId);
+  return useAgentsInGroup(AGENT_GROUP.WORKSPACE_MANAGERS, workspaceId);
 }
 
 export function useAgentPullRequestsAt(place: string | undefined): readonly ListedPullRequest[] {
@@ -126,7 +84,7 @@ export function useAgentPullRequestsAt(place: string | undefined): readonly List
 }
 
 export function useTaskWindowRead(window: TaskWindow | undefined): ReadWindow<TaskSummary> {
-  return useCopiedTasks(window);
+  return useEntityReads().tasks.useWindow(window);
 }
 
 export function useTaskWindow(window: TaskWindow | undefined): readonly TaskSummary[] {
@@ -134,7 +92,7 @@ export function useTaskWindow(window: TaskWindow | undefined): readonly TaskSumm
 }
 
 export function useAgentWindowRead(window: AgentWindow | undefined): ReadWindow<ListedAgent> {
-  return useCopiedAgents(window);
+  return useEntityReads().agents.useWindow(window);
 }
 
 export function useAgentWindow(window: AgentWindow | undefined): readonly ListedAgent[] {
@@ -142,27 +100,19 @@ export function useAgentWindow(window: AgentWindow | undefined): readonly Listed
 }
 
 export function useTaskRow(taskId: string | undefined): TaskSummary | undefined {
-  const { tasks } = useTaskListCollections();
-
-  return useTaskListRow(tasks, taskId);
+  return useEntityReads().tasks.useRow(taskId);
 }
 
 export function useAgentRow(agentId: string | undefined): ListedAgent | undefined {
-  const { agents } = useTaskListCollections();
-
-  return useTaskListRow(agents, agentId);
+  return useEntityReads().agents.useRow(agentId);
 }
 
 export function useTaskRowsOf(taskIds: readonly string[]): readonly TaskSummary[] {
-  const { tasks } = useTaskListCollections();
-
-  return useTaskListRowsOf(tasks, taskIds);
+  return useEntityReads().tasks.useRowsOf(taskIds);
 }
 
 export function useAgentRowsOf(agentIds: readonly string[]): readonly ListedAgent[] {
-  const { agents } = useTaskListCollections();
-
-  return useTaskListRowsOf(agents, agentIds);
+  return useEntityReads().agents.useRowsOf(agentIds);
 }
 
 export function useRecentTasksRead(reading = true): ReadWindow<TaskSummary> {
@@ -176,24 +126,21 @@ export function useRecentTasks(reading = true): readonly TaskSummary[] {
 }
 
 export function useTaskChildrenOf(parentIds: readonly string[]): readonly TaskSummary[] {
-  const { tasks } = useTaskListCollections();
-
-  return windowRows(useTaskListGroupsRead(tasks, parentOfTask, parentIds, newestTaskFirst));
+  return windowRows(useEntityReads().tasks.useGroups(TASK_GROUP.PARENT, parentIds));
 }
 
 export function useWorkspaceTasks(workspaceId: string | undefined): readonly TaskSummary[] {
-  const { tasks } = useTaskListCollections();
+  const { tasks } = useEntityReads();
   const asked = workspaceId === undefined ? NO_IDS : [workspaceId];
 
-  return windowRows(useTaskListGroupsRead(tasks, workspaceOfTask, asked, newestTaskFirst));
+  return windowRows(tasks.useGroups(TASK_GROUP.WORKSPACE, asked));
 }
 
 export function useAgentsOnTasksRead(
   taskIds: readonly string[],
   archived: boolean,
 ): ReadWindow<ListedAgent> {
-  const { agents } = useTaskListCollections();
-  const read = useTaskListGroupsRead(agents, taskOfAgent, taskIds, oldestAgentFirst);
+  const read = useEntityReads().agents.useGroups(AGENT_GROUP.TASK, taskIds);
 
   return useMemo(
     () =>
@@ -268,9 +215,9 @@ export function useAgentPullRequestLines(agentId: string | undefined): readonly 
 }
 
 export function useTaskListHoldsAnyTask(): boolean {
-  const { tasks } = useTaskListCollections();
+  const { tasks } = useEntityReads();
 
-  return useTaskListHoldsAny(tasks);
+  return useSyncExternalStore(tasks.listen, tasks.holdsAny);
 }
 
 export interface TaskListMarks {
@@ -294,12 +241,6 @@ function sameAgentMark(one: ListedAgent, other: ListedAgent): boolean {
   );
 }
 
-interface MarkChange<Row> {
-  readonly type: string;
-  readonly value: Row;
-  readonly previousValue?: Row | undefined;
-}
-
 function useMovesOf<Row extends object>(rows: AskedRows<Row>): number {
   const [moves, move] = useReducer((count: number) => count + 1, 0);
 
@@ -308,7 +249,9 @@ function useMovesOf<Row extends object>(rows: AskedRows<Row>): number {
   return moves;
 }
 
-function taskMarkMoved(change: MarkChange<{ readonly status?: TaskStatus | undefined }>): boolean {
+function taskMarkMoved(
+  change: EntityChange<{ readonly status?: TaskStatus | undefined }>,
+): boolean {
   return (
     change.type !== "update" ||
     change.previousValue === undefined ||
@@ -316,7 +259,7 @@ function taskMarkMoved(change: MarkChange<{ readonly status?: TaskStatus | undef
   );
 }
 
-function listedAgentMarkMoved(change: MarkChange<ListedAgent>): boolean {
+function listedAgentMarkMoved(change: EntityChange<ListedAgent>): boolean {
   return (
     change.type !== "update" ||
     change.previousValue === undefined ||
@@ -325,9 +268,9 @@ function listedAgentMarkMoved(change: MarkChange<ListedAgent>): boolean {
 }
 
 export function useTaskListMarks(): TaskListMarks {
-  const { tasks, agents } = useTaskListCollections();
-  const taskRows = useMemo(() => askedRows(tasks, taskMarkMoved), [tasks]);
-  const agentRows = useMemo(() => askedRows(agents, listedAgentMarkMoved), [agents]);
+  const { tasks, agents } = useEntityReads();
+  const taskRows = useMemo(() => tasks.asked(taskMarkMoved), [tasks]);
+  const agentRows = useMemo(() => agents.asked(listedAgentMarkMoved), [agents]);
   const taskMoves = useMovesOf(taskRows);
   const agentMoves = useMovesOf(agentRows);
 
@@ -341,7 +284,5 @@ export function useTaskListMarks(): TaskListMarks {
 }
 
 export function useHeldAgentOf(): (agentId: string) => ListedAgent | undefined {
-  const { agents } = useTaskListCollections();
-
-  return useCallback((agentId: string) => agents.get(agentId), [agents]);
+  return useEntityReads().agents.row;
 }
