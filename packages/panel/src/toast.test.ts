@@ -68,7 +68,7 @@ function unheardStop(): ToastNotice {
     tone: STATUS_TONE.DANGER,
     failure: {
       surface: FAILURE_SURFACE.AGENT_STOP,
-      cause: new Error("Could not connect. Check your internet connection.", { cause: unreached }),
+      cause: new Error("Couldn't reach Vespin. Try again.", { cause: unreached }),
       about: { agentId: "agent-fixture" },
     },
   };
@@ -191,7 +191,7 @@ test("a failure toast reports what failed: an unexpected one as an error line an
     "failure.kind": "unexpected",
     "failure.code": "[redacted]",
     "error.name": "Error",
-    "error.message": "Could not connect. Check your internet connection.",
+    "error.message": "Couldn't reach Vespin. Try again.",
     "error.root.name": "TypeError",
     "error.root.code": "[redacted]",
     "error.root.status": 503,
@@ -237,7 +237,7 @@ test("a failure toast reports what failed: an unexpected one as an error line an
       contexts: { shown_failure: unexpected },
     },
   });
-  assert.equal(issue?.error.message, "Could not connect. Check your internet connection.");
+  assert.equal(issue?.error.message, "Couldn't reach Vespin. Try again.");
   const beneath = issue?.error.cause;
   assert.ok(beneath instanceof Error);
   assert.equal(beneath.name, "TypeError");

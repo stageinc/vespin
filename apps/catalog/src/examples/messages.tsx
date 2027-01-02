@@ -1,3 +1,4 @@
+import { NOT_HEARD_BACK } from "@repo/features/agent-refusal-words";
 import { TIME_LOOK } from "@repo/features/time-look";
 import {
   AVATAR_SIZE,
@@ -146,7 +147,7 @@ function Messages(): React.JSX.Element {
         <div className="catalog-frame">
           <MessageNotSent
             label="Not sent"
-            reason="Could not connect. Check your internet connection."
+            reason={NOT_HEARD_BACK}
             acts={[
               { label: "Try again", onPress: () => {} },
               { label: "Delete", onPress: () => {} },

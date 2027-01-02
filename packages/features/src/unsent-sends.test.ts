@@ -67,7 +67,7 @@ describe("unsentSendsOf", () => {
       attachments: [photo],
       files: 1,
       at: 300,
-      why: "Could not connect. Check your internet connection.",
+      why: "Couldn't reach Vespin. Try again.",
     };
 
     const relaunched = undeliveredFromKept(keptUndelivered(original));

@@ -27,7 +27,7 @@ import { REPOSITORY_UNREACHED, type RepositoryUnreached } from "./repository-rea
 import type { DescriptionEditor } from "./task-wire.js";
 import { dayAndTimeText } from "./time-format.js";
 import { PLAN_CAPS_WORDS } from "./usage-limit-words.js";
-import { ACT_UNREACHED_WORDS, orList } from "./words.js";
+import { orList } from "./words.js";
 
 const START_NEEDS_REPOSITORY = "Choose a repository";
 
@@ -35,7 +35,7 @@ export const REPOSITORY_UNREACHED_NOTE = `${PRODUCT_NAME} cannot reach this task
 
 export const DEFAULT_SAVE_FAILED_NOTE = "The default could not be saved. Try again.";
 
-export const NOT_HEARD_BACK = "Could not connect. Check your internet connection.";
+export const NOT_HEARD_BACK = `Couldn't reach ${PRODUCT_NAME}. Try again.`;
 
 const SHARED_FAILURE_NOTE = {
   [AGENT_CALL_FAILURE.REPOSITORY_NOT_REACHABLE]: REPOSITORY_UNREACHED_NOTE,
@@ -308,7 +308,7 @@ export function messageFailureWords(failure: AgentCallFailure): string {
     case AGENT_CALL_FAILURE.LOCAL_AGENT_REFUSED:
       return localAgentRefusalWords(LOCAL_AGENT_REFUSAL.MAC_AWAY, undefined);
     case AGENT_CALL_FAILURE.UNANSWERED:
-      return ACT_UNREACHED_WORDS;
+      return NOT_HEARD_BACK;
     case AGENT_CALL_FAILURE.AGENT_RETIRED:
       return MESSAGE_RETIRED;
     case AGENT_CALL_FAILURE.DEVICE_REMOVED:

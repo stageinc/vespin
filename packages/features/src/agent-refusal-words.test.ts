@@ -101,9 +101,9 @@ describe("a refused agent kept across deliveries", () => {
 });
 
 describe("messageFailureWords", () => {
-  it("blames the connection only when nothing answered", () => {
+  it("says Vespin was not reached only when nothing answered", () => {
     expect(messageFailureWords(AGENT_CALL_FAILURE.UNANSWERED)).toBe(
-      "Could not connect. Check your internet connection and try again.",
+      "Couldn't reach Vespin. Try again.",
     );
     expect(messageFailureWords(AGENT_CALL_FAILURE.PERMISSION_MODE_REFUSED)).toBe(
       "The message could not be sent. Try again.",
