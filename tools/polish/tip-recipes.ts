@@ -106,8 +106,8 @@ export const TIP_RECIPES: readonly TipRecipe[] = [
 
       return slackManagersMotion(theme, seconds, styles);
     },
-    posterSeconds: 6.1,
-    seconds: 7,
+    posterSeconds: 3.8,
+    seconds: 6.5,
   },
 ];
 
