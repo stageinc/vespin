@@ -128,7 +128,11 @@ private let captionGap: CGFloat = 8
 
 private let captionMostWidth: CGFloat = 560
 
-private let pictureLeastRoom: CGFloat = 160
+private let fittedLeastRoom: CGFloat = 160
+
+private let fittedGap: CGFloat = 8
+
+private let fittedCornerRadius: CGFloat = 22
 
 private let playbackHeight: CGFloat = 44
 
@@ -301,14 +305,34 @@ struct PictureEntry {
   let first: UIImage?
 }
 
+private struct ChromeFit {
+  let full: CGRect
+  let resting: CGRect
+
+  init(_ size: CGSize, in bounds: CGRect, clearOf chrome: UIEdgeInsets) {
+    full = fitted(size, in: bounds)
+    let room = bounds.inset(by: chrome)
+    resting = full.minY < room.minY || full.maxY > room.maxY ? fitted(size, in: room) : full
+  }
+
+  var scale: CGFloat { full.width > 0 ? resting.width / full.width : 1 }
+
+  func corner(at zoom: CGFloat) -> CGFloat {
+    guard scale < 1 else { return 0 }
+    return fittedCornerRadius * min(1, max(0, (1 - zoom) / (1 - scale)))
+  }
+}
+
 protocol ViewerPage: UIViewController {
   var entry: PictureEntry { get }
   var index: Int { get }
   var zoomedIn: Bool { get }
   var image: UIImage? { get }
+  var corner: CGFloat { get }
   func pictureFrame(in space: UIView) -> CGRect?
   func hidePicture(_ hidden: Bool)
   func setChromeHidden(_ hidden: Bool)
+  func keepClear(of chrome: UIEdgeInsets)
   func carry(_ transform: CGAffineTransform)
 }
 
@@ -334,11 +358,14 @@ final class VideoPage: UIViewController, ViewerPage {
   let index: Int
   let player: AVPlayer
   private let stage = UIView()
+  private let frame = UIView()
   private let poster = UIImageView()
   private let playing = PlayerView()
   private let onTap: () -> Void
   private let buffering = UIActivityIndicatorView(style: .large)
+  private var chrome: UIEdgeInsets = .zero
   private var failure: NSKeyValueObservation?
+  private var sizing: NSKeyValueObservation?
   private var waiting: NSKeyValueObservation?
 
   init(entry: PictureEntry, index: Int, onTap: @escaping () -> Void) {
@@ -371,6 +398,33 @@ final class VideoPage: UIViewController, ViewerPage {
 
   func setChromeHidden(_ hidden: Bool) {}
 
+  var corner: CGFloat { fit.corner(at: fit.scale) }
+
+  private var fit: ChromeFit {
+    let played = player.currentItem?.presentationSize ?? .zero
+    let size = played.width > 0 && played.height > 0 ? played : entry.first?.size ?? view.bounds.size
+    return ChromeFit(size, in: view.bounds, clearOf: chrome)
+  }
+
+  func keepClear(of chrome: UIEdgeInsets) {
+    guard chrome != self.chrome else { return }
+    self.chrome = chrome
+    if isViewLoaded { placeVideo() }
+  }
+
+  private func placeVideo() {
+    let fit = fit
+    frame.bounds = CGRect(origin: .zero, size: fit.full.size)
+    frame.center = CGPoint(x: fit.resting.midX, y: fit.resting.midY)
+    frame.transform = CGAffineTransform(scaleX: fit.scale, y: fit.scale)
+    frame.layer.cornerRadius = corner / fit.scale
+  }
+
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    placeVideo()
+  }
+
   func carry(_ transform: CGAffineTransform) { stage.transform = transform }
 
   override func viewDidLoad() {
@@ -380,32 +434,40 @@ final class VideoPage: UIViewController, ViewerPage {
     stage.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     view.addSubview(stage)
 
+    frame.frame = stage.bounds
+    frame.clipsToBounds = true
+    frame.layer.cornerCurve = .continuous
+    stage.addSubview(frame)
+
     poster.image = entry.first
     poster.contentMode = .scaleAspectFit
-    poster.frame = stage.bounds
+    poster.frame = frame.bounds
     poster.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    stage.addSubview(poster)
+    frame.addSubview(poster)
 
     playing.playerLayer.player = player
-    playing.frame = stage.bounds
+    playing.frame = frame.bounds
     playing.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     playing.isAccessibilityElement = true
     playing.accessibilityIdentifier = "picture-viewer-video"
     playing.accessibilityLabel = entry.title
-    stage.addSubview(playing)
+    frame.addSubview(playing)
 
     buffering.accessibilityIdentifier = "picture-viewer-buffering"
     buffering.translatesAutoresizingMaskIntoConstraints = false
-    stage.addSubview(buffering)
+    frame.addSubview(buffering)
     NSLayoutConstraint.activate([
-      buffering.centerXAnchor.constraint(equalTo: stage.centerXAnchor),
-      buffering.centerYAnchor.constraint(equalTo: stage.centerYAnchor),
+      buffering.centerXAnchor.constraint(equalTo: frame.centerXAnchor),
+      buffering.centerYAnchor.constraint(equalTo: frame.centerYAnchor),
     ])
 
     view.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
 
     failure = player.currentItem?.observe(\.status, options: .initial) { [weak self] _, _ in
       Task { @MainActor in self?.showFailure() }
+    }
+    sizing = player.currentItem?.observe(\.presentationSize) { [weak self] _, _ in
+      Task { @MainActor in self?.placeVideo() }
     }
     waiting = player.observe(\.timeControlStatus, options: .initial) { [weak self] _, _ in
       Task { @MainActor in self?.showBuffering() }
@@ -492,22 +554,15 @@ final class PicturePage: UIViewController, ViewerPage, UIScrollViewDelegate, UIG
     let rested = !zoomedIn
     self.chrome = chrome
     guard isViewLoaded else { return }
-    scroll.minimumZoomScale = restingScale
-    if rested || scroll.zoomScale < restingScale { scroll.zoomScale = restingScale }
+    scroll.minimumZoomScale = fit.scale
+    if rested || scroll.zoomScale < fit.scale { scroll.zoomScale = fit.scale }
     centerPicture()
   }
 
-  private var fullFrame: CGRect { fitted(imageView.image?.size ?? view.bounds.size, in: view.bounds) }
+  var corner: CGFloat { fit.corner(at: scroll.zoomScale) }
 
-  private var restingFrame: CGRect {
-    let full = fullFrame
-    let room = view.bounds.inset(by: chrome)
-    return full.minY < room.minY || full.maxY > room.maxY ? fitted(full.size, in: room) : full
-  }
-
-  private var restingScale: CGFloat {
-    let full = fullFrame
-    return full.width > 0 ? restingFrame.width / full.width : 1
+  private var fit: ChromeFit {
+    ChromeFit(imageView.image?.size ?? view.bounds.size, in: view.bounds, clearOf: chrome)
   }
 
   private func placeLiveText() {
@@ -534,6 +589,8 @@ final class PicturePage: UIViewController, ViewerPage, UIScrollViewDelegate, UIG
 
     imageView.contentMode = .scaleAspectFit
     imageView.frame = scroll.bounds
+    imageView.clipsToBounds = true
+    imageView.layer.cornerCurve = .continuous
     imageView.isAccessibilityElement = true
     imageView.accessibilityTraits = .image
     imageView.accessibilityIdentifier = "picture-viewer-image"
@@ -558,20 +615,22 @@ final class PicturePage: UIViewController, ViewerPage, UIScrollViewDelegate, UIG
   }
 
   private func fitPicture() {
-    scroll.minimumZoomScale = restingScale
+    let fit = fit
+    scroll.minimumZoomScale = fit.scale
     scroll.zoomScale = 1
-    let size = fullFrame.size
+    let size = fit.full.size
     imageView.frame = CGRect(origin: .zero, size: size)
     scroll.contentSize = size
-    scroll.zoomScale = restingScale
+    scroll.zoomScale = fit.scale
     centerPicture()
   }
 
   private func centerPicture() {
     let x = max(0, (scroll.bounds.width - scroll.contentSize.width) / 2)
     let spare = max(0, scroll.bounds.height - scroll.contentSize.height)
-    let y = min(spare, max(0, restingFrame.midY - scroll.contentSize.height / 2))
+    let y = min(spare, max(0, fit.resting.midY - scroll.contentSize.height / 2))
     imageView.center = CGPoint(x: scroll.contentSize.width / 2 + x, y: scroll.contentSize.height / 2 + y)
+    imageView.layer.cornerRadius = corner / scroll.zoomScale
     placeLiveText()
   }
 
@@ -1628,11 +1687,11 @@ final class PictureViewerController: UIPageViewController, UIPageViewControllerD
       captionLabel.preferredMaxLayoutWidth = wraps
       view.setNeedsLayout()
     }
-    fitPictures()
+    fitPages()
   }
 
-  private func fitPictures() {
-    for case let page as PicturePage in children + (viewControllers ?? []) {
+  private func fitPages() {
+    for case let page as ViewerPage in children + (viewControllers ?? []) {
       page.keepClear(of: chrome(around: page.entry))
     }
   }
@@ -1641,10 +1700,12 @@ final class PictureViewerController: UIPageViewController, UIPageViewControllerD
     guard !barsHidden else { return .zero }
     topBar.layoutIfNeeded()
     let pill = titlePill.isHidden ? 0 : titlePill.convert(titlePill.bounds, to: view).maxY
-    let top = max(topBar.frame.maxY, pill)
+    let top = max(topBar.frame.maxY, pill) + fittedGap
     let toolbarTop = bottomBar.frame.maxY - (toolbarHeightConstraint?.constant ?? toolbarHeight)
-    let bottom = view.bounds.height - toolbarTop + captionRoom(entry.caption)
-    return UIEdgeInsets(top: top, left: 0, bottom: min(bottom, view.bounds.height - top - pictureLeastRoom), right: 0)
+    let playbackRoom = entry.kind == .video ? playbackHeight + playbackGap : 0
+    let bottom = view.bounds.height - toolbarTop + playbackRoom + captionRoom(entry.caption) + fittedGap
+    let most = view.bounds.height - top - fittedLeastRoom
+    return UIEdgeInsets(top: top, left: 0, bottom: max(0, min(bottom, most)), right: 0)
   }
 
   private func captionRoom(_ caption: String?) -> CGFloat {
@@ -1800,7 +1861,7 @@ final class PictureViewerController: UIPageViewController, UIPageViewControllerD
   func pageViewController(_ pageViewController: UIPageViewController, willTransitionTo pendingViewControllers: [UIViewController]) {
     for case let pending as ViewerPage in pendingViewControllers {
       pending.setChromeHidden(barsHidden)
-      (pending as? PicturePage)?.keepClear(of: chrome(around: pending.entry))
+      pending.keepClear(of: chrome(around: pending.entry))
     }
   }
 
@@ -1835,7 +1896,7 @@ final class PictureViewerController: UIPageViewController, UIPageViewControllerD
       self.captionBox.alpha = hiding ? 0 : 1
       self.bottomBar.alpha = hiding ? 0 : 1
       self.view.backgroundColor = self.ground
-      self.fitPictures()
+      self.fitPages()
       self.setNeedsStatusBarAppearanceUpdate()
       self.setNeedsUpdateOfHomeIndicatorAutoHidden()
     }, completion: { _ in
@@ -2002,6 +2063,9 @@ private final class PictureZoom: NSObject, UIViewControllerTransitioningDelegate
     let flying = UIImageView(image: picture)
     flying.contentMode = .scaleAspectFill
     flying.clipsToBounds = true
+    flying.layer.cornerCurve = .continuous
+    let corner = viewer?.shown?.corner ?? 0
+    flying.layer.cornerRadius = opening ? 0 : corner
     let flies = !UIAccessibility.isReduceMotionEnabled && picture != nil && from != nil && to != nil
     if flies, let from, let to {
       flying.frame = opening ? from : to
@@ -2019,6 +2083,7 @@ private final class PictureZoom: NSObject, UIViewControllerTransitioningDelegate
 
     let animator = UIViewPropertyAnimator(duration: zoomSeconds, dampingRatio: 0.9) {
       if flies, let from, let to { flying.frame = self.opening ? to : from }
+      flying.layer.cornerRadius = self.opening ? corner : 0
       landing.alpha = 1
       page?.alpha = self.opening ? 1 : 0
     }
