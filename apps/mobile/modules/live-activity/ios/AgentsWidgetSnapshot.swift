@@ -5,6 +5,8 @@ enum AgentsWidgetSnapshot {
   static let kind = "AgentsWidget"
   private static let fileName = "agents-widget.json"
 
+  struct AppGroupMissing: Error {}
+
   private static var file: URL? {
     guard let group = Bundle.main.object(forInfoDictionaryKey: "VespinAppGroup") as? String,
       let container = FileManager.default.containerURL(
@@ -18,20 +20,14 @@ enum AgentsWidgetSnapshot {
     return try? JSONDecoder().decode(AgentsActivityAttributes.ContentState.self, from: data)
   }
 
-  @discardableResult
-  static func keep(_ state: AgentsActivityAttributes.ContentState?) -> Bool {
-    guard let file else { return false }
-    guard read() != state else { return true }
-    do {
-      if let state {
-        try JSONEncoder().encode(state).write(to: file, options: .atomic)
-      } else {
-        try FileManager.default.removeItem(at: file)
-      }
-    } catch {
-      return false
+  static func keep(_ state: AgentsActivityAttributes.ContentState?) throws {
+    guard let file else { throw AppGroupMissing() }
+    guard read() != state else { return }
+    if let state {
+      try JSONEncoder().encode(state).write(to: file, options: .atomic)
+    } else {
+      try FileManager.default.removeItem(at: file)
     }
     WidgetCenter.shared.reloadTimelines(ofKind: kind)
-    return true
   }
 }

@@ -14,7 +14,14 @@ private struct KeptPhone: Codable {
 
 private let keptPhoneKey = "dev.vespin.live-activity.phone"
 
-private struct AgentsWidgetNotKept: Error {}
+private func agentsWidgetNotKept(_ step: String, _ error: Error) -> Exception {
+  let failure = error as NSError
+  return Exception(
+    name: "AgentsWidgetNotKept", description: "The agents widget was not kept.",
+    code: "\(step):\(failure.domain):\(failure.code)"
+  ).causedBy(error)
+}
+
 private let keptPhoneTimeout: TimeInterval = 10
 
 private func keptPhoneRequest(path: String, body: (KeptPhone) -> [String: String]) -> URLRequest? {
@@ -183,9 +190,12 @@ public final class LiveActivityModule: Module {
 
     AsyncFunction("keepAgentsWidget") { (contentState: String) throws -> Void in
       guard UserDefaults.standard.data(forKey: keptPhoneKey) != nil else { return }
-      let state = try JSONDecoder().decode(
-        AgentsActivityAttributes.ContentState.self, from: Data(contentState.utf8))
-      guard AgentsWidgetSnapshot.keep(state) else { throw AgentsWidgetNotKept() }
+      let state: AgentsActivityAttributes.ContentState
+      do {
+        state = try JSONDecoder().decode(
+          AgentsActivityAttributes.ContentState.self, from: Data(contentState.utf8))
+      } catch { throw agentsWidgetNotKept("decode", error) }
+      do { try AgentsWidgetSnapshot.keep(state) } catch { throw agentsWidgetNotKept("write", error) }
     }.runOnQueue(.main)
 
     AsyncFunction("syncAgents") { (contentState: String) async throws -> Void in
@@ -208,7 +218,7 @@ public final class LiveActivityModule: Module {
       for activity in Activity<AgentsActivityAttributes>.activities {
         await activity.end(nil, dismissalPolicy: .immediate)
       }
-      await MainActor.run { AgentsWidgetSnapshot.keep(nil) }
+      await MainActor.run { _ = try? AgentsWidgetSnapshot.keep(nil) }
     }
 
     AsyncFunction("startCall") { (attributes: String, contentState: String) async throws -> Void in
@@ -298,7 +308,7 @@ public final class LiveActivityModule: Module {
       !superseded.contains(activity.id) && Self.stands(activity)
     }
     guard let shown else { return }
-    AgentsWidgetSnapshot.keep(shown.content.state)
+    try? AgentsWidgetSnapshot.keep(shown.content.state)
   }
 
   private static func stands(_ activity: Activity<AgentsActivityAttributes>) -> Bool {

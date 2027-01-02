@@ -167,3 +167,31 @@ it("returns its outcome when Sentry throws or cannot flush", async () => {
     SETTLED_PUSH_OUTCOME.NEW_DATA,
   );
 });
+
+it.each([
+  ["the step and system code it failed with", "write:NSCocoaErrorDomain:640"],
+  ["an Expo module's code", "ERR_UNEXPECTED"],
+])("an agents widget failure is tagged with %s", async (_name, code) => {
+  const keepAgentsWidget = async () => {
+    throw Object.assign(new Error(`refused /private/${SECRET}`), { code });
+  };
+
+  await handleSettledPush(AGENTS, seams({ keepAgentsWidget }));
+
+  expect(sentOf("event")).toMatchObject([{ tags: { settled_push_code: code } }]);
+  expect(JSON.stringify(sent)).not.toContain(SECRET);
+});
+
+it.each([
+  ["no code", {}],
+  ["a code that could carry content", { code: `write:/private/${SECRET}:640` }],
+])("a failure with %s is tagged as thrown", async (_name, coded) => {
+  const keepAgentsWidget = async () => {
+    throw Object.assign(new Error(SECRET), coded);
+  };
+
+  await handleSettledPush(AGENTS, seams({ keepAgentsWidget }));
+
+  expect(sentOf("event")).toMatchObject([{ tags: { settled_push_code: "thrown" } }]);
+  expect(JSON.stringify(sent)).not.toContain(SECRET);
+});
