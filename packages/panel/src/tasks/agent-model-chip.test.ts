@@ -21,6 +21,7 @@ import { withQueryClient, writeAppState } from "../testing/copy-feedback.js";
 import { installScrollIntoView } from "../testing/scroll-into-view.js";
 import { inShown, inShownWorkspace } from "../testing/shown-workspace.js";
 import { AgentModelChip } from "./agent-model-chip.js";
+import { modelRows } from "./model-menu.js";
 
 const ACCOUNT = { id: "user-dana", email: "dana@example.com", name: "Dana" };
 
@@ -313,4 +314,31 @@ test("a saved model the plan leaves off the list keeps its checked row and note"
 
   act(() => rows[0]?.click());
   expect(document.body.querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
+});
+
+test("a grouped menu puts the unlisted saved model in its own provider's section", () => {
+  const listed = (id: string, provider: CatalogModel["provider"]): CatalogModel => ({
+    id,
+    name: id,
+    provider,
+    featured: true,
+    efforts: ["high"],
+  });
+
+  const rows = modelRows(
+    [
+      listed("google/gemini-4-hydrogen", MODEL_PROVIDER.GOOGLE),
+      listed("anthropic/claude-opus-5.6", MODEL_PROVIDER.ANTHROPIC),
+    ],
+    undefined,
+    true,
+    { saved: { model: "google/gemini-4-neon", effort: "high" }, note: "Not in your plan." },
+  );
+
+  expect(rows.map((row) => row.id)).toEqual([
+    "anthropic/claude-opus-5.6",
+    "google/gemini-4-neon",
+    "google/gemini-4-hydrogen",
+  ]);
+  expect(rows[1]?.section).toBe(rows[2]?.section);
 });

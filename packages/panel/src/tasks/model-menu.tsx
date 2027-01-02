@@ -165,11 +165,11 @@ export function modelRows(
     };
   });
 
-  return [
-    ...(fallback === undefined ? [] : unlistedRow(models, grouped, fallback)),
-    ...rows,
-    ...moreModelsRow(rows),
-  ];
+  const unlisted = fallback === undefined ? [] : unlistedRow(models, grouped, fallback);
+  const sameSection = rows.findIndex((row) => row.section === unlisted[0]?.section);
+  const at = Math.max(sameSection, 0);
+
+  return [...rows.slice(0, at), ...unlisted, ...rows.slice(at), ...moreModelsRow(rows)];
 }
 
 function moreModelsRow(
