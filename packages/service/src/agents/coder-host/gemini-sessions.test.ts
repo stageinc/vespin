@@ -58,7 +58,7 @@ import { SANDBOX_PROVIDER, TURN_STATUS } from "@repo/wire";
 import { sentLineId } from "@repo/wire/host-ids";
 import { fakeHttpClientLayer } from "@repo/wire/testing";
 import { and, eq, isNull } from "drizzle-orm";
-import { ConfigProvider, Effect, Layer, Option, Redacted, Result, Schema } from "effect";
+import { Effect, Layer, Option, Redacted, Result, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { expect } from "vitest";
 import { sealGeminiPlan } from "../../accounts/gemini-plan-credential.js";
@@ -79,8 +79,6 @@ import {
 import { claimedDeviceAgentLine } from "../device-agent.js";
 import { discardedOrLogged } from "../device-discard.js";
 import { agentMachinesLayer } from "../machine/agent-machines.js";
-import { boxGitCredentialKey } from "../sandbox-git-credential-token.js";
-import { llmProxyClaims } from "../sandbox-llm-proxy-token.js";
 import { PLAN_REFUSAL, RUNTIME_REFUSAL, SESSION_SEND_OUTCOME } from "../sessions/agent-sessions.js";
 import { AgentImage } from "./agent-image.js";
 import { geminiAdapter } from "./gemini-sessions.js";
@@ -122,7 +120,6 @@ const AGY_SESSION = "7a8dc184-3080-4a7d-adda-3b6851dc7b50";
 
 const NO_KEYS: HostedEnvironmentValues = {
   ...noHostedEnvironment,
-  deploymentOrigin: "https://app.test",
   providerKeyEncryptionKeys: Redacted.make(KEK),
 };
 
@@ -390,43 +387,7 @@ it.layer(SUITE)("a coding agent's sessions on Gemini", (it) => {
   );
 
   it.effect(
-    "a deployed service hands agy the LLM proxy's address and a token for its launch, never the key",
-    () =>
-      Effect.gen(function* () {
-        const signing = ConfigProvider.layer(
-          ConfigProvider.fromUnknown({ BETTER_AUTH_SECRET: "fixture-session-secret-for-gemini" }),
-        );
-
-        const { userId, agent } = yield* openAgent();
-        const api = runnerSandboxApi();
-
-        const sessions = yield* sessionsFor(userId, { next: 0 }).pipe(
-          Effect.provide(services(api)),
-        );
-
-        const opened = yield* sessions.open(yield* writtenLine(agent, "Fix the invitations."));
-        assert.ok(opened.outcome === SESSION_SEND_OUTCOME.ACCEPTED);
-        yield* sessions
-          .deliverTurn(opened.sessionId, agent.conversationId)
-          .pipe(Effect.provide(signing));
-        const [command] = api.commands;
-        const token = command?.env[RUNNER_ENV.GEMINI_API_KEY];
-        assert.ok(command !== undefined && token !== undefined);
-        assert.equal(
-          command.env.GOOGLE_GEMINI_BASE_URL,
-          "https://app.test/api/sandbox/llm-proxy/google",
-        );
-        const key = yield* boxGitCredentialKey.pipe(Effect.provide(signing));
-        assert.equal(
-          llmProxyClaims(Option.getOrThrow(key), token)?.provider,
-          PROVIDER_KEY_PROVIDER.GOOGLE,
-        );
-        assert.equal(JSON.stringify([api.commands, api.sandboxes]).includes(API_KEY), false);
-      }),
-  );
-
-  it.effect(
-    "an agent on its starter's Gemini key launches with the key nowhere in what it is handed, resumes agy's session from the sandbox's own drive, after a stop too",
+    "an agent on its starter's Gemini key launches with the key as GEMINI_API_KEY and nowhere else, resumes agy's session from the sandbox's own drive, after a stop too",
     () =>
       Effect.gen(function* () {
         const { userId, agent } = yield* openAgent();
@@ -450,6 +411,7 @@ it.layer(SUITE)("a coding agent's sessions on Gemini", (it) => {
 
         const [first] = api.commands;
         assert.ok(first !== undefined);
+        assert.equal(first.env[RUNNER_ENV.GEMINI_API_KEY], API_KEY);
 
         const launched = (yield* launchRead(first, readGeminiConfig)).config;
         assert.equal(launched.harness, RUNNER_HARNESS.GEMINI);
@@ -457,7 +419,7 @@ it.layer(SUITE)("a coding agent's sessions on Gemini", (it) => {
         assert.equal(launched.session, undefined);
         assert.equal(launched.permissionMode, PERMISSION_MODE.AUTO);
         assert.equal(launched.instructions, INSTRUCTIONS);
-        assert.equal(JSON.stringify([first, api.sandboxes]).includes(API_KEY), false);
+        assert.equal(JSON.stringify([first.args, api.sandboxes]).includes(API_KEY), false);
 
         assert.equal(yield* recordAgentNativeSession(userId, agent.id, AGY_SESSION), true);
         yield* updateAgentPermissionModeCommitted(

@@ -251,7 +251,7 @@ function upstreamInit(
   };
 }
 
-export function responseHeadersOf(upstream: Response): Headers {
+function responseHeadersOf(upstream: Response): Headers {
   const connectionListed = new Set(
     (upstream.headers.get("connection") ?? "")
       .split(",")

@@ -64,12 +64,12 @@ export const boxGitCredentialKey: Effect.Effect<Option.Option<Redacted.Redacted<
     Effect.orElseSucceed(() => Option.none()),
   );
 
-export const tokenFor =
+const tokenFor =
   <A>(purpose: string, claimsJson: Schema.Codec<A, string>) =>
   (key: Redacted.Redacted<string>, claims: A): Redacted.Redacted<string> =>
     Redacted.make(signToken(key, purpose, Schema.encodeSync(claimsJson)(claims)));
 
-export const claimsFor =
+const claimsFor =
   <A>(purpose: string, claimsJson: Schema.Codec<A, string>) =>
   (key: Redacted.Redacted<string>, token: string): A | undefined => {
     const claims = verifyToken(key, purpose, token);

@@ -224,10 +224,6 @@
           "dest": "/api/default.js?route=sandbox/git-proxy&route-path=sandbox/git-proxy/$1"
         },
         {
-          "src": "/api/sandbox/llm-proxy/(.*)",
-          "dest": "/api/llm-proxy.js?route=sandbox/llm-proxy&route-path=sandbox/llm-proxy/$1"
-        },
-        {
           "src": "/api/account/custom-mcp-servers/begin",
           "dest": "/api/default.js?route=account/custom-mcp-servers/begin"
         },

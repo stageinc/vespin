@@ -515,7 +515,6 @@ const accountWith = (
         codexExecutable: CODEX_EXECUTABLE,
         capabilities: fallback === FALLBACK.NONE ? [] : [DEVICE_CAPABILITY.ACCOUNT_CREDENTIALS],
       });
-      yield* recordHostVersion(deviceId, "0.23.0");
     }
 
     const task = yield* startTask(userId, { name: "Teammate invitations" });
