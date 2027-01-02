@@ -96,6 +96,7 @@ import {
 import { Redirect, Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
 import { type ReactElement, type ReactNode, useCallback, useEffect, useState } from "react";
+import { WORKSPACE_KEY } from "../agents/payer-words.js";
 import { useResetCreditSpend } from "../agents/use-reset-credit-spend.js";
 import { cutLabel } from "../cut-label.js";
 import { useHostActs } from "../host/host-provider.js";
@@ -517,7 +518,6 @@ function KeyRow({
   held,
   name = apiKeyName(held),
   scope,
-  manages = true,
   toggle,
   rename,
   moves = [],
@@ -527,17 +527,16 @@ function KeyRow({
   readonly held: AppSending<ProviderKeySummary>;
   readonly name?: string;
   readonly scope?: typeof PROVIDER_KEY_SCOPE.WORKSPACE;
-  readonly manages?: boolean;
   readonly toggle?: ConnectionToggle | undefined;
   readonly rename?: MenuRowAct | undefined;
   readonly moves?: readonly MenuRowAct[];
-  readonly onRemove: (removal: Removal) => void;
+  readonly onRemove?: ((removal: Removal) => void) | undefined;
 }) {
   const { open } = useKeysPlace();
   const now = useMinute();
   const stands = keyStanding(held.status);
   const line = iosKeyLineWords(provider, held, now);
-  const changes = manages && held.sending !== true;
+  const remove = held.sending === true ? undefined : onRemove;
   const replace = () => open(agentKeyPasteRoute(provider, PASTE_KIND.KEY, held.id, scope));
 
   return (
@@ -549,8 +548,9 @@ function KeyRow({
         lines={line === undefined ? [] : [{ text: line, problem: !stands }]}
         toggle={toggle}
         menu={
-          changes
-            ? [
+          remove === undefined
+            ? []
+            : [
                 ...(rename === undefined ? [] : [rename]),
                 { label: CREDENTIAL_WORDS.REPLACE_KEY, symbol: GLYPH.KEY, onPress: replace },
                 ...moves,
@@ -559,7 +559,7 @@ function KeyRow({
                   symbol: GLYPH.DELETE,
                   destructive: true,
                   onPress: () =>
-                    onRemove({
+                    remove({
                       provider,
                       ...(held.id === undefined ? undefined : { subscriptionId: held.id }),
                       ...(scope === undefined ? undefined : { scope }),
@@ -567,10 +567,9 @@ function KeyRow({
                     }),
                 },
               ]
-            : []
         }
       />
-      {stands || !changes ? null : (
+      {stands || remove === undefined ? null : (
         <ActionRow label={CREDENTIAL_WORDS.REPLACE_KEY} onPress={replace} />
       )}
     </>
@@ -622,19 +621,21 @@ function AddCredentialRow({
   );
 }
 
-function ProviderSections({
-  provider,
-  title,
-  answer,
-  offerReset,
-  onRemove,
-}: {
+interface ProviderSectionsProps {
   readonly provider: CredentialProvider;
   readonly title: string | undefined;
   readonly answer: AppProviderKeyList;
   readonly offerReset: (plan: SubscriptionKeySummary) => UsageLimitReset | undefined;
   readonly onRemove: (removal: Removal) => void;
-}) {
+}
+
+function CredentialSections({
+  provider,
+  title,
+  answer,
+  offerReset,
+  onRemove,
+}: ProviderSectionsProps) {
   const { open } = useKeysPlace();
   const plans = plansOf(answer, provider);
   const names = planNamesOf(provider, plans);
@@ -687,42 +688,53 @@ function ProviderSections({
               ]),
         ];
 
+  return credentials.map((credential, at) =>
+    "key" in credential ? (
+      <ListSection key={credential.id} title={at === 0 ? title : undefined}>
+        <KeyRow
+          provider={provider}
+          held={credential.key}
+          toggle={activeToggle(credential)}
+          rename={
+            credential.key.id === undefined
+              ? undefined
+              : renameAct(credential, apiKeyName(credential.key))
+          }
+          moves={moveActs(at)}
+          onRemove={onRemove}
+        />
+      </ListSection>
+    ) : keepsPlan(provider) ? (
+      <PlanSection
+        key={credential.id}
+        title={at === 0 ? title : undefined}
+        provider={provider}
+        plan={credential.plan}
+        name={names.get(credential.plan.id) ?? HARNESS_PLAN[provider].planName}
+        toggle={activeToggle(credential)}
+        moves={moveActs(at)}
+        reset={offerReset(credential.plan)}
+        onRename={(name) => writes.rename(credential, name)}
+        onAddKey={addKey}
+        onRemove={onRemove}
+      />
+    ) : null,
+  );
+}
+
+function ProviderSections(props: ProviderSectionsProps) {
+  const { provider, title, answer } = props;
+  const { open } = useKeysPlace();
+  const bare = plansOf(answer, provider).length + keysOf(answer, provider).length === 0;
+
   return (
     <>
-      {credentials.map((credential, at) =>
-        "key" in credential ? (
-          <ListSection key={credential.id} title={at === 0 ? title : undefined}>
-            <KeyRow
-              provider={provider}
-              held={credential.key}
-              toggle={activeToggle(credential)}
-              rename={
-                credential.key.id === undefined
-                  ? undefined
-                  : renameAct(credential, apiKeyName(credential.key))
-              }
-              moves={moveActs(at)}
-              onRemove={onRemove}
-            />
-          </ListSection>
-        ) : keepsPlan(provider) ? (
-          <PlanSection
-            key={credential.id}
-            title={at === 0 ? title : undefined}
-            provider={provider}
-            plan={credential.plan}
-            name={names.get(credential.plan.id) ?? HARNESS_PLAN[provider].planName}
-            toggle={activeToggle(credential)}
-            moves={moveActs(at)}
-            reset={offerReset(credential.plan)}
-            onRename={(name) => writes.rename(credential, name)}
-            onAddKey={addKey}
-            onRemove={onRemove}
-          />
-        ) : null,
-      )}
-      <ListSection title={credentials.length === 0 ? title : undefined}>
-        <AddCredentialRow provider={provider} onAddKey={addKey} />
+      <CredentialSections {...props} />
+      <ListSection title={bare ? title : undefined}>
+        <AddCredentialRow
+          provider={provider}
+          onAddKey={() => open(agentKeyPasteRoute(provider, PASTE_KIND.KEY))}
+        />
       </ListSection>
       <OtherWorkspaceConnections provider={provider} answer={answer} />
     </>
@@ -852,8 +864,7 @@ function WorkspaceKeysSections({
             held={key}
             name={workspaceKeyName(provider, key)}
             scope={PROVIDER_KEY_SCOPE.WORKSPACE}
-            manages={manages}
-            onRemove={onRemove}
+            onRemove={manages ? onRemove : undefined}
           />
         </ListSection>
       ))}
@@ -955,11 +966,55 @@ export function ProviderUsageSections({
             held={key}
             name={workspaceKeyName(provider, key)}
             scope={PROVIDER_KEY_SCOPE.WORKSPACE}
-            manages={false}
-            onRemove={removal.remove}
           />
         </ListSection>
       ))}
+      {removal.ask}
+      {resets.ask}
+    </>
+  );
+}
+
+export function WorkspaceKeyCards({
+  provider,
+  keys,
+}: {
+  readonly provider: CredentialProvider;
+  readonly keys: readonly ProviderKeySummary[];
+}) {
+  return keys.map((key) => (
+    <ListSection key={key.id ?? key.hint}>
+      <KeyRow
+        provider={provider}
+        held={key}
+        name={WORKSPACE_KEY}
+        scope={PROVIDER_KEY_SCOPE.WORKSPACE}
+      />
+    </ListSection>
+  ));
+}
+
+export function AllCredentialSections() {
+  const { workspaceId } = useKeysPlace();
+  const removal = useAgentKeyRemoval();
+  const resets = useResetCreditSpend(workspaceId);
+
+  return (
+    <>
+      <KeysRead>
+        {(answer) =>
+          HARNESSES_DRAWN.map((provider) => (
+            <CredentialSections
+              key={provider}
+              provider={provider}
+              title={HARNESS_INFO[provider].name}
+              answer={answer}
+              offerReset={resets.offer}
+              onRemove={removal.remove}
+            />
+          ))
+        }
+      </KeysRead>
       {removal.ask}
       {resets.ask}
     </>
