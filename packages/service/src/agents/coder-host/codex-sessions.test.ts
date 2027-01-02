@@ -508,7 +508,7 @@ it.layer(SUITE)("a coding agent's sessions on Codex", (it) => {
   );
 
   it.effect(
-    "an agent its starter's OpenAI API key pays for launches with the key as OPENAI_API_KEY and nowhere else, an Ultrafast version on the ultrafast tier, never asks the plan, and is refused once the key is gone",
+    "an agent its starter's OpenAI API key pays for launches with the key nowhere in what it is handed, an Ultrafast version on the ultrafast tier, never asks the plan, and is refused once the key is gone",
     () =>
       Effect.gen(function* () {
         const apiKey = "sk-proj-fixture-account-key";
@@ -559,12 +559,11 @@ it.layer(SUITE)("a coding agent's sessions on Codex", (it) => {
         assert.ok(opened.outcome === SESSION_SEND_OUTCOME.ACCEPTED);
         const [command] = api.commands;
         assert.ok(command !== undefined);
-        assert.equal(command.env[RUNNER_ENV.OPENAI_API_KEY], apiKey);
         assert.equal(command.env.CODEX_HOME, "/home/agent/.codex");
         const config = yield* launchConfig(command, readCodexConfig);
         assert.deepEqual([config.model, config.effort], ["gpt-6.1-sol", "max"]);
         assert.deepEqual([config.fast, config.ultrafast], [true, true]);
-        const visible = JSON.stringify([command.args, yield* launchLines(command), api.sandboxes]);
+        const visible = JSON.stringify([command, yield* launchLines(command), api.sandboxes]);
         assert.equal(visible.includes(apiKey), false);
         assert.equal(
           (yield* sessions.send(opened.sessionId, message(agent, "Also the emails."))).outcome,

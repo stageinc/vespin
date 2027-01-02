@@ -1,4 +1,4 @@
-import { RUNNER_ENV, SECRET_NAMES_SEPARATOR } from "@repo/agent-runner/protocol";
+import { GATEWAY_ENV, RUNNER_ENV, SECRET_NAMES_SEPARATOR } from "@repo/agent-runner/protocol";
 import { memberDb } from "@repo/database/core/scoped-db";
 import {
   agentVariableStamps,
@@ -21,12 +21,27 @@ import { previewNameOfAgent, previewOrigin } from "../previews/preview-links.js"
 import { takesPreviews, takesWorkspaceSetup } from "./machine/in-sandbox.js";
 import { PREVIEW_ORIGIN_VARIABLE } from "./terminal/preview-relay.js";
 
+export const GEMINI_BASE_URL = "GOOGLE_GEMINI_BASE_URL";
+
+const WORKSPACE_ONLY_VARIABLES: ReadonlySet<string> = new Set([
+  GATEWAY_ENV.ANTHROPIC_BASE_URL,
+  GATEWAY_ENV.OPENAI_BASE_URL,
+  GEMINI_BASE_URL,
+]);
+
 const NO_ENVIRONMENT: Readonly<Record<string, string>> = {};
 
 const NO_VARIABLES: OpenedAgentEnvironment = { environment: {}, secrets: [] };
 
 const withoutHandoff = (sealed: Readonly<Record<string, string>>) =>
   Object.fromEntries(Object.entries(sealed).filter(([name]) => name !== RUNNER_ENV.GATEWAY));
+
+const withoutWorkspaceOnly = (own: OpenedAgentEnvironment): OpenedAgentEnvironment => ({
+  environment: Object.fromEntries(
+    Object.entries(own.environment).filter(([name]) => !WORKSPACE_ONLY_VARIABLES.has(name)),
+  ),
+  secrets: own.secrets.filter((name) => !WORKSPACE_ONLY_VARIABLES.has(name)),
+});
 
 const holdsVariables = (agent: Agent) =>
   agent.kind === AGENT_KIND.MANAGER && !isChiefOfStaff(agent);
@@ -42,7 +57,9 @@ function sealedEnvironmentOf(agent: Agent, withOwnVariables: boolean) {
 
     const own =
       withOwnVariables && holdsVariables(agent)
-        ? yield* openAgentEnvironment(ring.success, agent.organizationId, agent.id)
+        ? withoutWorkspaceOnly(
+            yield* openAgentEnvironment(ring.success, agent.organizationId, agent.id),
+          )
         : NO_VARIABLES;
 
     const inherited = opened.secrets.filter((name) => !Object.hasOwn(own.environment, name));

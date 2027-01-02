@@ -55,6 +55,7 @@ const RING = `1:${Buffer.alloc(32, 3).toString("base64")}`;
 
 export const RIG_ENVIRONMENT: HostedEnvironmentValues = {
   ...noHostedEnvironment,
+  deploymentOrigin: "https://app.test",
   providerKeyEncryptionKeys: Redacted.make(RING),
 };
 

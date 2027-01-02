@@ -24,6 +24,7 @@ import {
 import { runsInSandbox } from "../machine/in-sandbox.js";
 import { AGY_SIGN_IN } from "../sandbox-credentials.js";
 import { PLAN_REFUSAL, RUNTIME_REFUSAL } from "../sessions/agent-sessions.js";
+import { GEMINI_BASE_URL } from "../workspace-environment.js";
 import {
   deploymentKeyRing,
   launchPayerOf,
@@ -40,8 +41,6 @@ import type { HarnessLaunch, LaunchConfig, RunnerSessionsOptions } from "./runne
 function apiKeyCredential(key: Redacted.Redacted<string>): RunnerCredential {
   return { variable: RUNNER_ENV.GEMINI_API_KEY, value: key };
 }
-
-const GEMINI_BASE_URL = "GOOGLE_GEMINI_BASE_URL";
 
 const PROXIED_KEY: NonNullable<HarnessLaunch["proxied"]> = {
   provider: PROVIDER_KEY_PROVIDER.GOOGLE,

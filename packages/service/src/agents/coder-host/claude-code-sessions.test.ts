@@ -71,6 +71,7 @@ import {
   joinWorkspace,
   madeManagerInPlace,
   openAccount,
+  openManagerAgent,
   openPrivateManager,
   openWorkspace,
   startTask,
@@ -136,6 +137,7 @@ import {
   LINES_URL,
   MCP_URL,
   NO_KEYS,
+  newestFailureDetail,
   newestTurn,
   onTwoProviders,
   openAgent,
@@ -181,6 +183,7 @@ import {
 } from "../../testing/runner-sandbox-fake.js";
 import { saveWorkspaceVariables } from "../../workspace-environment/workspace-environment.js";
 import { doneTaskArchive } from "../agent-change.js";
+import { saveAgentVariables } from "../agent-environment.js";
 import { AgentRepositoryCopies } from "../agent-repository-copy.js";
 import { openAgentSandbox } from "../agent-sandbox-open.js";
 import { resetAgentSandboxById } from "../agent-sandbox-reset.js";
@@ -232,8 +235,6 @@ const ANTHROPIC_KEY = {
   provider: PROVIDER_KEY_PROVIDER.ANTHROPIC,
   kind: PROVIDER_KEY_KIND.API_KEY,
 } as const;
-
-const ON_DEPLOYMENT = { ...NO_KEYS, deploymentOrigin: "https://app.test" };
 
 const SIGNING = ConfigProvider.layer(
   ConfigProvider.fromUnknown({ BETTER_AUTH_SECRET: "fixture-session-secret-for-llm-proxy" }),
@@ -1432,14 +1433,20 @@ it.layer(SUITE)("a coding agent's sessions on Claude Code", (it) => {
   );
 
   it.effect(
-    "a cloud agent on an Anthropic key is handed the LLM proxy's address and a token naming its launch, never the key, and keeps the workspace's own ANTHROPIC_BASE_URL where it set one",
+    "a cloud agent on an Anthropic key is handed the LLM proxy's address and a token naming its launch, never the key, and follows an ANTHROPIC_BASE_URL the workspace set but never one the agent's own variables set",
     () =>
       Effect.gen(function* () {
         const key = "sk-ant-fixture-key-held-by-the-service";
 
-        const launched = (ownGateway: string | undefined) =>
+        const launched = (ownGateway: string | undefined, agentGateway?: string) =>
           Effect.gen(function* () {
-            const { userId, agent } = yield* openAgentWithoutPlan;
+            const { userId, agent: coder } = yield* openAgentWithoutPlan;
+
+            const agent =
+              agentGateway === undefined
+                ? coder
+                : yield* openManagerAgent(userId, coder.organizationId);
+
             const owner = { userId, ...ANTHROPIC_KEY };
 
             const keyId = yield* saveProviderKey({
@@ -1459,10 +1466,17 @@ it.layer(SUITE)("a coding agent's sessions on Claude Code", (it) => {
               });
             }
 
+            if (agentGateway !== undefined) {
+              yield* saveAgentVariables(rigKeyRing(), yield* memberDb(userId), agent.id, {
+                secret: false,
+                variables: [{ name: GATEWAY_ENV.ANTHROPIC_BASE_URL, value: agentGateway }],
+              });
+            }
+
             const api = runnerSandboxApi();
 
             const sessions = yield* sessionsFor(userId, { next: 0 }).pipe(
-              Effect.provide(services(api, api.layer, ON_DEPLOYMENT)),
+              Effect.provide(services(api, api.layer)),
             );
 
             const opened = yield* deliveredOpen(sessions, yield* writtenLine(agent, "Go."));
@@ -1506,6 +1520,47 @@ it.layer(SUITE)("a coding agent's sessions on Claude Code", (it) => {
           [own.command.env[GATEWAY_ENV.ANTHROPIC_BASE_URL], own.command.env[RUNNER_ENV.API_KEY]],
           ["https://gateway.example.test", key],
         );
+
+        const strayed = yield* launched(undefined, "https://agent.example.test");
+        assert.equal(
+          strayed.command.env[GATEWAY_ENV.ANTHROPIC_BASE_URL],
+          "https://app.test/api/sandbox/llm-proxy/anthropic",
+        );
+        assert.equal(JSON.stringify(strayed.api.commands).includes(key), false);
+
+        const kept = yield* launched("https://gateway.example.test", "https://agent.example.test");
+        assert.equal(
+          kept.command.env[GATEWAY_ENV.ANTHROPIC_BASE_URL],
+          "https://gateway.example.test",
+        );
+      }),
+  );
+
+  it.effect(
+    "an agent on an API key is refused, not handed the key, where no LLM proxy stands",
+    () =>
+      Effect.gen(function* () {
+        const { userId, agent } = yield* openAgentWithoutPlan;
+        const owner = { userId, ...ANTHROPIC_KEY };
+
+        yield* saveProviderKey({
+          ...owner,
+          workspaceId: agent.organizationId,
+          sealed: sealProviderKey(rigKeyRing(), owner, Redacted.make("sk-ant-fixture-unproxied")),
+          hint: "…xied",
+          fastAccess: null,
+          now: new Date(0),
+        });
+
+        const api = runnerSandboxApi();
+
+        const sessions = yield* sessionsFor(userId, { next: 0 }).pipe(
+          Effect.provide(services(api, api.layer, { ...NO_KEYS, deploymentOrigin: undefined })),
+        );
+
+        yield* deliveredOpen(sessions, yield* writtenLine(agent, "Go."));
+        assert.ok((yield* newestFailureDetail(agent))?.endsWith("no LLM proxy"));
+        assert.deepEqual(api.commands, []);
       }),
   );
 
@@ -1547,7 +1602,7 @@ it.layer(SUITE)("a coding agent's sessions on Claude Code", (it) => {
 
         const sessions = yield* sessionsFor(member, { next: 0 }).pipe(
           Effect.provide(machines),
-          Effect.provide(services(mac, mac.layer, ON_DEPLOYMENT)),
+          Effect.provide(services(mac, mac.layer)),
           Effect.provide(SIGNING),
         );
 
