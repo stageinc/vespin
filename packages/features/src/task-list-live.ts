@@ -44,6 +44,7 @@ import {
   listedAgentSchema,
   MANAGER_ROLE,
   managerNoticeSchema,
+  modelFallbackOf,
   NATIVE_AGENT_RUNTIMES,
   originRunSchema,
 } from "./agent-wire.js";
@@ -195,6 +196,7 @@ const agentLiveRowSchema = EffectSchema.Struct({
   personalName: EffectSchema.optionalKey(EffectSchema.NullOr(EffectSchema.String)),
   face: EffectSchema.optionalKey(EffectSchema.NullOr(managerFaceSchema)),
   background: optionalReadingUnknown(EffectSchema.NullOr(managerBackgroundSchema)),
+  fallbackModel: EffectSchema.optionalKey(EffectSchema.NullOr(EffectSchema.String)),
   managerRole: EffectSchema.optionalKey(EffectSchema.NullOr(EffectSchema.String)),
   isPrivate: EffectSchema.optionalKey(EffectSchema.Boolean),
   createdAt: countedNumber,
@@ -715,6 +717,7 @@ function agentSummaryOf(
   );
 
   const mac = macOf(row);
+  const modelFallback = modelFallbackOf(row);
   const managerRole = Object.values(MANAGER_ROLE).find((each) => each === row.managerRole);
 
   const owner = agentOwnerOf({
@@ -728,6 +731,7 @@ function agentSummaryOf(
     taskId: row.taskId,
     model: row.model,
     effort: row.effort,
+    ...(modelFallback === undefined ? undefined : { modelFallback }),
     ...(row.contextWindow === CONTEXT_WINDOW.STANDARD
       ? { contextWindow: CONTEXT_WINDOW.STANDARD }
       : undefined),
