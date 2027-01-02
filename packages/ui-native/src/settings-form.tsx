@@ -86,6 +86,7 @@ import {
 import { LoadingGrace } from "./loading-grace.js";
 import { LongPressMenu } from "./long-press-menu.js";
 import {
+  AttentionDot,
   Avatar,
   ConnectAppMark,
   FailedMark,
@@ -1087,6 +1088,7 @@ export type PickOption = {
   readonly label: string;
   readonly hint?: string | undefined;
   readonly lock?: string | undefined;
+  readonly attention?: string | undefined;
   readonly symbol?: Glyph | undefined;
   readonly mark?: ReactNode | undefined;
   readonly lead?: ChoiceMark | undefined;
@@ -1116,26 +1118,39 @@ function LeadMark({ lead }: { readonly lead: ChoiceMark }) {
   }
 }
 
+function AttentionNote({ row, words }: { readonly row: ReactNode; readonly words: string }) {
+  const colors = useColors();
+  const markWidth = useScaledSize(MARK_SIZE.GLYPH);
+
+  return (
+    <VStack
+      alignment="leading"
+      spacing={SPACE_OFF_GRID.S0_5}
+      modifiers={[SwiftModifiers.contentShape(SwiftModifiers.shapes.rectangle())]}
+    >
+      {row}
+      <HStack alignment="firstTextBaseline" spacing={SPACE_OFF_GRID.S2_5}>
+        <HStack modifiers={[frame({ width: markWidth })]}>
+          <AttentionDot />
+        </HStack>
+        <Text
+          modifiers={[font({ textStyle: TYPE_ROLE.ROW_LINE }), foregroundStyle(colors.TEXT_MUTED)]}
+        >
+          {words}
+        </Text>
+      </HStack>
+    </VStack>
+  );
+}
+
 export function PickRows({ options, picked, onPick }: PickRowsProps) {
   const colors = useColors();
   const pickedIds: readonly (string | undefined)[] = [picked].flat();
 
   return (
     <>
-      {options.map((option) => (
-        <SwiftUIButton
-          key={option.id}
-          onPress={() => {
-            if (Arr.isArray(picked) || option.id !== picked) buzz(BUZZ.SELECTION);
-            onPick(option.id);
-          }}
-          modifiers={[
-            accessibilityLabel(option.label),
-            ...spokenValue(option.lock, option.hint),
-            ...(pickedIds.includes(option.id) ? [accessibilityAddTraits(["isSelected"])] : []),
-            disabled(option.disabled === true),
-          ]}
-        >
+      {options.map((option) => {
+        const row = (
           <HStack
             spacing={SPACE_OFF_GRID.S2_5}
             modifiers={[SwiftModifiers.contentShape(SwiftModifiers.shapes.rectangle())]}
@@ -1170,8 +1185,30 @@ export function PickRows({ options, picked, onPick }: PickRowsProps) {
             <Spacer />
             {pickedIds.includes(option.id) ? <PickedCheck /> : null}
           </HStack>
-        </SwiftUIButton>
-      ))}
+        );
+
+        return (
+          <SwiftUIButton
+            key={option.id}
+            onPress={() => {
+              if (Arr.isArray(picked) || option.id !== picked) buzz(BUZZ.SELECTION);
+              onPick(option.id);
+            }}
+            modifiers={[
+              accessibilityLabel(option.label),
+              ...spokenValue(option.lock, option.hint, option.attention),
+              ...(pickedIds.includes(option.id) ? [accessibilityAddTraits(["isSelected"])] : []),
+              disabled(option.disabled === true),
+            ]}
+          >
+            {option.attention === undefined ? (
+              row
+            ) : (
+              <AttentionNote row={row} words={option.attention} />
+            )}
+          </SwiftUIButton>
+        );
+      })}
     </>
   );
 }
