@@ -337,6 +337,8 @@ export { changeSignal, type HeldValue, heldValue, useHeldValue } from "./held-va
 
 export { type HomeTileShown, HomeTiles } from "./home-tiles.js";
 
+export { type HomeUsageShown, HomeUsageStrip } from "./home-usage-strip.js";
+
 export { HostedCard, HostedPage } from "./hosted-views.js";
 
 export { INBOX_LINE_LOOK, PULL_REQUEST_LOOK } from "./inbox-line-model.js";
@@ -977,6 +979,8 @@ export { NativeUndeliveredReply, UndeliveredMark, UndeliveredReply } from "./und
 export type { UndeliveredLine } from "./undelivered-menu-model.js";
 
 export { ContextRows, ModelCostRow } from "./usage-rows.js";
+
+export { usageStripLines } from "./usage-strip-model.js";
 
 export { useSideRail } from "./use-side-rail.js";
 
