@@ -303,7 +303,7 @@ env:
 - runFlow:
     file: subflows/dismiss.yaml
     env:
-      POINT: 50%, 30%
+      POINT: "97%, 50%"
 - assertNotVisible: "Stop"
 - assertVisible: "Build teammate invitations"
 - runFlow:
