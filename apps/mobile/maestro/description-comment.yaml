@@ -52,6 +52,7 @@ env:
       - scrollUntilVisible:
           element: "Show resolved comments"
           direction: DOWN
+          centerElement: true
           timeout: 60000
 - runFlow:
     when:

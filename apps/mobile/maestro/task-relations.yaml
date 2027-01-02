@@ -61,6 +61,7 @@ env:
       - scrollUntilVisible:
           element: "Invite email copy"
           direction: DOWN
+          centerElement: true
       - swipe:
           from:
             text: "Invite email copy"
@@ -76,9 +77,11 @@ env:
       - assertNotVisible: "Mark done"
       - assertVisible: "Invite email copy"
       - assertVisible: "Add sub-task"
-- scrollUntilVisible:
-    element: "Add sub-task"
-    direction: DOWN
+- runFlow:
+    file: subflows/scroll-to.yaml
+    env:
+      ELEMENT: "Add sub-task"
+      BESIDE: ${FLOATING_TABS}
 - tapOn: "Add sub-task"
 - assertVisible: "Link existing task"
 - tapOn:
@@ -105,9 +108,11 @@ env:
     notVisible:
       id: "quick-add-field"
     timeout: 5000
-- scrollUntilVisible:
-    element: "Add sub-task"
-    direction: DOWN
+- runFlow:
+    file: subflows/scroll-to.yaml
+    env:
+      ELEMENT: "Add sub-task"
+      BESIDE: ${FLOATING_TABS}
 - tapOn: "Add sub-task"
 - tapOn: "Link existing task"
 - extendedWaitUntil:

@@ -43,6 +43,11 @@ onFlowComplete:
           file: subflows/open-row.yaml
           env:
             ROW: "Teammate invitations"
+      - runFlow:
+          file: subflows/scroll-in.yaml
+          env:
+            ELEMENT: "Build teammate invitations"
+            BESIDE: ${FLOATING_TABS}
       - assertVisible: "Agents(, [0-9]+)?"
       - waitForAnimationToEnd:
           timeout: 5000

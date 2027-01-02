@@ -177,6 +177,11 @@ env:
     env:
       ROW: "Teammate invitations"
 - runFlow:
+    file: subflows/scroll-in.yaml
+    env:
+      ELEMENT: "Build teammate invitations"
+      BESIDE: ${FLOATING_TABS}
+- runFlow:
     file: subflows/to-row.yaml
     env:
       ROW: "Build teammate invitations"

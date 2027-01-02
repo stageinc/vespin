@@ -1,5 +1,7 @@
 appId: dev.vespin.ios
 tags: [agents, managers, account]
+env:
+  FLOATING_TABS: ${FLOATING_TABS || 'false'}
 ---
 - launchApp:
     clearState: true
@@ -14,9 +16,11 @@ tags: [agents, managers, account]
     file: subflows/open-row.yaml
     env:
       ROW: "Teammate invitations"
-- scrollUntilVisible:
-    element: "New agent"
-    direction: DOWN
+- runFlow:
+    file: subflows/scroll-to.yaml
+    env:
+      ELEMENT: "New agent"
+      BESIDE: ${FLOATING_TABS}
 - waitForAnimationToEnd
 - tapOn: "New agent"
 - assertVisible: "Ask to make changes"

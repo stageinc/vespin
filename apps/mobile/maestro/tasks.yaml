@@ -295,6 +295,11 @@ env:
 - waitForAnimationToEnd
 - takeScreenshot: task-overview
 - runFlow:
+    file: subflows/scroll-in.yaml
+    env:
+      ELEMENT: "Build teammate invitations"
+      BESIDE: ${FLOATING_TABS}
+- runFlow:
     file: subflows/row-menu.yaml
     env:
       ROW: Build teammate invitations
@@ -323,6 +328,7 @@ env:
     file: subflows/scroll-in.yaml
     env:
       ELEMENT: "Goal"
+      DIRECTION: UP
       BESIDE: ${FLOATING_TABS}
 - takeScreenshot: task-description
 - runFlow:
@@ -333,24 +339,10 @@ env:
           id: "Teammate invitations"
       - takeScreenshot: task-bar-named
 - runFlow:
-    when:
-      true: ${FLOATING_TABS != 'true'}
-    commands:
-      - runFlow:
-          file: subflows/scroll-to.yaml
-          env:
-            ELEMENT: "Invite funnel"
-            BELOW: ".*/vespin › AL-42|Teammate invitations"
-- runFlow:
-    when:
-      true: ${FLOATING_TABS == 'true'}
-    commands:
-      - runFlow:
-          file: subflows/scroll-to.yaml
-          env:
-            ELEMENT: "Invite funnel"
-            DIRECTION: UP
-            BESIDE: "true"
+    file: subflows/scroll-to.yaml
+    env:
+      ELEMENT: "Invite funnel"
+      BESIDE: ${FLOATING_TABS}
 - tapOn: "Invite funnel"
 - extendedWaitUntil:
     visible: "Invites sent in the staging workspace.*"
@@ -369,11 +361,6 @@ env:
 - tapOn:
     id: "BackButton"
 - waitForAnimationToEnd
-- runFlow:
-    file: subflows/scroll-in.yaml
-    env:
-      ELEMENT: "Goal"
-      BESIDE: ${FLOATING_TABS}
 - runFlow:
     file: subflows/scroll-in.yaml
     env:
@@ -478,9 +465,10 @@ env:
       id: "quick-add-field"
     timeout: 5000
 - runFlow:
-    file: subflows/scroll-in.yaml
+    file: subflows/scroll-to.yaml
     env:
       ELEMENT: "Should an owner be able to resend.*"
+      DIRECTION: UP
       BESIDE: ${FLOATING_TABS}
 - takeScreenshot: task-comments
 - tapOn: "Should an owner be able to resend.*"

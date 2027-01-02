@@ -3560,10 +3560,6 @@ function OverviewPage({
             <FabricListSection>
               <OverviewOrigin overview={overview} />
             </FabricListSection>
-            {relationSections}
-            {agentSection}
-            {archivedSection}
-            {pagesSection}
             {drawn === DESCRIPTION_DRAWN.NONE ? null : showsRead ? (
               readDescriptionSection
             ) : (
@@ -3587,6 +3583,10 @@ function OverviewPage({
               </FabricListSection>
             )}
             {described ? commentSection : null}
+            {relationSections}
+            {agentSection}
+            {archivedSection}
+            {pagesSection}
           </FabricRowList>
         </ChipPullRequestsProvider>
       </PicturesProvider>
