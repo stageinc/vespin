@@ -18,7 +18,7 @@ import {
   taskNumberOf,
   withTaskId,
 } from "@repo/features/link-grammar";
-import { decodeMention, homeLinksIn } from "@repo/features/mention-link";
+import { homeLinksIn } from "@repo/features/mention-link";
 import { PAGE_OWNER } from "@repo/features/page-wire";
 import { Effect, Option, Result, Schema } from "effect";
 import {
@@ -230,6 +230,15 @@ function destinationAt(written: string, target: string): number {
   return written.indexOf(target, label === -1 ? 0 : label);
 }
 
+function idUnderNoPage(target: string): boolean {
+  const page = new URL(target);
+  page.search = "";
+  page.hash = "";
+  const [, , , id, ...rest] = page.pathname.replace(/\/$/u, "").split("/");
+
+  return isUuid(id) && rest.length === 0 && readLink(page.href) === undefined;
+}
+
 export const checkedLinks = (
   sender: LinkSender,
   text: string,
@@ -252,7 +261,7 @@ export const checkedLinks = (
       if (!own) continue;
 
       if (written === undefined) {
-        if (decodeMention(target, null) === undefined) missed.set(target, LINK_MISS.PATH);
+        if (idUnderNoPage(target)) missed.set(target, LINK_MISS.PATH);
         continue;
       }
 

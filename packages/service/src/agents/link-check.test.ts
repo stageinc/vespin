@@ -279,34 +279,45 @@ it.layer(Layer.merge(getTestDB(), memoryBlobStore().layer))("a link an agent sen
     }),
   );
 
-  it.effect("to an address no page of the sender's workspace has is refused, and no other", () =>
-    Effect.gen(function* () {
-      const { sender, home, task } = yield* openTeam;
-      const id = randomUUID();
+  it.effect(
+    "to an id under a word no page of the sender's workspace has is refused, and no other",
+    () =>
+      Effect.gen(function* () {
+        const { sender, home, task } = yield* openTeam;
+        const id = randomUUID();
 
-      for (const link of [
-        `${home}/automations/${id}`,
-        `${home}/agents/${id}`,
-        `${LINK_ORIGIN}/${sender.workspaceId}/automations/${id}`,
-      ]) {
-        const missed = missedLinks(yield* checkedLinks(sender, `See [@Nightly triage](${link}).`));
+        for (const link of [
+          `${home}/automations/${id}`,
+          `${home}/agents/${id}`,
+          `${LINK_ORIGIN}/${sender.workspaceId}/automations/${id}`,
+        ]) {
+          const missed = missedLinks(
+            yield* checkedLinks(sender, `See [@Nightly triage](${link}).`),
+          );
 
-        expect(missed).toContain(`\`${link}\``);
-        expect(missed).toContain("/automation/<id>");
-      }
+          expect(missed).toContain(`\`${link}\``);
+          expect(missed).toContain("/automation/<id>");
+        }
 
-      for (const link of [
-        home,
-        `${home}/automations`,
-        `${home}/task/${task.id}/app`,
-        `${LINK_ORIGIN}/docs/automations/${id}`,
-        `${LINK_ORIGIN}/pricing`,
-        `${LINK_ORIGIN}/another-team/automations/${id}`,
-      ]) {
-        const sent = `See [@Nightly triage](${link}).`;
+        for (const link of [
+          home,
+          `${home}/automations`,
+          `${home}/automations/new`,
+          `${home}/automations/runs`,
+          `${home}/automation/${id}/edit`,
+          `${home}/drafts`,
+          `${home}/agent/${id}/files/${id}`,
+          `${home}/task/${task.id}/app`,
+          `${home}/task/${task.id}/versions`,
+          `${home}/task/${task.id}#%20`,
+          `${LINK_ORIGIN}/docs/automations/${id}`,
+          `${LINK_ORIGIN}/pricing`,
+          `${LINK_ORIGIN}/another-team/automations/${id}`,
+        ]) {
+          const sent = `See [@Nightly triage](${link}).`;
 
-        expect(yield* checkedLinks(sender, sent)).toEqual(Result.succeed(sent));
-      }
-    }),
+          expect(yield* checkedLinks(sender, sent)).toEqual(Result.succeed(sent));
+        }
+      }),
   );
 });
