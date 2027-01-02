@@ -86,7 +86,7 @@ export type ThreadRow = ThreadItem<ThreadMessage, ThreadEvent>;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  unplaced: { opacity: 0 },
+  unplacedRows: { opacity: 0 },
 });
 
 function rowKey(row: ThreadRow): string {
@@ -541,19 +541,21 @@ export function ThreadList({
   const drawn = ready ? (
     <FlashList
       ref={list}
-      style={placed || rows.length === 0 ? undefined : styles.unplaced}
       data={rows}
       keyExtractor={rowKey}
       getItemType={rowKind}
       renderItem={renderItem}
       ListHeaderComponent={head}
       ListFooterComponent={foot}
-      contentContainerStyle={{
-        paddingLeft: sides,
-        paddingRight: sides,
-        paddingTop: SPACE.S1,
-        paddingBottom: footRoom,
-      }}
+      contentContainerStyle={[
+        {
+          paddingLeft: sides,
+          paddingRight: sides,
+          paddingTop: SPACE.S1,
+          paddingBottom: footRoom,
+        },
+        settled ? undefined : styles.unplacedRows,
+      ]}
       contentInset={inset}
       contentOffset={openedOffset}
       contentInsetAdjustmentBehavior={bar === undefined ? "automatic" : "never"}
