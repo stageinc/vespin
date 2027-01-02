@@ -1,3 +1,4 @@
+import { fileMarker } from "@repo/features/file-marker";
 import {
   DECK_START,
   deckCards,
@@ -234,6 +235,31 @@ describe("mailLatest", () => {
       writer: "You",
       markdown: later.text,
     });
+  });
+
+  it("names a chat message's attachments in its preview, each once", () => {
+    const sent = {
+      ...messageRow("files", 9),
+      text: `See ${fileMarker("shot.png")}`,
+      attachments: [
+        { id: "shot", mediaType: "image/png", name: "shot.png" },
+        { id: "plan", mediaType: "application/pdf", name: "plan.pdf" },
+      ],
+    };
+
+    const [card] = recentDeckCards(
+      inboxFeedEntries({
+        groups: [],
+        threads: [threadViewOf(threadRow("files", [sent]))],
+        agents: [],
+        readerId: reader.userId,
+        now: sent.createdAt,
+      }),
+    );
+
+    expect(card && mailPreview(card, reader.userId).markdown).toBe(
+      `${fileMarker("plan.pdf")} ${sent.text}`,
+    );
   });
 });
 

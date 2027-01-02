@@ -1,3 +1,4 @@
+import { filesMarked } from "./file-marker.js";
 import type { DeckCard, DeckView } from "./inbox-deck-model.js";
 import type { InboxRow } from "./inbox-digest.js";
 import { FEED_ENTRY, type FeedManagerThread } from "./inbox-feed-model.js";
@@ -176,10 +177,14 @@ export function mailListed<Holder, Item extends InboxRow>(
   return cards.filter((card) => left.has(card.key));
 }
 
-function chatWords({ authorKind, text }: ManagerThreadMessage): string {
+function chatWords({ authorKind, text, attachments }: ManagerThreadMessage): string {
   const reply = authorKind === MANAGER_CHAT_AUTHOR.AGENT ? mediaCommentReplyOf(text) : undefined;
 
-  return reply?.words ?? text;
+  const names = attachments.map((file) =>
+    "id" in file ? (file.name ?? file.caption ?? file.mediaType) : file.name,
+  );
+
+  return filesMarked((reply?.words ?? text).trim(), names);
 }
 
 export interface MailPreview {

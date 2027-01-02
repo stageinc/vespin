@@ -659,7 +659,9 @@ export function CatchUpScreen() {
 
   if (view === INBOX_VIEW.MAIL) return <InboxMailScreen viewMenu={viewMenu} />;
 
-  return <CatchUpFocus startId={startId} agentId={agentId} viewMenu={viewMenu} />;
+  return (
+    <CatchUpFocus startId={opensCard ? startId : undefined} agentId={agentId} viewMenu={viewMenu} />
+  );
 }
 
 function CatchUpFocus({

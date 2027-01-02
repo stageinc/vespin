@@ -1,11 +1,11 @@
 import { PORT_ACT_KIND, type PortActKind } from "./kinds.js";
 
-export const CLIENT_GAP = {
+const CLIENT_GAP = {
   NOT_YET: "not-yet",
   BY_DESIGN: "by-design",
 } as const;
 
-export type ClientGap = (typeof CLIENT_GAP)[keyof typeof CLIENT_GAP];
+type ClientGap = (typeof CLIENT_GAP)[keyof typeof CLIENT_GAP];
 
 const YES = { offered: true } as const;
 
