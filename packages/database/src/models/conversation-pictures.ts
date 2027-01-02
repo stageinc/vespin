@@ -451,16 +451,20 @@ function shownPictureOf(row: typeof ShownAgentPictureSchema.Type): ShownAgentPic
   };
 }
 
-function showMediaPart(pictureId: string): string {
-  return JSON.stringify({
-    type: `tool-${AGENT_TOOL.SHOW_MEDIA}`,
-    output: { pictures: [{ id: pictureId }] },
-  });
+function showsPicture(pictureId: string): SQL {
+  const partWith = (picture: { readonly id: string } | { readonly comparison: object }) =>
+    JSON.stringify({
+      type: `tool-${AGENT_TOOL.SHOW_MEDIA}`,
+      output: { pictures: [picture] },
+    });
+
+  const own = partWith({ id: pictureId });
+  const pairedBefore = partWith({ comparison: { beforeId: pictureId } });
+
+  return sql`(held.part @> ${own}::jsonb or held.part @> ${pairedBefore}::jsonb)`;
 }
 
 function shownByShowMedia(pictureId: string) {
-  const part = showMediaPart(pictureId);
-
   return exists(
     queryBuilder
       .select({ one: messages.id })
@@ -468,7 +472,7 @@ function shownByShowMedia(pictureId: string) {
       .where(
         and(
           eq(messages.conversationId, attachment.conversationId),
-          holdsPart(messages, sql`held.part @> ${part}::jsonb`),
+          holdsPart(messages, showsPicture(pictureId)),
         ),
       ),
   );
@@ -616,12 +620,10 @@ export interface ShownWorkspacePicture extends ShownAgentPicture {
 }
 
 function showingMessageId(pictureId: string) {
-  const part = showMediaPart(pictureId);
-
   return sql<string | null>`(
     select ${messages.id}::text from ${messages}
     where ${messages.conversationId} = ${attachment.conversationId}
-      and ${holdsPart(messages, sql`held.part @> ${part}::jsonb`)}
+      and ${holdsPart(messages, showsPicture(pictureId))}
     order by ${messages.seq} desc
     limit 1
   )`.as("message_id");

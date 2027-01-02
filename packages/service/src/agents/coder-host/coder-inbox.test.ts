@@ -213,14 +213,14 @@ const shownPair = (
           input: { images: [{ path: "after.mp4", caption: "Flow", before_path: "before.mp4" }] },
           output: {
             status: ACTION_RESULT_STATUS.ACCEPTED,
-            pictures: [{ ...keptAfter, comparison }, { ...keptBefore }],
+            pictures: [{ ...keptAfter, comparison }],
           },
         },
       ] as never,
       placedAt: new Date(),
     });
 
-    return keptAfter.id;
+    return { afterId: keptAfter.id, beforeId: keptBefore.id };
   });
 
 const input = (value: WireBoundaryInput) => unparsedWire(value);
@@ -359,14 +359,15 @@ it.layer(Layer.merge(getTestDB(), blobs.layer))("the coding agent's inbox", (it)
   );
 
   it.effect(
-    "a post that draws a recording another agent showed by its id keeps its chapters and steps and its before/after pair",
+    "a post that draws a recording another agent showed by its id keeps its chapters and steps and its before/after pair, and is refused beside its own before",
     () =>
       Effect.gen(function* () {
         const agent = yield* openAgent;
         const place = { id: agent.taskId, workspaceId: agent.workspaceId };
         const teammate = yield* agentOn(agent.userId, place);
         const before = mp4Padded(mp4Bytes(4, 3), 4_000);
-        const afterId = yield* shownPair(teammate, mp4Padded(mp4Bytes(4, 3), 5_000), before);
+        const after = mp4Padded(mp4Bytes(4, 3), 5_000);
+        const { afterId, beforeId } = yield* shownPair(teammate, after, before);
         const drawing = { ...QUEUE, body: `![The flow](${afterId} "Submitting the form")` };
 
         expect(yield* post(agent, drawing)).toMatchObject({
@@ -404,6 +405,16 @@ it.layer(Layer.merge(getTestDB(), blobs.layer))("the coding agent's inbox", (it)
             before: file.pair?.before.marks,
           })),
         ).toEqual([{ marks: AFTER_MARKS, before: BEFORE_MARKS }]);
+
+        const beside = {
+          ...drawing,
+          key: "invite-flow",
+          body: `![Before](${beforeId})\n${drawing.body}`,
+        };
+
+        expect(refusalOf(yield* post(agent, beside))).toBe(
+          `Not posted: a picture ${KEPT_PICTURE_REFUSAL.PAIRED_BEFORE(afterId)} ${beforeId}`,
+        );
       }),
   );
 

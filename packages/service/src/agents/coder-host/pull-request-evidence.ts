@@ -106,7 +106,7 @@ const evidenceInputSchema = Schema.Struct({
           before_id: Schema.optionalKey(
             describeWire(
               PICTURE_ID,
-              `Optional id ${AGENT_TOOL.SHOW_MEDIA} answered for the before recording, a WebM or MP4, to play beside the recording \`id\` names. ` +
+              `Optional id ${AGENT_TOOL.SHOW_MEDIA} answered for the before recording, a WebM or MP4, to play beside the recording \`id\` names; leave it out where \`id\` was shown with before_path, which is drawn as its pair. ` +
                 "For a picture's before and after, leave it out and post them as two items, which are drawn side by side.",
             ),
           ),
@@ -460,7 +460,7 @@ const postedFiles = /* @__PURE__ */ Effect.fn("web/evidencePostedFiles")(functio
     const shown = yield* readShownWorkspacePicture(reader, each.id);
 
     if (Option.isNone(shown)) return Result.fail(`${EVIDENCE_WORDS.NOT_SHOWN} ${each.id}`);
-    const { contentType, stored, marks, shownBy, messageId } = shown.value;
+    const { contentType, stored, marks, comparison: shownPair, shownBy, messageId } = shown.value;
     const place = { shownBy, messageId };
     const posted = postableMedia(contentType, stored);
     const type = posted.contentType;
@@ -476,25 +476,29 @@ const postedFiles = /* @__PURE__ */ Effect.fn("web/evidencePostedFiles")(functio
       return Result.fail(`${EVIDENCE_WORDS.NOT_VIDEO_PAIR} ${each.id}`);
     }
 
-    if (isVideo && each.before_id !== undefined) {
-      const shownBefore = yield* readShownWorkspacePicture(reader, each.before_id);
+    const beforeId = each.before_id ?? shownPair?.beforeId;
 
-      if (Option.isNone(shownBefore))
-        return Result.fail(`${EVIDENCE_WORDS.NOT_SHOWN} ${each.before_id}`);
+    if (isVideo && beforeId !== undefined) {
+      const shownBefore = yield* readShownWorkspacePicture(reader, beforeId);
+      const shownLabels = shownPair?.beforeId === beforeId ? shownPair : undefined;
+      const beforeLabel = each.before_label ?? shownLabels?.beforeLabel;
+      const afterLabel = each.after_label ?? shownLabels?.afterLabel;
+
+      if (Option.isNone(shownBefore)) return Result.fail(`${EVIDENCE_WORDS.NOT_SHOWN} ${beforeId}`);
 
       const beforePosted = postableMedia(shownBefore.value.contentType, shownBefore.value.stored);
       const beforeType = beforePosted.contentType;
 
-      if (isAudioType(beforeType)) return Result.fail(`${EVIDENCE_WORDS.SOUND} ${each.before_id}`);
+      if (isAudioType(beforeType)) return Result.fail(`${EVIDENCE_WORDS.SOUND} ${beforeId}`);
 
       if (!isVideoType(beforeType)) {
-        return Result.fail(`${EVIDENCE_WORDS.NOT_VIDEO_PAIR} ${each.before_id}`);
+        return Result.fail(`${EVIDENCE_WORDS.NOT_VIDEO_PAIR} ${beforeId}`);
       }
 
       const beforeBytes = yield* postedBytes(beforePosted);
 
       if (Option.isNone(beforeBytes)) {
-        return Result.fail(`${EVIDENCE_WORDS.NOT_SHOWN} ${each.before_id}`);
+        return Result.fail(`${EVIDENCE_WORDS.NOT_SHOWN} ${beforeId}`);
       }
 
       const beforeMarks = shownBefore.value.marks ?? [];
@@ -506,14 +510,14 @@ const postedFiles = /* @__PURE__ */ Effect.fn("web/evidencePostedFiles")(functio
         afterBytes: bytes.value,
         afterExtension: extension,
         afterMarks: marks ?? [],
-        beforeLabel: each.before_label,
-        afterLabel: each.after_label,
+        beforeLabel,
+        afterLabel,
       });
 
       const comparison = {
         beforeMarks,
-        beforeLabel: each.before_label,
-        afterLabel: each.after_label,
+        beforeLabel,
+        afterLabel,
       };
 
       if (rendered !== undefined) {

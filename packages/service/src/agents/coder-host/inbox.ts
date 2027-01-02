@@ -111,6 +111,7 @@ import {
   isCutShortId,
   KEPT_PICTURE_REFUSAL,
   keptAddressesIn,
+  pairedBeforeRefusal,
   readNamedPicture,
 } from "./inbox-kept-picture.js";
 import { withdrawChatOf } from "./manager-chat-line.js";
@@ -151,6 +152,7 @@ export function askWords(words: string): string {
 export function pictureWords(kept: { readonly pdf: boolean }): string {
   return (
     `Embed media you refer to: ![alt](<path> "caption"). Picture labels go in captions, never between embeds; adjacent lines sit side by side. ` +
+    `Pair before and after recordings into one synced player with ${AGENT_TOOL.SHOW_MEDIA}'s before_path, and never embed the before beside it. ` +
     `<path> is a sandbox path, ${AGENT_TOOL.SHOW_MEDIA} id (all 36 characters), conversation picture id, or ${AGENT_TOOL.READ_TASK} picture address (never an Inbox thread's): ` +
     `PNG/JPEG/WebP ≤${MAX_PICTURE_MB} MB, ${kept.pdf ? "" : "or "}WebM/MP4/WAV/MP3/M4A/AAC/Ogg ≤${MAX_VIDEO_MB} MB` +
     (kept.pdf ? `, or PDF ≤${MAX_PDF_MB} MB` : "") +
@@ -909,6 +911,11 @@ export function bodyFiles(
     }
 
     if (failures.length > 0) return Result.fail(embedsRefusal(terms.lead, failures));
+    const pairedBefore = pairedBeforeRefusal(read);
+
+    if (pairedBefore !== undefined) {
+      return Result.fail(embedsRefusal(terms.lead, [pairedBefore]));
+    }
 
     const pdfs = new Set(
       read.flatMap((file) => (file.contentType === INBOX_FILE_TYPE.PDF ? [file.path] : [])),

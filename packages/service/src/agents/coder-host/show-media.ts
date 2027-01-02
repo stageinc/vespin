@@ -73,7 +73,7 @@ const SHOW_MEDIA_INPUT = Schema.Struct({
               Schema.isNonEmpty(),
               Schema.isMaxLength(INBOX_BOUNDS.MAX_PATH_CHARS),
             ),
-            "A before recording, to play beside `path`, the after recording.",
+            "The before recording, to play in sync beside `path`, the after one. Recordings only: give before and after pictures as two items.",
           ),
         ),
         before_label: Schema.optionalKey(recordingComparisonLabelSchema),
@@ -105,8 +105,9 @@ export const SHOW_MEDIA_TOOL = {
     "Show the developer pictures, recordings, and sound clips in your transcript, the one way to: a " +
     "Markdown image in your reply shows nothing. Show pictures after a change to anything they can see, " +
     "taken with the installed `playwright screenshot <url> <file>`, and a flow as a WebM recording, such as " +
-    "Playwright's `page.screencast.start({ path })` once the page has drawn. Pictures that belong together, " +
-    "such as before and after, go in one call. " +
+    "Playwright's `page.screencast.start({ path })` once the page has drawn. Pictures that belong together " +
+    "go in one call, before and after as two items. Before and after recordings go in one item, `path` the after and " +
+    "`before_path` the before, named by `before_label` and `after_label`: it answers one id, which plays both side by side in sync. " +
     `A picture is a PNG, JPEG, or WebP of at most ${INBOX_BOUNDS.MAX_IMAGE_BYTES / 1_000_000} MB, and a recording (WebM, MP4) or sound clip (WAV, MP3, M4A, AAC, Ogg) at most ${MAX_MEDIA_FILE_BYTES / 1_000_000} MB. ` +
     "Never show a secret. " +
     `It answers each file's id, which ${AGENT_TOOL.POST_THREAD}, yours or another agent's, draws in place of a path.`,
@@ -118,7 +119,7 @@ const MANAGER_SHOW_MEDIA_TOOL = {
   description:
     "Keep pictures, recordings, and sound clips from your sandbox and answer each file's id; it posts nothing to your chat. " +
     `Draw an id in ${AGENT_TOOL.SEND_TO_USER}'s words, or hand a still picture's id to an agent by ${AGENT_TOOL.MESSAGE_AGENT}'s images, which take no recording or sound clip. ` +
-    `${AGENT_TOOL.SEND_TO_USER}'s words and ask option media draw a sandbox path themselves, so call this only for an id: a before and after recording pair, given as before_path, a picture to hand an agent, or a file already in a repository of your workspace, such as one on its \`${ASSETS_BRANCH}\` branch, by its repository and path, read through GitHub without fetching it. ` +
+    `${AGENT_TOOL.SEND_TO_USER}'s words and ask option media draw a sandbox path themselves, so call this only for an id: a before and after recording pair, given as path and before_path, which answers one id to embed on its own, a picture to hand an agent, or a file already in a repository of your workspace, such as one on its \`${ASSETS_BRANCH}\` branch, by its repository and path, read through GitHub without fetching it. ` +
     `Each is a PNG, JPEG, or WebP of at most ${INBOX_BOUNDS.MAX_IMAGE_BYTES / 1_000_000} MB, or a WebM or MP4 video or a WAV, MP3, M4A, AAC, or Ogg sound clip of at most ${MAX_MEDIA_FILE_BYTES / 1_000_000} MB.`,
   inputSchema: SHOW_MEDIA_INPUT,
 } as const;
@@ -364,7 +365,7 @@ export function runShowMedia(
 
     return {
       status: ACTION_RESULT_STATUS.ACCEPTED,
-      pictures: [...pairedPrimary, ...beforeKept].map((each) => ({ ...each })),
+      pictures: pairedPrimary.map((each) => ({ ...each })),
     };
   }).pipe(
     withAttachmentUploads,

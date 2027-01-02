@@ -27,7 +27,21 @@ export const KEPT_PICTURE_REFUSAL = {
   PDF: "names a description's PDF, which a post does not copy; draw a picture, a recording, or a sound clip:",
   NOT_A_PICTURE: `names a ${PRODUCT_NAME} address that is no picture you may embed; embed the picture by its sandbox path or its ${AGENT_TOOL.SHOW_MEDIA} id instead:`,
   CUT_SHORT: `names an id cut short; write a picture's whole id, 36 characters such as 0b9f6c1e-3d2a-4c5b-8e7f-a1b2c3d4e5f6, as ${AGENT_TOOL.SHOW_MEDIA} answered it, never a prefix of it:`,
+  PAIRED_BEFORE: (comparison: string) =>
+    `is the before recording of ${comparison}, which already plays before and after side by side; embed only ${comparison}, captioned as a before/after comparison, and leave out:`,
 } as const;
+
+export function pairedBeforeRefusal(files: readonly InboxBodyPicture[]): string | undefined {
+  for (const { path, pair } of files) {
+    const before = files.find((file) => file.name === pair?.before.name);
+
+    if (before !== undefined) {
+      return `${KEPT_PICTURE_REFUSAL.PAIRED_BEFORE(path)} ${before.path}`;
+    }
+  }
+
+  return undefined;
+}
 
 const CUT_SHORT_ID = /^[0-9a-f]{8}[0-9a-f-]{0,27}$/iu;
 

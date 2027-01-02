@@ -446,19 +446,13 @@ interface SlackPicture {
   readonly extension: string;
   readonly title?: string;
   readonly body: { readonly bytes: Uint8Array } | { readonly stored: SlackStored };
-  readonly before?: string | undefined;
-}
-
-interface KeptSlackVideo {
-  readonly stored: SlackStored;
-  readonly before?: string | undefined;
 }
 
 function keptSlackVideo(
   manager: Agent,
   sandbox: InboxSandboxDoor,
   path: string,
-): Effect.Effect<KeptSlackVideo | undefined, never, DatabaseServices> {
+): Effect.Effect<SlackStored | undefined, never, DatabaseServices> {
   if (!isLowercaseUuid(path)) return Effect.succeed(undefined);
 
   return Effect.gen(function* () {
@@ -475,15 +469,11 @@ function keptSlackVideo(
 
     const burned = yield* burnedKeptRecording(sandbox, media.value, before, {});
 
-    if (burned !== undefined) {
-      const paired = before !== undefined && isVideoType(before.picture.contentType);
-
-      return { stored: burned, before: paired ? before.id : undefined };
-    }
+    if (burned !== undefined) return burned;
 
     const { contentType, blobKey, byteCount } = postableMedia(picture.contentType, picture.stored);
 
-    return contentType === picture.contentType ? undefined : { stored: { blobKey, byteCount } };
+    return contentType === picture.contentType ? undefined : { blobKey, byteCount };
   }).pipe(
     withAttachmentUploads,
     Effect.tapError(logStoreFailure),
@@ -510,8 +500,7 @@ function slackPictureOf(
       return {
         extension: SLACK_MP4,
         ...titled,
-        body: { stored: video.stored },
-        before: video.before,
+        body: { stored: video },
       };
     }
 
@@ -547,16 +536,11 @@ function slackPicturesOf(
       slackPictureOf(manager, sandbox, picture).pipe(
         Effect.tapError(logStoreFailure),
         Effect.orElseSucceed(() => undefined),
-        Effect.map((slack) => ({ path: picture.path, slack })),
       ),
     );
 
-    const paired = new Set(drawn.flatMap(({ slack }) => slack?.before ?? []));
-
     return drawn
-      .flatMap(({ path, slack }) =>
-        slack === undefined || (slack.before === undefined && paired.has(path)) ? [] : [slack],
-      )
+      .flatMap((slack) => slack ?? [])
       .map(
         ({ extension, title, body }, index): SlackUpload => ({
           name: `${SLACK_PICTURE_NAME}-${index + 1}.${extension}`,
