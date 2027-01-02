@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { useAccessibilitySize } from "./accessibility.js";
+import { useAccessibilitySize, useScaledSize } from "./accessibility.js";
 import type { FieldMenu } from "./button.js";
+import { GLYPH } from "./glyph.js";
 import { MenuButton } from "./menu-button.js";
 import { NativeAvatar } from "./message-row.js";
 import { borderedFill } from "./native-button.js";
+import { NativeGlyph } from "./native-glyph.js";
 import { RowWords } from "./native-row-parts.js";
 import type { PageFollowing } from "./page-header.js";
 import { Press } from "./press.js";
@@ -31,6 +33,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.PILL,
   },
   bounded: { maxWidth: "100%" },
+  reaches: { marginVertical: -LAYOUT_SIZE.SMALL_SYSTEM_BUTTON.REACH },
+  reach: { paddingVertical: LAYOUT_SIZE.SMALL_SYSTEM_BUTTON.REACH },
   faces: { flexDirection: "row", alignItems: "center" },
   overlaps: { marginLeft: -SPACE.S1 },
   more: { paddingLeft: SPACE_OFF_GRID.S1_5 },
@@ -53,13 +57,16 @@ function ChipWords({
   mark,
   label,
   pressable = true,
+  opensMenu = false,
 }: {
   readonly mark?: ReactNode;
   readonly label: string;
   readonly pressable?: boolean | undefined;
+  readonly opensMenu?: boolean | undefined;
 }) {
   const colors = useColors();
   const scheme = useBarScheme();
+  const glyphSize = useScaledSize(MARK_SIZE.SMALL_GLYPH);
   const stacked = useAccessibilitySize();
 
   return (
@@ -73,6 +80,9 @@ function ChipWords({
       <RowWords weight="500" ink={colors.TEXT_BODY} lines={stacked ? undefined : 1} figures>
         {label}
       </RowWords>
+      {opensMenu ? (
+        <NativeGlyph glyph={GLYPH.FILTER_OPENS} size={glyphSize} color={colors.TEXT_MUTED} />
+      ) : null}
     </View>
   );
 }
@@ -86,12 +96,10 @@ export function NativeFieldChip({
   readonly mark: ReactNode;
   readonly menu?: FieldMenu | undefined;
 }) {
-  const words = <ChipWords mark={mark} label={label} pressable={menu !== undefined} />;
-
   if (menu === undefined) {
     return (
       <View accessible accessibilityLabel={label} style={styles.bounded}>
-        {words}
+        <ChipWords mark={mark} label={label} pressable={false} />
       </View>
     );
   }
@@ -100,9 +108,11 @@ export function NativeFieldChip({
     <MenuButton
       label={`${menu.label}, ${label}`}
       groups={fieldMenuGroups(menu)}
-      style={styles.bounded}
+      style={[styles.bounded, styles.reaches]}
     >
-      {words}
+      <View style={styles.reach}>
+        <ChipWords mark={mark} label={label} opensMenu />
+      </View>
     </MenuButton>
   );
 }
