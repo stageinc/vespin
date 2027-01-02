@@ -9,7 +9,10 @@ import {
   AUTOMATION_TRIGGER,
 } from "@repo/features/automation-wire";
 import { CUSTOM_MCP_AUTH, CUSTOM_MCP_STATUS } from "@repo/features/custom-mcp-wire";
-import { DEVICE_AGENT_LINE_KIND } from "@repo/features/device-agent-wire";
+import {
+  DEVICE_AGENT_LINE_KIND,
+  DEVICE_AGENT_REQUEST_KIND,
+} from "@repo/features/device-agent-wire";
 import { GITHUB_TOKEN_STATUS } from "@repo/features/github-token-wire";
 import { INTEGRATION_ROW_STATUS } from "@repo/features/integration-row-wire";
 import { INTEGRATION_PROVIDER } from "@repo/features/integration-wire";
@@ -44,7 +47,7 @@ import { automation, automationRun } from "../schemas/automation.js";
 import { claudeSessionBlob, claudeSessionSegment } from "../schemas/claude-session-segment.js";
 import { customMcpServer } from "../schemas/custom-mcp-server.js";
 import { device } from "../schemas/device.js";
-import { deviceAgentLine, sandboxRequest } from "../schemas/device-agent.js";
+import { deviceAgentLine, deviceAgentRequest, sandboxRequest } from "../schemas/device-agent.js";
 import { githubPersonalToken } from "../schemas/github-personal-token.js";
 import { integrationConnection } from "../schemas/integration.js";
 import { pushDevice } from "../schemas/push-device.js";
@@ -278,7 +281,9 @@ const openClonedSecrets = Effect.gen(function* () {
     .insert(jwks)
     .values({ id: randomUUID(), publicKey: "public", privateKey: SEALED, createdAt: SEALED_AT });
 
-  yield* db.insert(oauthClient).values({ id: clientId, clientId, redirectUris: [] });
+  yield* db
+    .insert(oauthClient)
+    .values({ id: clientId, clientId, clientSecret: SEALED, redirectUris: [] });
   yield* db.insert(oauthConsent).values({ id: randomUUID(), ...grant });
   yield* db
     .insert(oauthRefreshToken)
@@ -399,6 +404,14 @@ const openClonedSecrets = Effect.gen(function* () {
     payload: {},
     sealedSecrets: SEALED,
   });
+  yield* db.insert(deviceAgentRequest).values({
+    id: randomUUID(),
+    agentId,
+    userId,
+    deviceId,
+    kind: DEVICE_AGENT_REQUEST_KIND.UPLOAD_FILE,
+    args: {},
+  });
   yield* db.insert(sandboxRequest).values({
     id: randomUUID(),
     userId,
@@ -416,7 +429,7 @@ const openClonedSecrets = Effect.gen(function* () {
     lastSeenAt: SEALED_AT,
   });
 
-  return { userId, organizationId, agentId, deviceId };
+  return { userId, organizationId, agentId, deviceId, clientId };
 });
 
 const CLEARED_TABLES = {
@@ -435,6 +448,7 @@ const CLEARED_TABLES = {
   slackConfigToken,
   slackManagerApp,
   deviceAgentLine,
+  deviceAgentRequest,
   sandboxRequest,
   pushDevice,
 };
@@ -608,7 +622,7 @@ it.layer(getTestDB())("the secrets a forked Preview database copied", (it) => {
   it.effect("are cleared, and the accounts, workspaces, and agents they belong to stay", () =>
     Effect.gen(function* () {
       const db = yield* Database;
-      const { userId, organizationId, agentId, deviceId } = yield* openClonedSecrets;
+      const { userId, organizationId, agentId, deviceId, clientId } = yield* openClonedSecrets;
 
       expect(yield* clearedTableCounts).toEqual(everyTableAt(1));
 
@@ -620,6 +634,9 @@ it.layer(getTestDB())("the secrets a forked Preview database copied", (it) => {
       expect(yield* db.select().from(account).where(eq(account.userId, userId))).toMatchObject([
         { accountId: "4242", accessToken: null, refreshToken: null, idToken: null },
       ]);
+      expect(
+        yield* db.select().from(oauthClient).where(eq(oauthClient.clientId, clientId)),
+      ).toMatchObject([{ clientSecret: null }]);
       expect(yield* db.select().from(slackInstallation)).toMatchObject([
         { organizationId, teamId: "T1", botSealedDataKey: null, botSealedToken: null },
       ]);
