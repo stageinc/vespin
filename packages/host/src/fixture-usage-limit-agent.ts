@@ -63,6 +63,8 @@ export function fixtureResetPlan(now: number): SubscriptionKeySummary {
   };
 }
 
+export const FIXTURE_WORK_PLAN_ID = "c1d8f3a6-5b2e-4f70-9a14-6e3b8d2c7f04";
+
 export function fixtureProviderAccounts(now: number): ProviderKeysAnswer {
   const kept = {
     position: 0,
@@ -133,7 +135,7 @@ export function fixtureProviderAccounts(now: number): ProviderKeysAnswer {
         kind: PROVIDER_KEY_KIND.CLAUDE_SETUP_TOKEN,
         position: 2,
         status: PROVIDER_KEY_STATUS.INVALID,
-        id: "c1d8f3a6-5b2e-4f70-9a14-6e3b8d2c7f04",
+        id: FIXTURE_WORK_PLAN_ID,
         label: "Work plan",
         hint: "…3b9e",
         forAgents: true,

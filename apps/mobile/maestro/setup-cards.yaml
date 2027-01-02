@@ -193,3 +193,36 @@ env:
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: setup-chat-mcp-sign-in
+- launchApp:
+    clearState: true
+    arguments:
+      fixture: inbox-asks
+      agent: d7d8fa7b-bc9e-4f5d-a708-4d5e6f708192
+      providerAccounts: "true"
+- extendedWaitUntil:
+    visible:
+      id: "composer-field"
+    timeout: 30000
+- runFlow:
+    file: subflows/scroll-in.yaml
+    env:
+      ELEMENT: ".*Work plan: Active.*"
+      DIRECTION: UP
+- assertVisible:
+    text: "Undo"
+    below: ".*Work plan: Active.*"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: setup-chat-plan-use
+- tapOn:
+    text: "Undo"
+    below: ".*Work plan: Active.*"
+- extendedWaitUntil:
+    notVisible:
+      text: "Undo"
+      below: ".*Work plan: Active.*"
+    timeout: 5000
+- assertVisible: ".*Work plan: Active.*"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: setup-chat-plan-use-undone

@@ -36,12 +36,13 @@ import {
 import { SETUP_RESULT, type SetupResult } from "@repo/features/tool-call-model";
 import { WORKSPACE_SETUP_KEY } from "@repo/features/workspace-setup-wire";
 import { SETTINGS_PAGE, SOUND_WHEN } from "@repo/settings";
-import { SETTINGS_SEARCH_ROW } from "@repo/settings/settings-anchors";
+import { PLAN_USE, SETTINGS_SEARCH_ROW } from "@repo/settings/settings-anchors";
 import { MESSAGE_ROLE, type WireRecord } from "@repo/wire";
 import { TOOL_PART_STATE } from "@repo/wire/ui-messages";
 import type { AppManagerChat, AppTranscript } from "./app-state.js";
 import { said } from "./fixture-notices-agent.js";
 import { FIXTURE_IDS } from "./fixture-stage.js";
+import { FIXTURE_WORK_PLAN_ID } from "./fixture-usage-limit-agent.js";
 
 const MINUTE = 60_000;
 
@@ -408,6 +409,13 @@ const RESULTS: readonly SetupResult[] = [
     key: "soundWhen",
     title: "Sounds",
     change: { from: SOUND_WHEN.OFF, to: SOUND_WHEN.ALWAYS },
+  },
+  {
+    kind: SETUP_RESULT.DONE,
+    key: SETTINGS_SEARCH_ROW.PLAN_USAGE,
+    title: "Work plan",
+    subject: FIXTURE_WORK_PLAN_ID,
+    change: { from: PLAN_USE.PAUSED, to: PLAN_USE.ACTIVE },
   },
   {
     kind: SETUP_RESULT.CANT,
