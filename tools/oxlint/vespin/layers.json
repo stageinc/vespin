@@ -1,9 +1,10 @@
 {
   "packages/wire": [],
   "packages/brand": [],
+  "packages/react-hooks": [],
   "packages/sync": ["@repo/wire"],
-  "packages/ui": ["@repo/brand"],
-  "packages/ui-native": ["@repo/brand"],
+  "packages/ui": ["@repo/brand", "@repo/react-hooks"],
+  "packages/ui-native": ["@repo/brand", "@repo/react-hooks"],
   "packages/agent-runner": ["@repo/wire"],
   "packages/sandbox": ["@repo/wire"],
   "packages/github": ["@repo/wire"],
