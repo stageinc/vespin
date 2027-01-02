@@ -1157,6 +1157,9 @@ const NETWORK_ISSUE = "⚠ There was a network issue connecting to the server, p
 const QUOTA_REFUSAL =
   "⚠ agent executor error: generating and executing: Error 429, Message: You exceeded your current quota, please check your plan and billing details., Status: RESOURCE_EXHAUSTED";
 
+const TOO_LARGE_REFUSAL =
+  "⚠ agent executor error: generating and executing: Error 413, Message: Request Entity Too Large\n\nFUNCTION_PAYLOAD_TOO_LARGE\n\nrequest-id\n, Status: 413 Request Entity Too Large, Details: []";
+
 it.effect.each([
   {
     name: "fails a turn whose only words are agy's own executor error, a Gemini quota refusal, naming it",
@@ -1177,6 +1180,21 @@ it.effect.each([
       failure: RUNNER_FAILURE.CRASHED,
       detail: NETWORK_ISSUE,
     },
+  },
+  {
+    name: "fails a turn whose only words are an agy error of several lines, naming all of it",
+    said: `\n${TOO_LARGE_REFUSAL}\n`,
+    end: {
+      type: RUNNER_EVENT.END,
+      reason: RUNNER_END.FAILED,
+      failure: RUNNER_FAILURE.CRASHED,
+      detail: TOO_LARGE_REFUSAL,
+    },
+  },
+  {
+    name: "ends a turn whose reply of several lines opens on a warning sign as answered",
+    said: "⚠ The migration drops a column.\n\nBack the table up first.",
+    end: { type: RUNNER_EVENT.END, reason: RUNNER_END.TURN_ENDED },
   },
   {
     name: "ends a turn whose reply only quotes such an error as answered",
