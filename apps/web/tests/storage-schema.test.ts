@@ -140,8 +140,6 @@ const DECLARED_TABLES = [
   "red_pull_request_notice",
   "queued_message",
   "runner_line",
-  "sandbox_firewall",
-  "sandbox_firewall_clone",
   "sandbox_namespace_record",
   "sandbox_owner",
   "sandbox_pool",
