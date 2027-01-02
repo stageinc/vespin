@@ -78,8 +78,7 @@ struct SmallAgents: View {
           SmallManagerLine(manager: manager, total: state.running, side: Self.markSide)
           let agents = Array((manager.agents ?? []).prefix(room))
           SmallAgentLines(
-            agents: agents, more: manager.unlisted ?? max(0, manager.working - agents.count),
-            side: Self.markSide)
+            agents: agents, more: manager.hidden(past: agents.count), side: Self.markSide)
         } else {
           let agents = Array(state.agents.prefix(room))
           SmallAgentLines(

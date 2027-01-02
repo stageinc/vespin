@@ -7,7 +7,6 @@ struct CallLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: CallActivityAttributes.self) { context in
       CallContentView(agentId: context.attributes.agentId, state: context.state)
-        .padding(14)
         .widgetURL(context.attributes.opens)
     } dynamicIsland: { context in
       let state = context.state
@@ -31,19 +30,51 @@ struct CallLiveActivity: Widget {
       .widgetURL(context.attributes.opens)
       .keylineTint(Color("Working"))
     }
+    .supplementalActivityFamilies([.small])
   }
 }
 
 struct CallContentView: View {
+  @Environment(\.activityFamily) private var family
   let agentId: String
   let state: CallActivityAttributes.ContentState
 
   var body: some View {
-    HStack(spacing: 12) {
-      CallTitle(state: state)
-      Spacer(minLength: 8)
-      CallPresses(agentId: agentId, state: state)
+    switch family {
+    case .small:
+      SmallCall(state: state)
+    default:
+      HStack(spacing: 12) {
+        CallTitle(state: state)
+        Spacer(minLength: 8)
+        CallPresses(agentId: agentId, state: state)
+      }
+      .padding(14)
     }
+  }
+}
+
+struct SmallCall: View {
+  let state: CallActivityAttributes.ContentState
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: SmallActivity.spacing) {
+      CallName(state: state)
+      HStack(spacing: SmallActivity.gap) {
+        CallStateLine(state: state)
+        Spacer(minLength: 0)
+        if state.speakerMuted {
+          Image("VolumeOff").accessibilityLabel("Speaker muted")
+        }
+        if state.microphoneMuted {
+          Image("MicOff").accessibilityLabel("Microphone muted")
+        }
+        CallElapsed(state: state).layoutPriority(1)
+      }
+      .font(.caption)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(SmallActivity.padding)
   }
 }
 
@@ -52,16 +83,32 @@ struct CallTitle: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
-      Label {
-        Text(state.agentName).font(.subheadline.weight(.semibold)).lineLimit(1)
-      } icon: {
-        Image("AudioLines").foregroundStyle(Color("Working"))
-      }
-      Text(state.line)
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
+      CallName(state: state)
+      CallStateLine(state: state)
     }
+  }
+}
+
+struct CallName: View {
+  let state: CallActivityAttributes.ContentState
+
+  var body: some View {
+    Label {
+      Text(state.agentName).font(.subheadline.weight(.semibold)).lineLimit(1)
+    } icon: {
+      Image("AudioLines").foregroundStyle(Color("Working"))
+    }
+  }
+}
+
+struct CallStateLine: View {
+  let state: CallActivityAttributes.ContentState
+
+  var body: some View {
+    Text(state.line)
+      .font(.caption)
+      .foregroundStyle(.secondary)
+      .lineLimit(1)
   }
 }
 
@@ -147,6 +194,9 @@ extension CallActivityAttributes.ContentState {
   fileprivate static let muted = Self(
     agentName: "Fix the token refresh", stage: "live", startedAt: Date.now.addingTimeInterval(-312).timeIntervalSince1970 * 1000,
     line: "Muted", microphoneMuted: true, speakerMuted: false)
+  fileprivate static let bothMuted = Self(
+    agentName: "Fix the token refresh", stage: "live", startedAt: Date.now.addingTimeInterval(-312).timeIntervalSince1970 * 1000,
+    line: "Muted", microphoneMuted: true, speakerMuted: true)
 }
 
 #Preview("Call · Lock Screen", as: .content, using: CallActivityAttributes.preview) {
@@ -154,6 +204,7 @@ extension CallActivityAttributes.ContentState {
 } contentStates: {
   CallActivityAttributes.ContentState.working
   CallActivityAttributes.ContentState.muted
+  CallActivityAttributes.ContentState.bothMuted
   CallActivityAttributes.ContentState.connecting
 }
 
