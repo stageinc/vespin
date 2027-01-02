@@ -46,6 +46,7 @@
   --ui-color-merged-tint: color-mix(in srgb, var(--ui-color-merged) 14%, transparent);
   --ui-color-danger-tint: color-mix(in srgb, var(--ui-color-danger-text) 14%, transparent);
 
+  --ui-color-meter-track: var(--geist-gray-alpha-500);
   --ui-color-switch-track: light-dark(rgba(0, 0, 0, 0.14), rgba(255, 255, 255, 0.09));
   --ui-color-switch-thumb: light-dark(#fff, rgba(255, 255, 255, 0.95));
   --ui-color-thumb: light-dark(#fff, rgba(255, 255, 255, 0.13));
@@ -109,6 +110,7 @@
   --ui-color-merged-tint: color-mix(in srgb, var(--ui-color-merged) 14%, transparent);
   --ui-color-danger-tint: color-mix(in srgb, var(--ui-color-danger-text) 14%, transparent);
 
+  --ui-color-meter-track: var(--geist-gray-alpha-500);
   --ui-color-switch-track: rgba(0, 0, 0, 0.14);
   --ui-color-switch-thumb: #fff;
   --ui-color-thumb: oklch(1 0 0);
@@ -168,6 +170,7 @@
   --ui-color-merged-tint: color-mix(in srgb, var(--ui-color-merged) 14%, transparent);
   --ui-color-danger-tint: color-mix(in srgb, var(--ui-color-danger-text) 14%, transparent);
 
+  --ui-color-meter-track: var(--geist-gray-alpha-500);
   --ui-color-switch-track: rgba(255, 255, 255, 0.09);
   --ui-color-switch-thumb: rgba(255, 255, 255, 0.95);
   --ui-color-thumb: rgba(255, 255, 255, 0.13);
