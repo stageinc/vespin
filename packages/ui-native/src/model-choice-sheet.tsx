@@ -232,6 +232,7 @@ function HarnessModels({
       options={models.map((option) => ({
         id: option.id,
         label: option.label,
+        attention: option.attention,
         mark: <HarnessMark provider={option.provider} size={size} />,
         disabled: option.disabled,
       }))}

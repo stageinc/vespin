@@ -15,6 +15,11 @@ import {
   effortDescription,
   effortLabel,
 } from "@repo/features/model-effort";
+import {
+  modelFallbackNote,
+  modelFallbackWords,
+  withSavedModel,
+} from "@repo/features/model-fallback";
 import { modelLabel, providerOf } from "@repo/features/model-label";
 import { pickedModelId, readModelChoice, speedRead } from "@repo/features/model-search";
 import { type CatalogModel, MODEL_PROVIDERS, type ModelChoice } from "@repo/features/models-wire";
@@ -44,11 +49,19 @@ import { type AgentPaying, useAgentPaying } from "./use-agent-usage.js";
 
 const NO_MODELS: readonly CatalogModel[] = [];
 
+interface RunningModel {
+  readonly id: string;
+  readonly label: string;
+  readonly why: string;
+  readonly note: string;
+}
+
 export interface AgentModelPick {
   readonly loading: boolean;
   readonly models: readonly ModelOption[];
   readonly efforts: readonly PickOption[];
   readonly model: string | undefined;
+  readonly fallback: RunningModel | undefined;
   readonly effort: string | undefined;
   readonly note: string | undefined;
   readonly pickModel: (model: string) => void;
@@ -148,14 +161,34 @@ export function useAgentModelPick(
 
   const model = agent === undefined ? undefined : readModelChoice(catalog, agent.model).base;
 
-  const models = useMemo(
-    () =>
-      withRunning(
-        modelOptions(connectedModels(offered, model), model),
-        runningOption(model, catalog),
-      ),
-    [offered, model, catalog],
-  );
+  const fell = agent?.modelFallback;
+
+  const active = fell === undefined ? undefined : readModelChoice(catalog, fell.activeModel).base;
+
+  const reason = fell?.reason;
+
+  const fallback = useMemo((): RunningModel | undefined => {
+    if (active === undefined || reason === undefined || model === undefined) return undefined;
+    const label = modelLabel(active, catalog);
+
+    return {
+      id: active,
+      label,
+      why: modelFallbackWords(reason, { chosen: modelLabel(model, catalog), active: label }),
+      note: modelFallbackNote(reason, label, own),
+    };
+  }, [active, reason, model, catalog, own]);
+
+  const models = useMemo(() => {
+    const listed = modelOptions(connectedModels(offered, model), model);
+    const saved = runningOption(model, catalog);
+
+    if (fallback === undefined) return withRunning(listed, saved);
+
+    return withRunning(withSavedModel(listed, saved), runningOption(active, catalog)).map(
+      (option) => (option.id === model ? { ...option, attention: fallback.note } : option),
+    );
+  }, [offered, model, active, fallback, catalog]);
 
   const choose = (choice: ModelChoice) => {
     writes.current += 1;
@@ -200,6 +233,7 @@ export function useAgentModelPick(
           },
     ),
     model,
+    fallback,
     effort: agent?.effort,
     note,
     pickModel: (picked) => {
