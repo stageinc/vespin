@@ -6,16 +6,15 @@ import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { appStateStore } from "../app-state-slices.js";
 import type { ActPortClient } from "../contract/index.js";
+import type { ListedIds } from "../listed-ids.js";
+import { listedRows } from "../listed-rows.js";
 import { type ReadWindow, WINDOW_READ } from "../read-window.js";
-import { taskListFollowing } from "../task-list-following.js";
-import { AGENT_WINDOW, TASK_WINDOW } from "../task-list-windows.js";
+import { AGENT_GROUP, AGENT_WINDOW, TASK_GROUP, TASK_WINDOW } from "../task-list-windows.js";
 import {
-  AGENT_GROUP,
   type EntityReadPort,
   EntityReadProvider,
-  entityReadsInMemory,
+  entityReadsOver,
   HostDataProvider,
-  TASK_GROUP,
   useEntityReads,
 } from "./index.js";
 
@@ -67,15 +66,31 @@ afterEach(() => {
   page = undefined;
 });
 
-function laid() {
-  const following = taskListFollowing();
-  following.write(1, { tasks: TASKS, taskAgents: AGENTS });
+const EVERY_ID: ListedIds = {
+  tasks: () => ["never drawn", ...TASKS.map(({ id }) => id)],
+  agents: () => [...AGENTS.map(({ id }) => id), "first"],
+};
 
-  return { following, reads: entityReadsInMemory(following.collections) };
+const SOURCES: readonly { source: string; named: Partial<ListedIds> }[] = [
+  { source: "ids the tables name", named: EVERY_ID },
+  { source: "a scan, where no table answers", named: {} },
+];
+
+function laid(named: Partial<ListedIds>) {
+  const tasks = listedRows<TaskSummary>();
+  const agents = listedRows<ListedAgent>();
+  tasks.take(TASKS);
+  agents.take(AGENTS);
+
+  return {
+    tasks,
+    agents,
+    reads: entityReadsOver({ tasks: tasks.rows, agents: agents.rows }, named),
+  };
 }
 
 function drawnBy<Read>(
-  { following, reads }: ReturnType<typeof laid>,
+  { reads }: ReturnType<typeof laid>,
   useRead: (port: EntityReadPort) => Read,
 ): () => Read {
   const drawn: Read[] = [];
@@ -92,7 +107,6 @@ function drawnBy<Read>(
     acts: {} as ActPortClient,
     follows: () => () => undefined,
     appState: appStateStore((tell) => tell()),
-    taskList: following.collections,
   };
 
   act(() => {
@@ -119,42 +133,47 @@ const idsOf = (read: ReadWindow<{ readonly id: string }>) =>
 
 const IN_W1 = { workspaceId: "w1" };
 
-it("answers every window of tasks newest first, and of agents oldest first", () => {
-  const drawn = drawnBy(laid(), ({ tasks, agents }) => ({
-    unasked: idsOf(tasks.useWindow(undefined)),
-    open: idsOf(tasks.useWindow({ kind: TASK_WINDOW.OPEN, ...IN_W1 })),
-    ids: idsOf(tasks.useWindow({ kind: TASK_WINDOW.IDS, ids: ["open", "elsewhere", "gone"] })),
-    numbers: idsOf(tasks.useWindow({ kind: TASK_WINDOW.NUMBERS, numbers: [7] })),
-    person: idsOf(tasks.useWindow({ kind: TASK_WINDOW.PERSON, userId: "dana", ...IN_W1 })),
-    about: idsOf(tasks.useWindow({ kind: TASK_WINDOW.ABOUT_AGENT, agentId: "manager", ...IN_W1 })),
-    recent: idsOf(tasks.useWindow({ kind: TASK_WINDOW.RECENT, since: 4 })),
-    workspace: idsOf(tasks.useWindow({ kind: TASK_WINDOW.WORKSPACE, ...IN_W1 })),
-    agentIds: idsOf(agents.useWindow({ kind: AGENT_WINDOW.IDS, ids: ["second", "first"] })),
-    worksFor: idsOf(
-      agents.useWindow({ kind: AGENT_WINDOW.WORKING_FOR_MEMBER, userId: "dana", ...IN_W1 }),
-    ),
-    unarchived: idsOf(
-      agents.useWindow({ kind: AGENT_WINDOW.WORKSPACE, archived: false, ...IN_W1 }),
-    ),
-  }));
+it.each(SOURCES)(
+  "answers every window of tasks newest first, and of agents oldest first, by $source",
+  ({ named }) => {
+    const drawn = drawnBy(laid(named), ({ tasks, agents }) => ({
+      unasked: idsOf(tasks.useWindow(undefined)),
+      open: idsOf(tasks.useWindow({ kind: TASK_WINDOW.OPEN, ...IN_W1 })),
+      ids: idsOf(tasks.useWindow({ kind: TASK_WINDOW.IDS, ids: ["open", "elsewhere", "gone"] })),
+      numbers: idsOf(tasks.useWindow({ kind: TASK_WINDOW.NUMBERS, numbers: [7] })),
+      person: idsOf(tasks.useWindow({ kind: TASK_WINDOW.PERSON, userId: "dana", ...IN_W1 })),
+      about: idsOf(
+        tasks.useWindow({ kind: TASK_WINDOW.ABOUT_AGENT, agentId: "manager", ...IN_W1 }),
+      ),
+      recent: idsOf(tasks.useWindow({ kind: TASK_WINDOW.RECENT, since: 4 })),
+      workspace: idsOf(tasks.useWindow({ kind: TASK_WINDOW.WORKSPACE, ...IN_W1 })),
+      agentIds: idsOf(agents.useWindow({ kind: AGENT_WINDOW.IDS, ids: ["second", "first"] })),
+      worksFor: idsOf(
+        agents.useWindow({ kind: AGENT_WINDOW.WORKING_FOR_MEMBER, userId: "dana", ...IN_W1 }),
+      ),
+      unarchived: idsOf(
+        agents.useWindow({ kind: AGENT_WINDOW.WORKSPACE, archived: false, ...IN_W1 }),
+      ),
+    }));
 
-  expect(drawn()).toEqual({
-    unasked: WINDOW_READ.READING,
-    open: ["pinned", "open"],
-    ids: ["elsewhere", "open"],
-    numbers: ["open"],
-    person: ["child-old"],
-    about: ["pinned"],
-    recent: ["elsewhere", "pinned", "open"],
-    workspace: ["pinned", "child-new", "child-old", "open"],
-    agentIds: ["first", "second"],
-    worksFor: ["second"],
-    unarchived: ["first", "second", "manager"],
-  });
-});
+    expect(drawn()).toEqual({
+      unasked: WINDOW_READ.READING,
+      open: ["pinned", "open"],
+      ids: ["elsewhere", "open"],
+      numbers: ["open"],
+      person: ["child-old"],
+      about: ["pinned"],
+      recent: ["elsewhere", "pinned", "open"],
+      workspace: ["pinned", "child-new", "child-old", "open"],
+      agentIds: ["first", "second"],
+      worksFor: ["second"],
+      unarchived: ["first", "second", "manager"],
+    });
+  },
+);
 
-it("answers every group, and rows by id", () => {
-  const drawn = drawnBy(laid(), ({ tasks, agents }) => ({
+it.each(SOURCES)("answers every group, and rows by id, by $source", ({ named }) => {
+  const drawn = drawnBy(laid(named), ({ tasks, agents }) => ({
     parent: idsOf(tasks.useGroups(TASK_GROUP.PARENT, ["open"])),
     workspace: idsOf(tasks.useGroups(TASK_GROUP.WORKSPACE, ["w2"])),
     asked: idsOf(tasks.useGroups(TASK_GROUP.MANAGER_ASKED, ["manager"])),
@@ -182,7 +201,7 @@ it("answers every group, and rows by id", () => {
 });
 
 it("moves its windows, groups, rows and count with the list, and tells its listeners", () => {
-  const list = laid();
+  const list = laid(EVERY_ID);
   const { tasks } = list.reads;
   const count = tasks.openCount("w1");
   const heard = vi.fn<() => void>();
@@ -197,12 +216,7 @@ it("moves its windows, groups, rows and count with the list, and tells its liste
 
   expect(count.read()).toBe(1);
 
-  act(() =>
-    list.following.write(2, {
-      tasks: [task("open", 1), task("child-new", 3, { parentTaskId: "open" })],
-      taskAgents: AGENTS,
-    }),
-  );
+  act(() => list.tasks.take([task("open", 1), task("child-new", 3, { parentTaskId: "open" })]));
 
   expect(drawn()).toEqual({ open: [], children: ["child-new"], row: TASK_STATUS.DONE });
   expect([count.read(), tasks.row("pinned"), tasks.holdsAny()]).toEqual([0, undefined, true]);
@@ -215,6 +229,34 @@ it("moves its windows, groups, rows and count with the list, and tells its liste
   expect([heard.mock.calls.length, counted.mock.calls.length]).toEqual([1, 1]);
 
   for (const stop of stops) stop();
+});
+
+it("names a window's rows again once more rows move than it places one by one", () => {
+  const list = laid(EVERY_ID);
+  const many = Array.from({ length: 150 }, (_, at) => task(`many-${at}`, 10 + at));
+
+  const named = vi.fn<ListedIds["tasks"]>(() => [
+    ...(EVERY_ID.tasks({ group: TASK_GROUP.PARENT, among: [] }) ?? []),
+    ...many.map(({ id }) => id),
+  ]);
+
+  const reads = entityReadsOver(
+    { tasks: list.tasks.rows, agents: list.agents.rows },
+    { tasks: named },
+  );
+
+  const drawn = drawnBy(
+    { ...list, reads },
+    ({ tasks }) => idsOf(tasks.useWindow({ kind: TASK_WINDOW.WORKSPACE, ...IN_W1 })).length,
+  );
+
+  expect([drawn(), named.mock.calls.length]).toEqual([4, 1]);
+
+  act(() => list.tasks.take([...TASKS, task("one", 9)]));
+  expect([drawn(), named.mock.calls.length]).toEqual([5, 1]);
+
+  act(() => list.tasks.take([...TASKS, ...many]));
+  expect([drawn(), named.mock.calls.length]).toEqual([154, 2]);
 });
 
 it("refuses a read outside its provider", () => {

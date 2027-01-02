@@ -1,47 +1,34 @@
 import type { ListedAgent } from "@repo/features/agent-wire";
 import type { TaskSummary } from "@repo/features/task-wire";
-import type { Collection } from "@tanstack/db";
-import { createContext, useContext } from "react";
+import { createContext, useContext, useMemo, useState, useSyncExternalStore } from "react";
+import type { GroupAsked, ListedIds, NamedIds } from "../listed-ids.js";
+import { type ListedRows, type RowsWindow, rowsWindow } from "../listed-rows.js";
 import { type OpenTaskCount, openTaskCount } from "../open-task-count.js";
-import type { ReadWindow } from "../read-window.js";
-import type { TaskListCollections } from "../task-list-following.js";
+import { type ReadWindow, WINDOW_READ } from "../read-window.js";
 import { type AskedRows, askedRows, type RowGroupOf } from "../task-list-row-readers.js";
 import {
+  AGENT_GROUP,
+  AGENT_WINDOW,
+  type AgentGroup,
   type AgentWindow,
-  agentWindowWhere,
-  byCodeUnit,
+  agentWindowHolds,
   managerAskedForAgent,
   managerAskedForTask,
   newestTaskFirst,
+  oldestAgentFirst,
   parentOfTask,
   starterOfAgent,
+  TASK_GROUP,
+  TASK_WINDOW,
+  type TaskGroup,
   type TaskWindow,
   taskOfAgent,
-  taskWindowWhere,
+  taskWindowHolds,
   workspaceOfAgent,
   workspaceOfManager,
   workspaceOfTask,
 } from "../task-list-windows.js";
-import { useTaskListGroupsRead, useTaskListRow, useTaskListRowsOf } from "./task-list.js";
-import { useWindow } from "./use-window.js";
-
-export const TASK_GROUP = {
-  PARENT: "parent",
-  WORKSPACE: "workspace",
-  MANAGER_ASKED: "manager-asked",
-} as const;
-
-type TaskGroup = (typeof TASK_GROUP)[keyof typeof TASK_GROUP];
-
-export const AGENT_GROUP = {
-  TASK: "task",
-  WORKSPACE: "workspace",
-  WORKSPACE_MANAGERS: "workspace-managers",
-  STARTER: "starter",
-  MANAGER_ASKED: "manager-asked",
-} as const;
-
-export type AgentGroup = (typeof AGENT_GROUP)[keyof typeof AGENT_GROUP];
+import { useSameKeys, useTaskListRow, useTaskListRowsOf } from "./task-list.js";
 
 export interface EntityChange<Row> {
   readonly type: "insert" | "update" | "delete";
@@ -68,6 +55,11 @@ export interface EntityReadPort {
   readonly agents: EntityReads<ListedAgent, AgentWindow, AgentGroup>;
 }
 
+export interface EntityRows {
+  readonly tasks: ListedRows<TaskSummary>;
+  readonly agents: ListedRows<ListedAgent>;
+}
+
 const TASK_GROUP_OF: Readonly<Record<TaskGroup, RowGroupOf<TaskSummary>>> = {
   [TASK_GROUP.PARENT]: parentOfTask,
   [TASK_GROUP.WORKSPACE]: workspaceOfTask,
@@ -82,63 +74,120 @@ const AGENT_GROUP_OF: Readonly<Record<AgentGroup, RowGroupOf<ListedAgent>>> = {
   [AGENT_GROUP.MANAGER_ASKED]: managerAskedForAgent,
 };
 
-function oldestAgentFirst(one: ListedAgent, other: ListedAgent): number {
-  return one.createdAt - other.createdAt || byCodeUnit(one.id, other.id);
+const READING: ReadWindow<never> = { status: WINDOW_READ.READING };
+
+const NO_ROWS: readonly never[] = [];
+
+const NONE: RowsWindow<never> = { read: () => NO_ROWS, listen: () => () => undefined };
+
+interface WindowKind<Row extends object, Window, Group> {
+  readonly rows: ListedRows<Row>;
+  readonly named: NamedIds<Window | GroupAsked<Group>>;
+  readonly namedOutright: (window: Window) => readonly string[] | undefined;
+  readonly windowHolds: (window: Window) => (row: Row) => boolean;
+  readonly groupOf: (group: Group) => RowGroupOf<Row>;
+  readonly order: (one: Row, other: Row) => number;
 }
 
-function rowReads<Row extends object>(collection: Collection<Row, string>) {
-  return {
-    row: (id: string) => collection.get(id),
-    holdsAny: () => collection.size > 0,
-    listen: (heard: () => void) => {
-      const subscription = collection.subscribeChanges(heard, { includeInitialState: false });
+function useSameWindow<Window>(asked: Window): Window {
+  const [held, hold] = useState(asked);
+  const same = held === asked || JSON.stringify(held) === JSON.stringify(asked);
+
+  if (!same) hold(asked);
+
+  return same ? held : asked;
+}
+
+function useRowsRead<Row>(window: RowsWindow<Row> | undefined): ReadWindow<Row> {
+  const { listen, read } = window ?? NONE;
+  const rows = useSyncExternalStore(listen, read, read);
+
+  return useMemo(
+    () => (window === undefined ? READING : { status: WINDOW_READ.ROWS, rows, settled: true }),
+    [window, rows],
+  );
+}
+
+function entityReads<
+  Row extends { readonly id: string },
+  Window extends object,
+  Group extends string,
+>(kind: WindowKind<Row, Window, Group>) {
+  const { rows, named, namedOutright, windowHolds, groupOf, order } = kind;
+
+  const windowOf = (window: Window): RowsWindow<Row> =>
+    rowsWindow(rows, {
+      named: () => namedOutright(window) ?? named(window),
+      holds: windowHolds(window),
+      order,
+    });
+
+  const groupsOf = (group: Group, among: readonly string[]): RowsWindow<Row> => {
+    const asked = new Set<string | null | undefined>(among);
+    const of = groupOf(group);
+
+    return rowsWindow(rows, {
+      named: () => (among.length === 0 ? among : named({ group, among })),
+      holds: (row) => asked.has(of(row)),
+      order,
+    });
+  };
+
+  const reads: EntityReads<Row, Window, Group> = {
+    row: rows.get,
+    holdsAny: () => rows.size > 0,
+    listen: (heard) => {
+      const subscription = rows.subscribeChanges(heard, { includeInitialState: false });
 
       return () => subscription.unsubscribe();
     },
-    asked: (moved: (change: EntityChange<Row>) => boolean) => askedRows(collection, moved),
-    useRow: (id: string | undefined) => useTaskListRow(collection, id),
-    useRowsOf: (ids: readonly string[]) => useTaskListRowsOf(collection, ids),
+    asked: (moved) => askedRows(rows, moved),
+    useRow: (id) => useTaskListRow(rows, id),
+    useRowsOf: (ids) => useTaskListRowsOf(rows, ids),
+    useWindow: (window) => {
+      const asked = useSameWindow(window);
+
+      return useRowsRead(
+        useMemo(() => (asked === undefined ? undefined : windowOf(asked)), [asked]),
+      );
+    },
+    useGroups: (group, ids) => {
+      const among = useSameKeys(ids);
+
+      return useRowsRead(useMemo(() => groupsOf(group, among), [group, among]));
+    },
   };
+
+  return { reads, windowOf };
 }
 
-export function entityReadsInMemory({
-  tasks,
-  agents,
-}: Pick<TaskListCollections, "tasks" | "agents">): EntityReadPort {
+export function entityReadsOver(rows: EntityRows, named: Partial<ListedIds> = {}): EntityReadPort {
+  const tasks = entityReads<TaskSummary, TaskWindow, TaskGroup>({
+    rows: rows.tasks,
+    named: (asked) => named.tasks?.(asked),
+    namedOutright: (window) => (window.kind === TASK_WINDOW.IDS ? window.ids : undefined),
+    windowHolds: taskWindowHolds,
+    groupOf: (group) => TASK_GROUP_OF[group],
+    order: newestTaskFirst,
+  });
+
+  const agents = entityReads<ListedAgent, AgentWindow, AgentGroup>({
+    rows: rows.agents,
+    named: (asked) => named.agents?.(asked),
+    namedOutright: (window) => (window.kind === AGENT_WINDOW.IDS ? window.ids : undefined),
+    windowHolds: agentWindowHolds,
+    groupOf: (group) => AGENT_GROUP_OF[group],
+    order: oldestAgentFirst,
+  });
+
   return {
     tasks: {
-      ...rowReads(tasks),
-      useWindow: (window) =>
-        useWindow((q) =>
-          window === undefined
-            ? undefined
-            : q
-                .from({ task: tasks })
-                .where(({ task }) => taskWindowWhere(task, window))
-                .orderBy(({ task }) => task.createdAt, "desc")
-                .orderBy(({ task }) => task.id, { direction: "desc", stringSort: "lexical" }),
-        ),
-      useGroups: (group, ids) =>
-        useTaskListGroupsRead(tasks, TASK_GROUP_OF[group], ids, newestTaskFirst),
+      ...tasks.reads,
       inWorkspace: (workspaceId) =>
-        [...tasks.values()].filter((task) => task.workspaceId === workspaceId),
-      openCount: (workspaceId) => openTaskCount(tasks, workspaceId),
+        tasks.windowOf({ kind: TASK_WINDOW.WORKSPACE, workspaceId }).read(),
+      openCount: (workspaceId) => openTaskCount(rows.tasks, workspaceId),
     },
-    agents: {
-      ...rowReads(agents),
-      useWindow: (window) =>
-        useWindow((q) =>
-          window === undefined
-            ? undefined
-            : q
-                .from({ agent: agents })
-                .where(({ agent }) => agentWindowWhere(agent, window))
-                .orderBy(({ agent }) => agent.createdAt)
-                .orderBy(({ agent }) => agent.id, { stringSort: "lexical" }),
-        ),
-      useGroups: (group, ids) =>
-        useTaskListGroupsRead(agents, AGENT_GROUP_OF[group], ids, oldestAgentFirst),
-    },
+    agents: agents.reads,
   };
 }
 

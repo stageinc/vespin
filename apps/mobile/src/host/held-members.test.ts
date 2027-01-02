@@ -3,7 +3,6 @@ import type { AppStateSnapshot } from "@repo/host/app-state";
 import { appStateStore } from "@repo/host/app-state-slices";
 import type { ActPortClient } from "@repo/host/contract";
 import { HostDataProvider, type HostFollow } from "@repo/host/react";
-import { taskListFollowing } from "@repo/host/task-list-following";
 import { QueryClient } from "@tanstack/react-query";
 import { act, createElement } from "react";
 import { create } from "react-test-renderer";
@@ -53,7 +52,6 @@ it("follows a workspace's members itself, and tries a failed read again", async 
     acts: acts as ActPortClient,
     follows,
     appState,
-    taskList: taskListFollowing().collections,
   };
 
   const page = await act(async () =>

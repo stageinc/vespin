@@ -19,6 +19,7 @@ import {
 import { Array as Arr, Effect, Schema } from "effect";
 import type { SyncedTables } from "./account-sqlite.js";
 import { type StoredRow, storedRow, subsetRows, windowRead } from "./kept-reads.js";
+import { listedIdsNow } from "./listed-ids.js";
 import { type SqliteRowStore, sqliteQueryEngine, sqliteRowStore } from "./sqlite-row-store.js";
 import {
   CHAT_KINDS,
@@ -229,6 +230,7 @@ export function keptInTables(tables: SyncedTables, readNow: KeptReadNow): KeptIn
       movedWithRows: (listener) =>
         bus.subscribe([{ kind: INBOX_WORDS, scopeId: INBOX_SEARCH_SCOPE_ID }], listener),
     },
+    listedIds: listedIdsNow(readNow),
     inboxThreads: (after, limit) =>
       Effect.runPromise(
         engine.viewport({

@@ -121,6 +121,7 @@ export interface SyncedCollection<Row extends object, Key extends string> {
   readonly mark: (name: string) => CollectionMark | undefined;
   readonly row: (key: Key) => Row | undefined;
   readonly accepted: () => Effect.Effect<void>;
+  readonly unlanded: () => Iterable<Key>;
   readonly adopt: (rows: readonly Row[]) => readonly Key[];
   readonly deleted: (key: Key) => boolean;
   readonly over: (stored: readonly Row[], matches: (row: Row) => boolean) => ReadonlyMap<Key, Row>;
@@ -139,6 +140,7 @@ export function syncedCollection<Row extends object, Key extends string>(
     const handedSync = yield* Deferred.make<void>();
     let durable: Promise<unknown> = Promise.resolve();
     let unaccepted = 0;
+    const landing = new Map<Key, Promise<void>>();
 
     const config: RowCollectionConfig<Row, Key> = {
       getKey,
@@ -202,8 +204,23 @@ export function syncedCollection<Row extends object, Key extends string>(
 
       const accepted = keep === undefined ? true : whenSyncAccepted(receipt);
 
+      const keys = changes.map((change) =>
+        change.type === "delete" ? change.key : getKey(change.value),
+      );
+
+      for (const key of keys) landing.delete(key);
+
       if (accepted !== true) {
         unaccepted += 1;
+
+        for (const key of keys) landing.set(key, accepted);
+
+        accepted.then(
+          () => {
+            for (const key of keys) if (landing.get(key) === accepted) landing.delete(key);
+          },
+          () => undefined,
+        );
 
         const settled = accepted.finally(() => {
           unaccepted -= 1;
@@ -217,9 +234,7 @@ export function syncedCollection<Row extends object, Key extends string>(
         else gone.delete(getKey(change.value));
       }
 
-      return changes.map((change) =>
-        change.type === "delete" ? change.key : getKey(change.value),
-      );
+      return keys;
     };
 
     const persistedRead = (): PersistedRead<Row, Key> | undefined => {
@@ -325,6 +340,7 @@ export function syncedCollection<Row extends object, Key extends string>(
 
         return Effect.promise(() => written);
       },
+      unlanded: () => landing.keys(),
       adopt: (rows) =>
         rows.flatMap((row) => {
           const key = getKey(row);

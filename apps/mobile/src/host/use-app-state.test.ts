@@ -50,7 +50,7 @@ it("holds the store's document and task list at once, follows both as they move,
 
   stageFixture(state, {});
   const following = followAppStateInto(observed(state), new QueryClient());
-  const { tasks } = following.taskList;
+  const { tasks } = following.entities;
   expect(appState.now()).toEqual({ ...state.snapshot(), window: { fullScreen: false } });
   await vi.waitFor(() => expect(tasks.size).toBe(state.taskList().tasks.length));
   expect(tasks.size).toBeGreaterThan(0);

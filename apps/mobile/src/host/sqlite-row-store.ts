@@ -698,6 +698,15 @@ function armsOf<Kind extends ViewportKind>({ kind, where }: ViewportScope<Kind>)
   }));
 }
 
+export function viewportIds<Kind extends ViewportKind>(scope: ViewportScope<Kind>): Condition {
+  const arms = armsOf(scope);
+
+  return {
+    sql: arms.map(({ sql }) => `SELECT id ${sql}`).join(" UNION ALL "),
+    params: arms.flatMap(({ params }) => params),
+  };
+}
+
 function viewportRead<Kind extends ViewportKind>({
   kind,
   where,

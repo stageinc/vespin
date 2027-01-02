@@ -1,7 +1,7 @@
-import { AGENT_KIND, type ListedAgent } from "@repo/features/agent-wire";
+import { AGENT_KIND, agentWorksForPerson, type ListedAgent } from "@repo/features/agent-wire";
 import { pullRequestAddressOf } from "@repo/features/link-grammar";
-import { type ListedPullRequest, TASK_SETTLED, type TaskSummary } from "@repo/features/task-wire";
-import { and, eq, gte, type IR, inArray, isUndefined, not, or, type Ref } from "@tanstack/db";
+import { isTaskSettled, type ListedPullRequest, type TaskSummary } from "@repo/features/task-wire";
+import { and, eq, type IR, inArray, isUndefined, or, type Ref } from "@tanstack/db";
 
 export const TASK_WINDOW = {
   OPEN: "open",
@@ -49,7 +49,23 @@ export type AgentWindow =
       readonly archived: boolean;
     };
 
-const EVERY_ROW: IR.BasicExpression<boolean> = eq(true, true);
+export const TASK_GROUP = {
+  PARENT: "parent",
+  WORKSPACE: "workspace",
+  MANAGER_ASKED: "manager-asked",
+} as const;
+
+export type TaskGroup = (typeof TASK_GROUP)[keyof typeof TASK_GROUP];
+
+export const AGENT_GROUP = {
+  TASK: "task",
+  WORKSPACE: "workspace",
+  WORKSPACE_MANAGERS: "workspace-managers",
+  STARTER: "starter",
+  MANAGER_ASKED: "manager-asked",
+} as const;
+
+export type AgentGroup = (typeof AGENT_GROUP)[keyof typeof AGENT_GROUP];
 
 export function parentOfTask(task: TaskSummary): string | undefined {
   return task.parentTaskId;
@@ -67,6 +83,10 @@ export function byCodeUnit(one: string, other: string): number {
 
 export function newestTaskFirst(one: TaskSummary, other: TaskSummary): number {
   return other.createdAt - one.createdAt || byCodeUnit(other.id, one.id);
+}
+
+export function oldestAgentFirst(one: ListedAgent, other: ListedAgent): number {
+  return one.createdAt - other.createdAt || byCodeUnit(one.id, other.id);
 }
 
 export function taskOfAgent(agent: ListedAgent): string | null {
@@ -109,49 +129,46 @@ export function placeOfPullRequest(listed: ListedPullRequest): string | undefine
   return address === undefined ? undefined : pullRequestPlace(address.repository, address.number);
 }
 
-function inWorkspace(
-  workspaceId: string | undefined,
-  of: (workspaceId: string) => IR.BasicExpression<boolean>,
-): IR.BasicExpression<boolean> {
-  return workspaceId === undefined ? EVERY_ROW : of(workspaceId);
+interface Placed {
+  readonly workspaceId: string;
 }
 
-function taskOpen(task: Ref<TaskSummary>): IR.BasicExpression<boolean> {
-  return or(isUndefined(task.status), not(inArray(task.status, [...TASK_SETTLED])));
+function within(workspaceId: string | undefined, row: Placed): boolean {
+  return workspaceId === undefined || row.workspaceId === workspaceId;
 }
 
-export function taskWindowWhere(
-  task: Ref<TaskSummary>,
-  window: TaskWindow,
-): IR.BasicExpression<boolean> {
+export function taskWindowHolds(window: TaskWindow): (task: TaskSummary) => boolean {
   switch (window.kind) {
     case TASK_WINDOW.OPEN:
-      return and(
-        inWorkspace(window.workspaceId, (id) => eq(task.workspaceId, id)),
-        or(taskOpen(task), not(isUndefined(task.pinnedAt))),
-      );
-    case TASK_WINDOW.IDS:
-      return inArray(task.id, [...window.ids]);
-    case TASK_WINDOW.NUMBERS:
-      return inArray(task.number, [...window.numbers]);
+      return (task) =>
+        within(window.workspaceId, task) &&
+        (!isTaskSettled(task.status) || task.pinnedAt !== undefined);
+    case TASK_WINDOW.IDS: {
+      const ids = new Set(window.ids);
+
+      return (task) => ids.has(task.id);
+    }
+
+    case TASK_WINDOW.NUMBERS: {
+      const numbers = new Set(window.numbers);
+
+      return (task) => task.number !== undefined && numbers.has(task.number);
+    }
+
     case TASK_WINDOW.PERSON:
-      return and(
-        inWorkspace(window.workspaceId, (id) => eq(task.workspaceId, id)),
-        or(
-          eq(task.assignee?.userId, window.userId),
-          eq(task.createdBy?.userId, window.userId),
-          eq(task.ownerId, window.userId),
-        ),
-      );
+      return (task) =>
+        within(window.workspaceId, task) &&
+        (task.assignee?.userId === window.userId ||
+          task.createdBy?.userId === window.userId ||
+          task.ownerId === window.userId);
     case TASK_WINDOW.ABOUT_AGENT:
-      return and(
-        inWorkspace(window.workspaceId, (id) => eq(task.workspaceId, id)),
-        or(eq(task.origin?.agentId, window.agentId), eq(task.manager?.agentId, window.agentId)),
-      );
+      return (task) =>
+        within(window.workspaceId, task) &&
+        (task.origin?.agentId === window.agentId || task.manager?.agentId === window.agentId);
     case TASK_WINDOW.RECENT:
-      return or(gte(task.updatedAt, window.since), taskOpen(task));
+      return (task) => task.updatedAt >= window.since || !isTaskSettled(task.status);
     case TASK_WINDOW.WORKSPACE:
-      return inWorkspace(window.workspaceId, (id) => eq(task.workspaceId, id));
+      return (task) => within(window.workspaceId, task);
   }
 }
 
@@ -165,27 +182,21 @@ export function agentWorksForWhere(
   );
 }
 
-export function agentWindowWhere(
-  agent: Ref<ListedAgent>,
-  window: AgentWindow,
-): IR.BasicExpression<boolean> {
-  const unarchived = isUndefined(agent.archivedAt);
-
+export function agentWindowHolds(window: AgentWindow): (agent: ListedAgent) => boolean {
   switch (window.kind) {
-    case AGENT_WINDOW.IDS:
-      return inArray(agent.id, [...window.ids]);
+    case AGENT_WINDOW.IDS: {
+      const ids = new Set(window.ids);
+
+      return (agent) => ids.has(agent.id);
+    }
+
     case AGENT_WINDOW.WORKING_FOR_MEMBER:
-      return and(
-        inWorkspace(window.workspaceId, (id) => eq(agent.workspaceId, id)),
-        agentWorksForWhere(agent, window.userId),
-        unarchived,
-      );
+      return (agent) =>
+        within(window.workspaceId, agent) &&
+        agent.archivedAt === undefined &&
+        agentWorksForPerson(agent, window.userId);
     case AGENT_WINDOW.WORKSPACE:
-      return window.archived
-        ? inWorkspace(window.workspaceId, (id) => eq(agent.workspaceId, id))
-        : and(
-            inWorkspace(window.workspaceId, (id) => eq(agent.workspaceId, id)),
-            unarchived,
-          );
+      return (agent) =>
+        within(window.workspaceId, agent) && (window.archived || agent.archivedAt === undefined);
   }
 }

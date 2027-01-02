@@ -6,7 +6,6 @@ import {
   type TaskStatus,
   type TaskSummary,
 } from "@repo/features/task-wire";
-import { createLiveQueryCollection } from "@tanstack/db";
 import { expect, test } from "vitest";
 import { taskListFollowing } from "./task-list-following.js";
 import { askedRows, listenToGroups, rowKeysInGroup } from "./task-list-row-readers.js";
@@ -18,7 +17,7 @@ import {
   pullRequestPlace,
   starterOfAgent,
   TASK_WINDOW,
-  taskWindowWhere,
+  taskWindowHolds,
   workspaceOfAgent,
   workspaceOfManager,
   workspaceOfTask,
@@ -109,95 +108,52 @@ test("a reader of asked rows that listens after a row it read moved is told at o
   assert.equal(told, true);
 });
 
-test("the recent window holds an open task of any age and a settled one touched since, whenever it was started", async () => {
-  const following = taskListFollowing();
-  const { tasks } = following.collections;
+test("the recent window holds an open task of any age and a settled one touched since, whenever it was started", () => {
+  const rows = [
+    task("open"),
+    { ...task("touched", undefined, TASK_STATUS.DONE), updatedAt: 10 },
+    { ...task("older", undefined, TASK_STATUS.DONE), updatedAt: 9 },
+  ];
 
-  const window = createLiveQueryCollection({
-    query: (q) =>
-      q
-        .from({ task: tasks })
-        .where(({ task }) => taskWindowWhere(task, { kind: TASK_WINDOW.RECENT, since: 10 })),
-    startSync: true,
-    gcTime: 0,
-  });
+  const held = rows.filter(taskWindowHolds({ kind: TASK_WINDOW.RECENT, since: 10 }));
 
-  following.write(1, {
-    tasks: [
-      task("open"),
-      { ...task("touched", undefined, TASK_STATUS.DONE), updatedAt: 10 },
-      { ...task("older", undefined, TASK_STATUS.DONE), updatedAt: 9 },
-    ],
-  });
-  await window.stateWhenReady();
-
-  assert.deepEqual(window.toArray.map(({ id }) => id).toSorted(), ["open", "touched"]);
+  assert.deepEqual(
+    held.map(({ id }) => id),
+    ["open", "touched"],
+  );
 });
 
-test("a workspace's task group, newest first, holds the workspace window's rows in its order", async () => {
+test("a workspace's task group, newest first, holds the workspace window's rows, ties by id", () => {
   const following = taskListFollowing();
   const { tasks } = following.collections;
 
-  const window = createLiveQueryCollection({
-    query: (q) =>
-      q
-        .from({ task: tasks })
-        .where(({ task }) =>
-          taskWindowWhere(task, { kind: TASK_WINDOW.WORKSPACE, workspaceId: "own" }),
-        )
-        .orderBy(({ task }) => task.createdAt, "desc")
-        .orderBy(({ task }) => task.id, { direction: "desc", stringSort: "lexical" }),
-    startSync: true,
-    gcTime: 0,
-  });
-
   const at = (id: string, workspaceId: string, createdAt: number): TaskSummary => ({
-    ...task(id, undefined, id === "done" ? TASK_STATUS.DONE : undefined),
+    ...task(id),
     workspaceId,
     createdAt,
   });
 
-  const read = () => ({
-    grouped: [...rowKeysInGroup(tasks, workspaceOfTask, "own")]
-      .flatMap((key) => tasks.get(key) ?? [])
-      .toSorted(newestTaskFirst)
-      .map(({ id }) => id),
-    windowed: window.toArray.map(({ id }) => id),
-  });
+  const rows = [
+    at("b", "own", 2),
+    at("B", "own", 2),
+    at("a", "own", 2),
+    at("child", "own", 3),
+    at("elsewhere", "other", 4),
+  ];
 
-  following.write(1, {
-    tasks: [
-      at("b", "own", 2),
-      at("B", "own", 2),
-      at("a", "own", 2),
-      at("done", "own", 1),
-      at("child", "own", 3),
-      at("elsewhere", "other", 4),
-      at("old", "own", 0),
-    ],
-  });
-  await window.toArrayWhenReady();
-  const first = read();
+  following.write(1, { tasks: rows });
 
-  following.write(2, {
-    tasks: [
-      at("b", "own", 2),
-      at("a", "other", 2),
-      at("done", "own", 5),
-      at("child", "own", 3),
-      at("elsewhere", "own", 4),
-    ],
-  });
-  const second = read();
+  const grouped = [...rowKeysInGroup(tasks, workspaceOfTask, "own")].flatMap(
+    (key) => tasks.get(key) ?? [],
+  );
 
-  expect(first).toEqual({
-    grouped: ["child", "b", "a", "B", "done", "old"],
-    windowed: ["child", "b", "a", "B", "done", "old"],
-  });
-  expect(second).toEqual({
-    grouped: ["done", "elsewhere", "child", "b"],
-    windowed: ["done", "elsewhere", "child", "b"],
-  });
+  const windowed = rows.filter(
+    taskWindowHolds({ kind: TASK_WINDOW.WORKSPACE, workspaceId: "own" }),
+  );
+
+  for (const held of [grouped, windowed]) {
+    expect(held.toSorted(newestTaskFirst).map(({ id }) => id)).toEqual(["child", "b", "a", "B"]);
+  }
 });
 
 test("an agent is grouped under who asked for it, and until archived under who started it, its workspace, and its workspace's Managers", () => {

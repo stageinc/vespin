@@ -9,26 +9,23 @@ import type {
   TaskStatus,
   TaskSummary,
 } from "@repo/features/task-wire";
-import {
-  AGENT_GROUP,
-  type AgentGroup,
-  type EntityChange,
-  TASK_GROUP,
-  useEntityReads,
-} from "@repo/host/react";
+import { type EntityChange, useEntityReads } from "@repo/host/react";
 import { type ReadWindow, WINDOW_READ, windowRows } from "@repo/host/read-window";
 import type { AskedRows } from "@repo/host/task-list-row-readers";
 import {
+  AGENT_GROUP,
+  type AgentGroup,
   type AgentWindow,
   byCodeUnit,
   placeOfPullRequest,
+  TASK_GROUP,
   TASK_WINDOW,
   type TaskWindow,
   taskOfPullRequest,
 } from "@repo/host/task-list-windows";
 import { useEffect, useMemo, useReducer, useState, useSyncExternalStore } from "react";
 import {
-  useTaskListCollections,
+  usePullRequestLists,
   useTaskListGroupsRead,
   useTaskListRow,
   useTaskListRowsOf,
@@ -75,7 +72,7 @@ export function useManagersRead(workspaceId: string | undefined): ReadWindow<Lis
 }
 
 export function useAgentPullRequestsAt(place: string | undefined): readonly ListedPullRequest[] {
-  const { agentPullRequests } = useTaskListCollections();
+  const { agentPullRequests } = usePullRequestLists();
   const asked = place === undefined ? NO_IDS : [place];
 
   return windowRows(
@@ -159,13 +156,13 @@ export function useAgentsOnTasks(
 }
 
 export function useTaskPullRequestsOf(taskIds: readonly string[]): readonly TaskPullRequests[] {
-  const { taskPullRequests } = useTaskListCollections();
+  const { taskPullRequests } = usePullRequestLists();
 
   return useTaskListRowsOf(taskPullRequests, taskIds);
 }
 
 export function useAgentPullRequestsOf(agentIds: readonly string[]): readonly ListedPullRequest[] {
-  const { agentPullRequests } = useTaskListCollections();
+  const { agentPullRequests } = usePullRequestLists();
 
   return useTaskListRowsOf(agentPullRequests, agentIds);
 }
@@ -173,7 +170,7 @@ export function useAgentPullRequestsOf(agentIds: readonly string[]): readonly Li
 export function useAgentPullRequestsOnTasks(
   taskIds: readonly string[],
 ): readonly ListedPullRequest[] {
-  const { agentPullRequests } = useTaskListCollections();
+  const { agentPullRequests } = usePullRequestLists();
 
   return windowRows(
     useTaskListGroupsRead(agentPullRequests, taskOfPullRequest, taskIds, byAgentOfPullRequest),
@@ -181,7 +178,7 @@ export function useAgentPullRequestsOnTasks(
 }
 
 export function useTaskPullRequestsRow(taskId: string | undefined): TaskPullRequests | undefined {
-  const { taskPullRequests } = useTaskListCollections();
+  const { taskPullRequests } = usePullRequestLists();
 
   return useTaskListRow(taskPullRequests, taskId);
 }
@@ -202,7 +199,7 @@ export function useTaskAgentPullRequests(
 }
 
 export function useAgentPullRequestRow(agentId: string | undefined): ListedPullRequest | undefined {
-  const { agentPullRequests } = useTaskListCollections();
+  const { agentPullRequests } = usePullRequestLists();
 
   return useTaskListRow(agentPullRequests, agentId);
 }

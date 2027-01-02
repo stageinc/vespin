@@ -339,6 +339,7 @@ export interface StandingRows<Row extends object> {
   readonly pending: ReadonlyMap<string, Row | typeof ROW_GONE>;
   readonly drawn: RowCollection<Row, string>;
   readonly onDisk: boolean;
+  readonly unlanded: () => Iterable<string>;
 }
 
 export interface EntityPool {
@@ -2262,6 +2263,7 @@ export function entityPool(options?: PoolOptions): Effect.Effect<EntityPool, nev
           pending: pendingOf(rows),
           drawn: rows.drawn.collection,
           onDisk: rows.synced.kept,
+          unlanded: rows.synced.unlanded,
         };
       },
       watch: (watcher) => {

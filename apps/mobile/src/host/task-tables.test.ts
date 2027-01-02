@@ -2,16 +2,27 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { NodeFileSystem, NodePath } from "@effect/platform-node";
 import { it } from "@effect/vitest";
+import type { ListedAgent } from "@repo/features/agent-wire";
 import type { TaskListLiveRows } from "@repo/features/task-list-live";
+import type { TaskSummary } from "@repo/features/task-wire";
 import { DEVICE_STORED, TASK_KEPT_READ } from "@repo/host/device-stored";
+import {
+  type AgentsAsked,
+  type ListedIds,
+  listedIdsOver,
+  type TasksAsked,
+} from "@repo/host/listed-ids";
+import { listedRows } from "@repo/host/listed-rows";
 import { LocalDatabaseDriver } from "@repo/host/local-database";
 import { sqliteBackend } from "@repo/host/local-sqlite";
+import { entityReadsOver } from "@repo/host/react";
 import {
   AGENT,
   type LiveTaskList,
   PLAN,
   taskListCollections,
 } from "@repo/host/task-list-collections";
+import { AGENT_GROUP, AGENT_WINDOW, TASK_GROUP, TASK_WINDOW } from "@repo/host/task-list-windows";
 import { agentListRow, planListRow } from "@repo/host/testing/task-list-rows";
 import { temporaryDirectoryScoped } from "@repo/runtime/testing";
 import {
@@ -278,7 +289,21 @@ const opened = Effect.fnUntraced(function* (
 
   const warmed = Effect.andThen(pool.warm(AGENT), pool.warm(PLAN));
 
-  return { listed, listLaid, detailsLaid, detailsRead, warmed };
+  const reads = Effect.map(listed, ({ tasks, agents, list }) => {
+    const lists = { tasks: listedRows<TaskSummary>(), agents: listedRows<ListedAgent>() };
+    const named = listedIdsOver(pool, () => kept.listedIds);
+
+    const drawn = (by: ListedIds | undefined) => {
+      lists.tasks.take(tasks());
+      lists.agents.take(agents());
+
+      return entityReadsOver({ tasks: lists.tasks.rows, agents: lists.agents.rows }, by);
+    };
+
+    return { list, named, byTables: () => drawn(named), byScan: () => drawn(undefined) };
+  });
+
+  return { pool, listed, listLaid, detailsLaid, detailsRead, warmed, reads };
 });
 
 const launched = <A, Failure>(
@@ -466,6 +491,148 @@ UPDATE meta SET value = '2' WHERE key IN (${TABLES.map((table) => `'schema_versi
   );
 });
 
+const PERSONAL = "workspace-personal";
+
+const MOVED_TO = "workspace-moved";
+
+const movesTask = (send: Effect.Effect<never>) => ({
+  kind: PLAN,
+  keys: (id: string) => [id],
+  change: () => () => ({ workspaceId: MOVED_TO }),
+  send: () => send,
+});
+
+describe("the phone's reads through account.sqlite", () => {
+  it.live(
+    "draw what a scan of the whole list draws, and keep an older task hidden until it is opened",
+    () =>
+      Effect.gen(function* () {
+        const root = yield* temporary;
+        yield* launched(root, { oneFile: true }, ({ listLaid }) => listLaid(LISTED, KEPT, COLD));
+
+        yield* launched(root, { oneFile: true }, ({ reads }) =>
+          Effect.gen(function* () {
+            const { list, named, byTables, byScan } = yield* reads;
+            const inWorkspace = () => ids(byTables().tasks.inWorkspace(PERSONAL));
+
+            expect(named.tasks({ kind: TASK_WINDOW.WORKSPACE, workspaceId: PERSONAL })).toContain(
+              uuid(500),
+            );
+            expect(inWorkspace()).toEqual(ids(LISTED.tasks));
+            expect(byTables().tasks.inWorkspace(PERSONAL)).toEqual(
+              byScan().tasks.inWorkspace(PERSONAL),
+            );
+            expect(byTables().tasks.row(uuid(500))).toBeUndefined();
+
+            yield* list.restore(uuid(500));
+            yield* Effect.sleep(20);
+
+            expect(inWorkspace()).toEqual(ids([...LISTED.tasks, ...COLD.tasks]));
+          }),
+        );
+      }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+
+  it.live("draw a write before it is sent", () =>
+    Effect.gen(function* () {
+      const root = yield* temporary;
+      yield* launched(root, { oneFile: true }, ({ listLaid }) => listLaid(LISTED, KEPT));
+
+      yield* launched(root, { oneFile: true }, ({ reads, pool }) =>
+        Effect.gen(function* () {
+          const { byTables } = yield* reads;
+          yield* Effect.forkScoped(pool.write(movesTask(Effect.never), uuid(3)));
+          yield* Effect.sleep(20);
+
+          expect(
+            tableRows(root, `SELECT id FROM tasks WHERE workspace_id = '${MOVED_TO}'`),
+          ).toEqual([]);
+          expect(ids(byTables().tasks.inWorkspace(MOVED_TO))).toEqual([uuid(3)]);
+          expect(ids(byTables().tasks.inWorkspace(PERSONAL))).not.toContain(uuid(3));
+        }),
+      );
+    }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+
+  it.live("draw an answer the tables have not taken, or refused", () =>
+    Effect.gen(function* () {
+      const root = yield* temporary;
+      let refusing = false;
+
+      const openAsync: OpenDatabaseAsync = async (name, options, directory) => {
+        const database = await nodeOpenDatabaseAsync(name, options, directory);
+
+        return {
+          ...database,
+          runAsync: async (source, params) => {
+            if (refusing && source.includes("INTO tasks")) throw new Error("the disk refused");
+
+            return database.runAsync(source, params);
+          },
+        };
+      };
+
+      yield* launched(root, { oneFile: true }, ({ listLaid }) => listLaid(LISTED, KEPT));
+      yield* launched(root, { oneFile: true, openAsync }, ({ reads }) =>
+        Effect.gen(function* () {
+          const { list, byTables } = yield* reads;
+          const drawn = () => ids(byTables().tasks.inWorkspace(PERSONAL));
+          const next = { ...LISTED, tasks: [...LISTED.tasks, plan(600)] };
+          refusing = true;
+          yield* list.answer(next, undefined, undefined, LATER);
+
+          const atOnce = drawn();
+          yield* Effect.sleep(50);
+
+          expect(tableRows(root, `SELECT id FROM tasks WHERE id = '${uuid(600)}'`)).toEqual([]);
+          expect([atOnce, drawn()]).toEqual([ids(next.tasks), ids(next.tasks)]);
+        }),
+      );
+    }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+
+  it.live("name nothing of another account's", () =>
+    Effect.gen(function* () {
+      const root = yield* temporary;
+      yield* launched(root, { oneFile: true }, ({ listLaid }) => listLaid(LISTED, KEPT));
+
+      const theirs = yield* launched(root, { oneFile: true, account: "account-2" }, ({ reads }) =>
+        Effect.map(reads, ({ named }) => [
+          named.tasks({ kind: TASK_WINDOW.WORKSPACE, workspaceId: PERSONAL }),
+          named.agents({ kind: AGENT_WINDOW.WORKSPACE, archived: true, workspaceId: PERSONAL }),
+        ]),
+      );
+
+      expect(theirs).toEqual([[], []]);
+    }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+});
+
+const TASKS_ASKED: readonly TasksAsked[] = [
+  ...[PERSONAL, undefined].flatMap((workspaceId): TasksAsked[] => [
+    { kind: TASK_WINDOW.OPEN, workspaceId },
+    { kind: TASK_WINDOW.PERSON, userId: "user-dana", workspaceId },
+    { kind: TASK_WINDOW.ABOUT_AGENT, agentId: uuid(1_001), workspaceId },
+  ]),
+  { kind: TASK_WINDOW.WORKSPACE, workspaceId: PERSONAL },
+  { kind: TASK_WINDOW.NUMBERS, numbers: [1] },
+  { kind: TASK_WINDOW.RECENT, since: 5 },
+  ...Object.values(TASK_GROUP).map((group) => ({ group, among: [uuid(1)] })),
+];
+
+const AGENTS_ASKED: readonly AgentsAsked[] = [
+  ...[PERSONAL, undefined].map(
+    (workspaceId): AgentsAsked => ({
+      kind: AGENT_WINDOW.WORKING_FOR_MEMBER,
+      userId: "user-dana",
+      workspaceId,
+    }),
+  ),
+  { kind: AGENT_WINDOW.WORKSPACE, archived: false, workspaceId: PERSONAL },
+  { kind: AGENT_WINDOW.WORKSPACE, archived: true, workspaceId: PERSONAL },
+  ...Object.values(AGENT_GROUP).map((group) => ({ group, among: [uuid(1)] })),
+];
+
 const STORED_PLAN = DEVICE_STORED.PLAN;
 
 it.live("rows kept at a version still read stay drawn, and are asked for again whole", () =>
@@ -534,6 +701,11 @@ it.live("only a whole table's read scans, and none sorts", () =>
         statements.clear();
         yield* launch.warmed;
         yield* readBack(launch);
+        const { named } = yield* launch.reads;
+
+        for (const asked of TASKS_ASKED) expect(named.tasks(asked)).toBeDefined();
+
+        for (const asked of AGENTS_ASKED) expect(named.agents(asked)).toBeDefined();
         yield* launch.listLaid({ ...LISTED, tasks: LISTED.tasks.slice(1) }, LATER);
       }),
     );
