@@ -435,6 +435,21 @@ it.layer(getTestDB())("an agent's wakeup", (it) => {
   );
 });
 
+it.layer(getTestDB())("a manager's working board", (it) => {
+  it.effect("wakes no reader when it is saved", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const owner = yield* openAccount;
+      const { id } = yield* openManagerAgent(owner);
+
+      yield* expectTopicsFire(
+        sql`update agent set working_board = '- Seat limits', working_board_updated_at = now() where id = ${id}`,
+        [],
+      );
+    }),
+  );
+});
+
 it.layer(getTestDB())("an agent's boot", (it) => {
   it.effect("wakes its agent's, its task's, and its workspace's readers", () =>
     Effect.gen(function* () {

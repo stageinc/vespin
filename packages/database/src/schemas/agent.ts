@@ -162,6 +162,8 @@ export const agentTable = pgTable(
       onDelete: "cascade",
     }),
     instructions: text("instructions"),
+    workingBoard: text("working_board"),
+    workingBoardUpdatedAt: timestamptz("working_board_updated_at"),
     archivedAt: timestamptz("archived_at"),
     archivedBy: jsonb("archived_by").$type<StoredArchive>(),
     disabledServers: jsonb("disabled_servers").$type<readonly string[]>(),
