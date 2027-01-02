@@ -8,11 +8,9 @@ import {
 import type { TaskSummary } from "@repo/features/task-wire";
 import type { Workspace } from "@repo/features/workspace-wire";
 import { selectInboxReader } from "@repo/host/app-state-reads";
-import type { Collection } from "@tanstack/react-db";
-
+import { useEntityReads } from "@repo/host/react";
 import { useEffect, useRef } from "react";
 import { useAwayFromFront } from "../away-from-front.js";
-import { useTaskListCollections } from "../host/host-provider.js";
 import { useAppState } from "../host/use-app-state.js";
 import { useInboxGroupsRead } from "../inbox/inbox-groups.js";
 import { useTasksWorkspace } from "../tasks/tasks-workspace.js";
@@ -34,23 +32,8 @@ function refused(cause: unknown): void {
 
 const spotlightIndex = spotlightIndexKeeper(systemActivityModule, refused);
 
-function spotlightTasksOf(
-  tasks: Collection<TaskSummary, string>,
-  workspaceId: string,
-): readonly SpotlightTask[] {
-  const listed: SpotlightTask[] = [];
-
-  for (const task of tasks.values()) {
-    if (task.workspaceId !== workspaceId) continue;
-    listed.push({
-      id: task.id,
-      name: task.name,
-      status: task.status,
-      workspaceId: task.workspaceId,
-    });
-  }
-
-  return listed;
+function spotlightTaskOf({ id, name, status, workspaceId }: TaskSummary): SpotlightTask {
+  return { id, name, status, workspaceId };
 }
 
 function spotlightItemsOf(
@@ -64,7 +47,7 @@ function spotlightItemsOf(
 }
 
 function SpotlightBuilder({ workspace }: { readonly workspace: Workspace }) {
-  const collections = useTaskListCollections();
+  const { tasks } = useEntityReads();
   const inbox = useInboxGroupsRead(workspace.id);
   const readerId = useAppState(selectInboxReader);
   const read = inbox.read;
@@ -81,9 +64,9 @@ function SpotlightBuilder({ workspace }: { readonly workspace: Workspace }) {
 
       if (lists === undefined) return;
 
-      const tasks = spotlightTasksOf(collections.tasks, lists.workspace.id);
+      const listed = tasks.inWorkspace(lists.workspace.id).map(spotlightTaskOf);
 
-      spotlightIndex(true, spotlightItemsOf(lists, tasks));
+      spotlightIndex(true, spotlightItemsOf(lists, listed));
     };
 
     const arm = () => {
@@ -96,10 +79,8 @@ function SpotlightBuilder({ workspace }: { readonly workspace: Workspace }) {
       build();
     }
 
-    const moved = collections.tasks.subscribeChanges(arm, { includeInitialState: false });
-
-    return () => moved.unsubscribe();
-  }, [read, workspace, inbox.groups, readerId, collections.tasks]);
+    return tasks.listen(arm);
+  }, [read, workspace, inbox.groups, readerId, tasks]);
   useEffect(() => () => clearTimeout(settling.current), []);
 
   return null;

@@ -5,7 +5,7 @@ import { HOME_TILE, type HomeTile, homeTiles } from "@repo/features/home-groups-
 import { IOS_CATCH_UP_ROUTE } from "@repo/features/ios-app-links";
 import { IOS_PLACE_WORDS } from "@repo/features/ios-place-words";
 import { LIST_READ } from "@repo/features/list-read-model";
-import { openTaskCount } from "@repo/host/open-task-count";
+import { useEntityReads } from "@repo/host/react";
 import { GLYPH, type HomeTileShown } from "@repo/ui-native";
 import { useMemo, useSyncExternalStore } from "react";
 import { AUTOMATIONS_ROUTE } from "../automations/automation-routes.js";
@@ -17,7 +17,6 @@ import {
   useWorkspaceDraftsCount,
   useWorkspaceUnsentSends,
 } from "../drafts/use-drafts-sent.js";
-import { useTaskListCollections } from "../host/host-provider.js";
 import { useCatchUpCount } from "../inbox/use-inbox-feed.js";
 import { useUnsentSends } from "../inbox/use-unsent-sends.js";
 import { SPLIT_TAB } from "../split-route.js";
@@ -72,10 +71,10 @@ function tileShown(tile: HomeTile, opens: TileOpens): HomeTileShown {
 const NO_OPEN_TASKS = { read: () => 0, listen: () => () => {} };
 
 function useOpenTaskCount(workspaceId: string | undefined): number {
-  const { tasks } = useTaskListCollections();
+  const { tasks } = useEntityReads();
 
   const count = useMemo(
-    () => (workspaceId === undefined ? NO_OPEN_TASKS : openTaskCount(tasks, workspaceId)),
+    () => (workspaceId === undefined ? NO_OPEN_TASKS : tasks.openCount(workspaceId)),
     [tasks, workspaceId],
   );
 

@@ -3,10 +3,14 @@ import { TASKS_READ } from "@repo/features/tasks-view";
 import type { ActPortClient } from "@repo/host/contract";
 import type { InboxRowsSource } from "@repo/host/inbox-rows";
 import type { KeptNowRead } from "@repo/host/kept-now";
-import { HostDataProvider } from "@repo/host/react";
+import {
+  type EntityReadPort,
+  EntityReadProvider,
+  entityReadsInMemory,
+  HostDataProvider,
+} from "@repo/host/react";
 import { indexWhenSettled, type TaskListCollections } from "@repo/host/task-list-following";
 import { useHeldWhileHidden } from "@repo/ui-native";
-import type { Collection } from "@tanstack/react-db";
 import type { QueryClient } from "@tanstack/react-query";
 import { Effect } from "effect";
 import Constants from "expo-constants";
@@ -84,6 +88,7 @@ type Standing =
   | {
       readonly client: QueryClient;
       readonly taskList: TaskListCollections;
+      readonly entities: EntityReadPort;
       readonly acts: ActPortClient;
       readonly follow: HostFollow;
       readonly count: HostCount;
@@ -101,21 +106,6 @@ export function useHostCount(): HostCount {
   if (count === undefined) throw new Error("A screen counted outside the host's provider.");
 
   return count;
-}
-
-export function useTaskListHoldsAny<Row extends object>(
-  collection: Collection<Row, string>,
-): boolean {
-  const subscribe = useCallback(
-    (heard: () => void) => {
-      const subscription = collection.subscribeChanges(heard, { includeInitialState: false });
-
-      return () => subscription.unsubscribe();
-    },
-    [collection],
-  );
-
-  return useSyncExternalStore(subscribe, () => collection.size > 0);
 }
 
 const LAUNCH_SETTLED_IDLE_MS = 2000;
@@ -317,6 +307,7 @@ export function HostProvider({ children }: { readonly children: ReactNode }) {
         setStanding({
           client,
           taskList: following.taskList,
+          entities: entityReadsInMemory(following.taskList),
           acts: host.acts,
           follow: host.follow,
           count: host.count,
@@ -367,7 +358,9 @@ export function HostProvider({ children }: { readonly children: ReactNode }) {
       onFocusChanged={onAppActiveChanged}
     >
       <HostCounts.Provider value={standing.count}>
-        <InboxRowsContext.Provider value={standing.inboxRows}>{children}</InboxRowsContext.Provider>
+        <InboxRowsContext.Provider value={standing.inboxRows}>
+          <EntityReadProvider value={standing.entities}>{children}</EntityReadProvider>
+        </InboxRowsContext.Provider>
       </HostCounts.Provider>
     </HostDataProvider>
   );
