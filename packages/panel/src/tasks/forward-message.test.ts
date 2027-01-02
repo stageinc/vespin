@@ -23,7 +23,7 @@ import { installFlagClient } from "../feature-flags.js";
 import { fixtureFlagClient } from "../feature-flags-fixture.js";
 import { PanelHostData } from "../host-data.js";
 import { type AnyAct, fakeActPort } from "../testing/app-bridge.js";
-import { handState, writeExperiments } from "../testing/app-state.js";
+import { handState, writeStateWith } from "../testing/app-state.js";
 import {
   settle,
   settledWrites,
@@ -146,8 +146,8 @@ async function draw(
     },
   };
 
-  handState({}, patch);
-  writeExperiments({}, patch);
+  handState(patch);
+  writeStateWith(patch);
 
   fakeActPort({
     [ACT_KIND.AGENTS_MESSAGE_PREVIEW]: () =>

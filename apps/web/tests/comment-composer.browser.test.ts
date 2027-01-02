@@ -113,7 +113,7 @@ test.each(CASES)(
   async (each) => {
     await page.viewport(800, 600);
     fakeActPort({});
-    handState({});
+    handState();
     const frame = document.body.appendChild(document.createElement("div"));
     frame.style.width = "480px";
     const root = createRoot(frame);

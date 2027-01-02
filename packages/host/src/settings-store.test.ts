@@ -19,7 +19,6 @@ import {
   type AppSettingField,
   type AppSettingValue,
   COMMIT_AUTHOR,
-  type ExperimentChoices,
   KEEP_AWAKE,
   PULL_REQUEST_OPEN,
   SOUND_WHEN,
@@ -105,7 +104,6 @@ interface PromisedSettingsStore {
   ): Promise<{ moved: boolean; changed: readonly AccountPreferenceField[] }>;
   shownWorkspace(): Promise<string | undefined>;
   retireStoredApiKeys(): Promise<void>;
-  cacheExperiments(accountEmail: string, choices: ExperimentChoices): Promise<boolean>;
   keptModels(key: ModelsKey): Promise<ModelsAnswer | undefined>;
   keepModels(key: ModelsKey, answer: ModelsAnswer): Promise<void>;
   lastProductEventDay(
@@ -142,8 +140,6 @@ function awaitedStoreOf(
       awaited(store.showWorkspace(accountEmail, workspaceId)),
     shownWorkspace: () => awaited(store.shownWorkspace()),
     retireStoredApiKeys: () => awaited(store.retireStoredApiKeys()),
-    cacheExperiments: (accountEmail, choices) =>
-      awaited(store.cacheExperiments(accountEmail, choices)),
     keptModels: (key) => awaited(store.keptModels(key)),
     keepModels: (key, answer) => awaited(store.keepModels(key, answer)),
     lastProductEventDay: (name, discriminator, account) =>

@@ -36,14 +36,11 @@ function mountPage(
 ): HTMLElement {
   const workspace: Workspace = { id: WORKSPACE_ID, name: "Acme", role, github: null };
 
-  handState(
-    {},
-    {
-      [LIVE_READ.WORKSPACE_INTEGRATIONS]: {
-        [WORKSPACE_ID]: { rows },
-      },
+  handState({
+    [LIVE_READ.WORKSPACE_INTEGRATIONS]: {
+      [WORKSPACE_ID]: { rows },
     },
-  );
+  });
 
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);

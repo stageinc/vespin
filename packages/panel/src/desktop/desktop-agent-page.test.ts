@@ -44,12 +44,7 @@ import { SHELL_ROOM, type ShellRoom } from "../shell-room.js";
 import { ShellRoomContext } from "../stage-room.js";
 import { type MessageReveal, MessageRevealProvider } from "../tasks/message-links.js";
 import { FAKE_ANSWER, fakeActs } from "../testing/app-bridge.js";
-import {
-  handState,
-  type ListedAppState,
-  stateWith,
-  writeExperiments,
-} from "../testing/app-state.js";
+import { handState, type ListedAppState, stateWith, writeStateWith } from "../testing/app-state.js";
 import { editorBundleLanded, installEditorLayout } from "../testing/composer.js";
 import { settleQueries, withQueryClient } from "../testing/copy-feedback.js";
 import { installScrollIntoView } from "../testing/scroll-into-view.js";
@@ -165,7 +160,7 @@ function managerPageState(
     [ROOT_MESSAGE.id]: { rows: { root: ROOT_MESSAGE, messages: [THREAD_REPLY] }, kept: true },
   } as const;
 
-  const settings = stateWith({}, {}).settings;
+  const settings = stateWith().settings;
 
   return {
     ...(settings === undefined
@@ -215,7 +210,7 @@ async function mountManagerPage(
       ),
   });
 
-  handState({}, managerPageState(landed, developer, agent));
+  handState(managerPageState(landed, developer, agent));
 
   pushedTranscripts(() => [
     {
@@ -649,22 +644,19 @@ test("a thread asked for by a root older than the loaded chat opens once its thr
   const landed = managerPageState(true);
 
   act(() =>
-    writeExperiments(
-      {},
-      {
-        ...landed,
-        ...stagedChatReads(
-          {
-            threads: {
-              [MANAGER.id]: {
-                [OLDER_ROOT.id]: { rows: { root: OLDER_ROOT, messages: [] }, kept: true },
-              },
+    writeStateWith({
+      ...landed,
+      ...stagedChatReads(
+        {
+          threads: {
+            [MANAGER.id]: {
+              [OLDER_ROOT.id]: { rows: { root: OLDER_ROOT, messages: [] }, kept: true },
             },
           },
-          stateWith({}, landed),
-        ),
-      },
-    ),
+        },
+        stateWith(landed),
+      ),
+    }),
   );
 
   page.draw({ keptShown: true, tasksShown: true, reveal });
@@ -701,7 +693,7 @@ test("a thread closed while its asked reveal waits on the chat stays closed once
   shown();
   await settleFrames();
 
-  act(() => writeExperiments({}, managerPageState(true)));
+  act(() => writeStateWith(managerPageState(true)));
   await settleQueries();
   shown();
   await settleFrames();
@@ -847,18 +839,15 @@ test("a thread beside its Manager's chat is marked in Slack, linked to the Slack
   const root = { ...ROOT_MESSAGE, slackMirrored: true, slackThreadUrl };
 
   act(() =>
-    writeExperiments(
-      {},
-      {
-        ...managerPageState(true),
-        ...stagedChatReads({
-          chats: { [MANAGER.id]: { rows: { messages: [] } } },
-          threads: {
-            [MANAGER.id]: { [root.id]: { rows: { root, messages: [THREAD_REPLY] } } },
-          },
-        }),
-      },
-    ),
+    writeStateWith({
+      ...managerPageState(true),
+      ...stagedChatReads({
+        chats: { [MANAGER.id]: { rows: { messages: [] } } },
+        threads: {
+          [MANAGER.id]: { [root.id]: { rows: { root, messages: [THREAD_REPLY] } } },
+        },
+      }),
+    }),
   );
   act(() => page.held.of(MANAGER.id).besideThread.setState(() => root.id));
   await settleQueries();

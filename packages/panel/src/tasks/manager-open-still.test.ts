@@ -334,24 +334,21 @@ async function openKept(
     { messages: [], cursor: "1:0", status: AGENT_STATUS.COMPLETED, title: null },
   ]);
 
-  handState(
-    {},
-    {
-      tasks: { ...IDLE_TASKS_VIEW, taskAgents: [MANAGER] },
-      ...stagedChatReads({
-        chats: { [MANAGER.id]: { rows: chat, kept: true } },
-        ...(opened === undefined ? undefined : { readerThreads: opened.threads }),
-        ...(beside?.thread === undefined
-          ? undefined
-          : {
-              threads: {
-                [MANAGER.id]: { [beside.root]: { rows: beside.thread, kept: true } },
-              },
-            }),
-      }),
-      [LIVE_READ.INBOX_ITEMS]: itemsSlice(asks, true),
-    },
-  );
+  handState({
+    tasks: { ...IDLE_TASKS_VIEW, taskAgents: [MANAGER] },
+    ...stagedChatReads({
+      chats: { [MANAGER.id]: { rows: chat, kept: true } },
+      ...(opened === undefined ? undefined : { readerThreads: opened.threads }),
+      ...(beside?.thread === undefined
+        ? undefined
+        : {
+            threads: {
+              [MANAGER.id]: { [beside.root]: { rows: beside.thread, kept: true } },
+            },
+          }),
+    }),
+    [LIVE_READ.INBOX_ITEMS]: itemsSlice(asks, true),
+  });
 
   const tasks = tasksControl({
     shown: true,

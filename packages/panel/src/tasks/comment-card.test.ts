@@ -11,7 +11,6 @@ import {
 import { LIVE_READ } from "@repo/features/live-wire";
 import { COMMENT_SUBJECT } from "@repo/features/tasks-view";
 import { taskListFollowing } from "@repo/host/task-list-following";
-import { NO_EXPERIMENTS } from "@repo/settings";
 import { APP_COMMAND } from "@repo/settings/shortcuts";
 import { KeptPane } from "@repo/ui";
 import { act, type ComponentProps, createElement, type ReactNode, useState } from "react";
@@ -100,7 +99,7 @@ async function draw(
 ): Promise<void> {
   holdMotion();
   writeAppState(
-    stateWith(NO_EXPERIMENTS, {
+    stateWith({
       [LIVE_READ.DESCRIPTION_COMMENTS]: {
         [COMMENT_SUBJECT.DESCRIPTION]: {},
         [COMMENT_SUBJECT.PAGE]: {},

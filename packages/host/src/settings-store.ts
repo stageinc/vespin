@@ -40,9 +40,6 @@ import {
   type AppSettingValue,
   accountPreferencesFromStored,
   DIFF_DISPLAY_FIELDS,
-  type ExperimentChoices,
-  experimentChoicesFrom,
-  NO_EXPERIMENTS,
   type StoredAppSettings,
   WORKSPACE_PREFERENCE_FIELDS,
 } from "@repo/settings";
@@ -52,7 +49,6 @@ const SETTINGS_FILE_VERSION = 2;
 const SETTINGS_FIELD = {
   ACCOUNT: "account",
   ACCOUNT_PREFERENCES_SYNC: "accountPreferencesSync",
-  EXPERIMENTS: "experiments",
   MODELS: "models",
   PRODUCT_EVENT_DAYS: "productEventDays",
   VERSION: "version",
@@ -313,20 +309,6 @@ function storedWorkspacePreferences(
   return { accountEmail: held.accountEmail, shown: held.shown, byWorkspace };
 }
 
-interface PersistedExperiments {
-  accountEmail: string;
-  choices: ExperimentChoices;
-}
-
-function storedExperiments(value: UnparsedWireValue): PersistedExperiments | undefined {
-  const held = readWireRecord(value);
-
-  if (!held || !isWireString(held.accountEmail) || !held.accountEmail) return undefined;
-  const choices = experimentChoicesFrom(held.choices);
-
-  return choices === undefined ? undefined : { accountEmail: held.accountEmail, choices };
-}
-
 interface KeptModelsKey {
   readonly userId: string;
   readonly workspaceId: string;
@@ -434,7 +416,6 @@ const PersistedSettingsSchema = Schema.Struct({
   [SETTINGS_FIELD.ACCOUNT_PREFERENCES_SYNC]: Schema.optionalKey(
     settingsField(storedAccountPreferencesSync),
   ),
-  [SETTINGS_FIELD.EXPERIMENTS]: Schema.optionalKey(settingsField(storedExperiments)),
   [SETTINGS_FIELD.MODELS]: Schema.optionalKey(settingsField(storedModels)),
   [SETTINGS_FIELD.PRODUCT_EVENT_DAYS]: Schema.optionalKey(settingsField(storedProductEventDays)),
   [SETTINGS_FIELD.WORKSPACE_PREFERENCES]: Schema.optionalKey(
@@ -510,14 +491,7 @@ function settledPersistedSettings(
   persisted: PersistedSettings,
   keepsOwnAccount = true,
 ): PersistedSettings {
-  const {
-    account,
-    accountPreferencesSync,
-    experiments,
-    models,
-    workspacePreferences,
-    ...settings
-  } = persisted;
+  const { account, accountPreferencesSync, models, workspacePreferences, ...settings } = persisted;
 
   const keptFor = (section: { readonly accountEmail: string } | undefined) =>
     section !== undefined && (!keepsOwnAccount || section.accountEmail === account?.email);
@@ -526,21 +500,9 @@ function settledPersistedSettings(
     ...settings,
     ...(account ? { account } : undefined),
     ...(keptFor(accountPreferencesSync) ? { accountPreferencesSync } : undefined),
-    ...(keptFor(experiments) ? { experiments } : undefined),
     ...(keptFor(models) ? { models } : undefined),
     ...(keptFor(workspacePreferences) ? { workspacePreferences } : undefined),
   };
-}
-
-function experimentsOf(
-  persisted: PersistedSettings,
-  accountEmail: string | undefined,
-): ExperimentChoices {
-  const { experiments } = persisted;
-
-  return accountEmail !== undefined && experiments?.accountEmail === accountEmail
-    ? experiments.choices
-    : NO_EXPERIMENTS;
 }
 
 type AccountEmailOf = (persisted: PersistedSettings) => string | undefined;
@@ -801,29 +763,6 @@ export class SettingsStore {
     });
   }
 
-  cacheExperiments(
-    accountEmail: string,
-    choices: ExperimentChoices,
-  ): Effect.Effect<boolean, PlatformError> {
-    return Effect.gen({ self: this }, function* () {
-      let changed = false;
-      const signedIn = yield* this.#accountEmailOf();
-      yield* this.#mutate((persisted) => {
-        if (signedIn(persisted) !== accountEmail) return undefined;
-
-        if (JSON.stringify(experimentsOf(persisted, accountEmail)) === JSON.stringify(choices)) {
-          return undefined;
-        }
-
-        changed = true;
-
-        return { ...persisted, experiments: { accountEmail, choices } };
-      });
-
-      return changed;
-    });
-  }
-
   keptModels(key: KeptModelsKey): Effect.Effect<ModelsAnswer | undefined, PlatformError> {
     return Effect.gen({ self: this }, function* () {
       const persisted = yield* this.#load();
@@ -941,7 +880,6 @@ export class SettingsStore {
               ? APP_SETTING_SCHEMA.usageData.default
               : APP_SETTING_SCHEMA.usageData.unpackagedDefault),
         },
-        experiments: experimentsOf(persisted, accountEmail),
         accountRead: accountEmail !== undefined && this.#accountRead === accountEmail,
       };
     });
@@ -1146,7 +1084,6 @@ export class SettingsStore {
         if (persisted.account?.email && persisted.account.email !== account.email) {
           for (const field of ACCOUNT_PREFERENCE_FIELDS) next[field] = undefined;
           delete next.accountPreferencesSync;
-          delete next.experiments;
           delete next.models;
         }
 
@@ -1187,7 +1124,6 @@ export class SettingsStore {
 
             for (const field of ACCOUNT_PREFERENCE_FIELDS) next[field] = undefined;
             delete next.accountPreferencesSync;
-            delete next.experiments;
             delete next.models;
 
             return next;
@@ -1207,16 +1143,13 @@ export class SettingsStore {
 
     return this.#mutate((persisted) => {
       const keptFor =
-        persisted.accountPreferencesSync?.accountEmail ??
-        persisted.experiments?.accountEmail ??
-        persisted.models?.accountEmail;
+        persisted.accountPreferencesSync?.accountEmail ?? persisted.models?.accountEmail;
 
       if (keptFor === undefined || keptFor === accountEmail) return undefined;
       const next: PersistedSettings = { ...persisted };
 
       for (const field of ACCOUNT_PREFERENCE_FIELDS) next[field] = undefined;
       delete next.accountPreferencesSync;
-      delete next.experiments;
       delete next.models;
 
       return next;

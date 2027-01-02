@@ -29,7 +29,7 @@ async function mountIn(run: {
   readonly fixtureStage?: string;
 }): Promise<() => boolean> {
   await loadTasksFixture();
-  handState({}, { run: { ...stateWith({}, {}).run, fixtureMode: true, ...run } });
+  handState({ run: { ...stateWith().run, fixtureMode: true, ...run } });
   let skip: (() => boolean) | undefined;
 
   function Probe() {

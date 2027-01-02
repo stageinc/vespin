@@ -84,17 +84,14 @@ async function openClip({ name, mediaId, base64 }: (typeof CLIPS)[number]) {
   localStorage.clear();
   await page.viewport(1200, 800);
   fakeActPort({});
-  handState(
-    {},
-    {
-      tasks: IDLE_TASKS_VIEW,
-      [LIVE_READ.DESCRIPTION_COMMENTS]: {
-        [COMMENT_SUBJECT.DESCRIPTION]: {},
-        [COMMENT_SUBJECT.PAGE]: {},
-        [COMMENT_SUBJECT.MEDIA]: { [mediaId]: { rows: [] } },
-      },
+  handState({
+    tasks: IDLE_TASKS_VIEW,
+    [LIVE_READ.DESCRIPTION_COMMENTS]: {
+      [COMMENT_SUBJECT.DESCRIPTION]: {},
+      [COMMENT_SUBJECT.PAGE]: {},
+      [COMMENT_SUBJECT.MEDIA]: { [mediaId]: { rows: [] } },
     },
-  );
+  });
 
   const file = {
     name: `${name}.webm`,

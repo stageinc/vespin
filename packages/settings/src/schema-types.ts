@@ -2,7 +2,6 @@ import type { ProductSettingValue } from "@repo/features/analytics";
 import type { UnparsedWireValue } from "@repo/wire";
 import type { AppSettingId, DescribedSetting } from "@repo/wire/app-settings";
 import type { HostCapability } from "./capabilities.js";
-import type { ExperimentChoices } from "./experiments.js";
 import type { SoundWhen } from "./sound-when.js";
 
 export const SETTINGS_PAGE = {
@@ -59,7 +58,7 @@ export interface SettingGuardResult<Value> {
 }
 
 export interface SettingsVisibility {
-  settings: { experiments: ExperimentChoices; soundWhen?: SoundWhen | undefined };
+  settings: { soundWhen?: SoundWhen | undefined };
   accountDrawn: boolean;
   workspace?: object | undefined;
   capabilities: readonly HostCapability[];

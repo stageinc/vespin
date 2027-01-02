@@ -41,15 +41,12 @@ function pageTitled(title: string): PageLine {
 
 function holdPage(title: string): void {
   writeAppState(
-    stateWith(
-      {},
-      {
-        [LIVE_READ.PAGES]: {
-          [PAGE_OWNER.TASK]: { alerts: { rows: [pageTitled(title)] } },
-          [PAGE_OWNER.AGENT]: {},
-        },
+    stateWith({
+      [LIVE_READ.PAGES]: {
+        [PAGE_OWNER.TASK]: { alerts: { rows: [pageTitled(title)] } },
+        [PAGE_OWNER.AGENT]: {},
       },
-    ),
+    }),
   );
 }
 
@@ -88,29 +85,26 @@ function ItemName({ named }: { named: (name: string | undefined) => void }): nul
 test("an Inbox thread's chip names the mention its stored title opens with", async () => {
   const names: (string | undefined)[] = [];
   writeAppState(
-    stateWith(
-      {},
-      {
-        inbox: {
-          waiting: [
-            {
-              taskId: "alerts",
-              items: [
-                {
-                  id: ITEM_ID,
-                  agentId: "agent-alerts",
-                  title:
-                    "[@Grace Hopper](https://vespin.dev/acme/person/user-grace) approve the alert?",
-                  postedAt: 1,
-                },
-              ],
-            },
-          ],
-          tasks: [],
-          failedRuns: [],
-        },
+    stateWith({
+      inbox: {
+        waiting: [
+          {
+            taskId: "alerts",
+            items: [
+              {
+                id: ITEM_ID,
+                agentId: "agent-alerts",
+                title:
+                  "[@Grace Hopper](https://vespin.dev/acme/person/user-grace) approve the alert?",
+                postedAt: 1,
+              },
+            ],
+          },
+        ],
+        tasks: [],
+        failedRuns: [],
       },
-    ),
+    }),
   );
   root = createRoot(document.createElement("div"));
   act(() =>
@@ -150,7 +144,7 @@ test.each([
   onTestFinished(installFlagClient(flags));
   const known: (string | undefined)[] = [];
   const tasks = { ...IDLE_TASKS_VIEW, taskAgents: [{ ...MANAGER, personalName }] };
-  handState({}, { tasks });
+  handState({ tasks });
   fakeAppBridge(fakeAppBridgeCalls());
   const host = document.createElement("div");
   root = createRoot(host);

@@ -25,22 +25,19 @@ afterEach(() => {
 
 test("an error thrown while turning on this Mac reaches the failure report as its cause", async () => {
   const unreached = new Error("Couldn't reach Vespin. Try again.");
-  handState(
-    {},
-    {
-      account: {
-        status: ACCOUNT_STATUS.SIGNED_IN,
-        id: "user-1",
-        email: "ada@example.com",
-        name: "Ada",
-        provider: ACCOUNT_PROVIDER.GITHUB,
-      },
-      [LIVE_READ.HOSTS]: {
-        "user-1": { rows: { hosts: [], installScriptUrl: "https://example.com/install.sh" } },
-      },
-      [LIVE_READ.THIS_MAC_HOST]: { "user-1": { rows: { deviceId: "mac-1", enrolled: false } } },
+  handState({
+    account: {
+      status: ACCOUNT_STATUS.SIGNED_IN,
+      id: "user-1",
+      email: "ada@example.com",
+      name: "Ada",
+      provider: ACCOUNT_PROVIDER.GITHUB,
     },
-  );
+    [LIVE_READ.HOSTS]: {
+      "user-1": { rows: { hosts: [], installScriptUrl: "https://example.com/install.sh" } },
+    },
+    [LIVE_READ.THIS_MAC_HOST]: { "user-1": { rows: { deviceId: "mac-1", enrolled: false } } },
+  });
   fakeActPort({ [ACT_KIND.HOSTS_THIS_MAC_SET]: () => Promise.reject(unreached) });
 
   const reports: ShownFailureReport[] = [];

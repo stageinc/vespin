@@ -47,13 +47,10 @@ function plan(id: string, position: number, stopAtPercent: number, usedPercent: 
 
 function holdPlans(...subscriptions: readonly SubscriptionKeySummary[]): void {
   writeAppState(
-    stateWith(
-      {},
-      {
-        account: signedInAs(ACCOUNT).account,
-        [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows: { keys: [], subscriptions } }) },
-      },
-    ),
+    stateWith({
+      account: signedInAs(ACCOUNT).account,
+      [LIVE_READ.PROVIDER_KEYS]: { [ACCOUNT.id]: inShown({ rows: { keys: [], subscriptions } }) },
+    }),
   );
 }
 

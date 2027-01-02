@@ -47,7 +47,7 @@ import { PanelHostData } from "../host-data.js";
 import { SHELL_ROOM } from "../shell-room.js";
 import { OpenLinkProvider } from "../tasks/use-open-link.js";
 import { type AnyAct, fakeActPort, fakeActPortCalls } from "../testing/app-bridge.js";
-import { handState, writeExperiments } from "../testing/app-state.js";
+import { handState, writeStateWith } from "../testing/app-state.js";
 import { settleQueries, testQueryClientNow, withQueryClient } from "../testing/copy-feedback.js";
 import { installScrollIntoView } from "../testing/scroll-into-view.js";
 import { tasksControl } from "../testing/tasks-control.js";
@@ -313,8 +313,8 @@ async function mountDrafts(
     },
   };
 
-  handState({}, patch);
-  writeExperiments({}, patch);
+  handState(patch);
+  writeStateWith(patch);
 
   fakeActPort({
     ...fakeActPortCalls(),

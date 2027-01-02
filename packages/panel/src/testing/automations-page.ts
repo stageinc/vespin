@@ -239,7 +239,7 @@ beforeEach(() => {
   world.slackInstalls = [];
   world.integrationsFollowed = new Set();
   fakeActs({
-    requestAppState: () => Promise.resolve(stateWith({}, { tasks: tasksView() })),
+    requestAppState: () => Promise.resolve(stateWith({ tasks: tasksView() })),
     act: (request: AnyAct): Promise<FakeActAnswer> => {
       if (request.kind === ACT_KIND.AUTOMATIONS_CHANGE) {
         world.changes.push(request.payload);

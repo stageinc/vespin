@@ -55,7 +55,7 @@ const MEMBERS: readonly WorkspaceMember[] = [
 ];
 
 const LISTED_ACME = {
-  tasks: { ...stateWith({}, {}).tasks, workspaces: [ACME], workspacesStatus: TASKS_READ.READY },
+  tasks: { ...stateWith().tasks, workspaces: [ACME], workspacesStatus: TASKS_READ.READY },
   [LIVE_READ.WORKSPACE_MEMBERS]: { [ACME.id]: { rows: { members: MEMBERS } } },
 };
 
@@ -351,7 +351,7 @@ function mountUsage(
     },
   });
 
-  handState({}, LISTED_ACME);
+  handState(LISTED_ACME);
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -999,7 +999,7 @@ test("formats zero-baseline Est. API value trends in dollars, not microdollars",
     },
   });
 
-  handState({}, LISTED_ACME);
+  handState(LISTED_ACME);
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -1055,7 +1055,7 @@ test("switching between members holds the last figures, busy, and flashes no fal
     },
   });
 
-  handState({}, LISTED_ACME);
+  handState(LISTED_ACME);
 
   const container = document.createElement("div");
   document.body.append(container);

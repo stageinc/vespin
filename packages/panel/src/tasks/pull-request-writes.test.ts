@@ -32,7 +32,7 @@ afterEach(() => {
 
 async function mountDemoWrites(): Promise<() => PullRequestWrites | undefined> {
   await loadTasksFixture();
-  handState({}, { run: { ...stateWith({}, {}).run, fixtureMode: true, ...PUBLIC_DEMO_RUN } });
+  handState({ run: { ...stateWith().run, fixtureMode: true, ...PUBLIC_DEMO_RUN } });
   let writes: PullRequestWrites | undefined;
 
   function Writes() {
