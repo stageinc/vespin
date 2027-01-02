@@ -256,12 +256,14 @@ function UsageBar({ share, attention }: { readonly share: number; readonly atten
           frame({ width: USAGE_BAR.WIDTH, height: USAGE_BAR.HEIGHT }),
         ]}
       />
-      <Capsule
-        modifiers={[
-          foregroundStyle(attention ? colors.ATTENTION : colors.WORKING),
-          frame({ width: Math.max(filled, USAGE_BAR.HEIGHT), height: USAGE_BAR.HEIGHT }),
-        ]}
-      />
+      {share === 0 ? null : (
+        <Capsule
+          modifiers={[
+            foregroundStyle(attention ? colors.ATTENTION : colors.WORKING),
+            frame({ width: Math.max(filled, USAGE_BAR.HEIGHT), height: USAGE_BAR.HEIGHT }),
+          ]}
+        />
+      )}
     </ZStack>
   );
 }
