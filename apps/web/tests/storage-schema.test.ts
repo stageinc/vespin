@@ -83,7 +83,6 @@ const DECLARED_TABLES = [
   "host_workspace_seed",
   "hosted_usage",
   "inbox_item",
-  "inbox_item_read",
   "inbox_message",
   "inbox_message_alias",
   "inbox_message_version",
