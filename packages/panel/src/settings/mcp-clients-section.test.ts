@@ -10,7 +10,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
 import "../query-client.js";
 import { fakeActPort } from "../testing/app-bridge.js";
-import { handState, writeExperiments } from "../testing/app-state.js";
+import { handState, writeStateWith } from "../testing/app-state.js";
 import { withQueryClient } from "../testing/copy-feedback.js";
 import { CliSection } from "./cli-section.js";
 import { McpSection } from "./mcp-clients-section.js";
@@ -43,7 +43,7 @@ function press(text: string): void {
   act(() => found.click());
 }
 
-function holding(clients: readonly McpClient[]): Parameters<typeof handState>[1] {
+function holding(clients: readonly McpClient[]): Parameters<typeof handState>[0] {
   return {
     account: {
       status: ACCOUNT_STATUS.SIGNED_IN,
@@ -64,7 +64,7 @@ test("Cancel and new MCP grants close setup, including a reconnect with the same
     client(FIRST_PARTY_OAUTH_CLIENT_ID.CLI, "Vespin CLI"),
   ];
 
-  handState({}, holding([listed]));
+  handState(holding([listed]));
   fakeActPort({
     [ACT_KIND.MCP_CLIENTS_REVOKE]: async () => ({ serverUrl: SERVER_URL, clients: signedIn }),
   });
@@ -98,12 +98,12 @@ test("Cancel and new MCP grants close setup, including a reconnect with the same
 
   await open();
   expect(container.textContent).not.toContain("dean@example.com");
-  act(() => writeExperiments({}, holding(signedIn)));
+  act(() => writeStateWith(holding(signedIn)));
   await vi.waitFor(() => expect(container.textContent).toContain("dean@example.com"));
   expect(container.textContent).toContain(command);
 
   const app = client("codex", "Codex");
-  act(() => writeExperiments({}, holding([...signedIn, app])));
+  act(() => writeStateWith(holding([...signedIn, app])));
   await vi.waitFor(() => expect(container.textContent).not.toContain(command));
   expect(container.textContent).toContain("Codex");
 
@@ -112,16 +112,16 @@ test("Cancel and new MCP grants close setup, including a reconnect with the same
   await vi.waitFor(() => press("Disconnect app"));
   await vi.waitFor(() => expect(container.textContent).toContain("Disconnected"));
 
-  act(() => writeExperiments({}, holding(signedIn)));
+  act(() => writeStateWith(holding(signedIn)));
   await open();
   expect(container.textContent).toContain("Disconnected");
 
   const reconnected = { ...app, allowedAt: 1_700_000_001_000 };
-  act(() => writeExperiments({}, holding([...signedIn, reconnected])));
+  act(() => writeStateWith(holding([...signedIn, reconnected])));
   await vi.waitFor(() => expect(container.textContent).not.toContain("Disconnected"));
   expect(container.textContent).not.toContain(command);
   expect(container.querySelector('button[aria-label="Codex actions"]')).not.toBeNull();
 
-  act(() => writeExperiments({}, holding(signedIn)));
+  act(() => writeStateWith(holding(signedIn)));
   await vi.waitFor(() => expect(container.textContent).not.toContain("Codex"));
 });

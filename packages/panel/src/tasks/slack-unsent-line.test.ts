@@ -106,20 +106,17 @@ function mountLine(
     [ACT_KIND.SLACK_MANAGER_APP_INSTALL_URL]: install,
     [ACT_KIND.SLACK_CONFIG_TOKEN_SAVE]: () => Promise.resolve({ saved: true }),
   });
-  handState(
-    {},
-    {
-      [LIVE_READ.WORKSPACE_INTEGRATIONS]: {
-        [MANAGER.workspaceId]: {
-          rows: {
-            linear: { configured: false, organizations: [] },
-            slack: { configured: true, team: { id: "T0ACME", name: "Acme" } },
-            sentry: { configured: false, installations: [] },
-          },
+  handState({
+    [LIVE_READ.WORKSPACE_INTEGRATIONS]: {
+      [MANAGER.workspaceId]: {
+        rows: {
+          linear: { configured: false, organizations: [] },
+          slack: { configured: true, team: { id: "T0ACME", name: "Acme" } },
+          sentry: { configured: false, installations: [] },
         },
       },
     },
-  );
+  });
 
   const following = taskListFollowing();
   following.write(1, { tasks: [], taskAgents: [MANAGER] });

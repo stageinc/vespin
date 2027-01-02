@@ -5,12 +5,7 @@ import { INBOX_SCOPE_KIND } from "@repo/features/agent-view";
 import { INBOX_STATUS } from "@repo/features/inbox-wire";
 import { LIVE_READ } from "@repo/features/live-wire";
 import { rootOfThreadRead } from "@repo/features/manager-chat-thread-read";
-import {
-  APP_SETTING_DEFAULTS,
-  NO_EXPERIMENTS,
-  PULL_REQUEST_OPEN,
-  type PullRequestOpen,
-} from "@repo/settings";
+import { APP_SETTING_DEFAULTS, PULL_REQUEST_OPEN, type PullRequestOpen } from "@repo/settings";
 import { expect, vi } from "vitest";
 import type { AppHostRead, AppState, AppStateSnapshot } from "./app-state.js";
 import {
@@ -477,7 +472,6 @@ it("pull requests open on GitHub only for a signed-in account that chose it", ()
     window: { fullScreen: false },
     settings: {
       stored: { ...APP_SETTING_DEFAULTS, ...(pullRequestOpen && { pullRequestOpen }) },
-      experiments: NO_EXPERIMENTS,
       accountRead: true,
     },
   });

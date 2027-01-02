@@ -194,12 +194,12 @@ async function drawSidebar(
   tasks: ListedTasksView = LISTED,
   at = `/${ACME.slug}/agent/${RELEASE.id}`,
   group = "Managers",
-  reads: Parameters<typeof handState>[1] = {},
+  reads: Parameters<typeof handState>[0] = {},
   answer: (request: AnyAct) => Promise<FakeActAnswer> = () =>
     Promise.resolve({ status: FAKE_ANSWER.REFUSED, reason: "Not here." }),
 ): Promise<HTMLElement> {
   fakeActs({ act: answer });
-  handState({}, { tasks, account: READER, ...reads });
+  handState({ tasks, account: READER, ...reads });
   const visit = await drawAppWindow();
   await visit(at);
   const managers = document.querySelector<HTMLElement>(`nav[aria-label="${group}"]`);
@@ -1020,17 +1020,14 @@ async function drawSettingsPage(
       return Promise.resolve({ status: FAKE_ANSWER.REFUSED, reason: "Not here." });
     },
   });
-  handState(
-    {},
-    {
-      tasks: { ...LISTED, workspaces: [workspace] },
-      account: READER,
-      [LIVE_READ.WORKSPACE_MEMBERS]: { [ACME.id]: { rows: { members: [DANA, RAJ] } } },
-      [LIVE_READ.WORKSPACE_INVITATIONS]: { [ACME.id]: { rows: [INVITED] } },
-      [LIVE_READ.ACCOUNT_PREFERENCES]: { [READER.id]: { [ACME.id]: { rows: PREFERENCES } } },
-      [LIVE_READ.MODELS]: { [READER.id]: { [ACME.id]: { rows: { models: [OPUS] } } } },
-    },
-  );
+  handState({
+    tasks: { ...LISTED, workspaces: [workspace] },
+    account: READER,
+    [LIVE_READ.WORKSPACE_MEMBERS]: { [ACME.id]: { rows: { members: [DANA, RAJ] } } },
+    [LIVE_READ.WORKSPACE_INVITATIONS]: { [ACME.id]: { rows: [INVITED] } },
+    [LIVE_READ.ACCOUNT_PREFERENCES]: { [READER.id]: { [ACME.id]: { rows: PREFERENCES } } },
+    [LIVE_READ.MODELS]: { [READER.id]: { [ACME.id]: { rows: { models: [OPUS] } } } },
+  });
   const visit = await drawAppWindow();
   await visit(`/${ACME.slug}/settings/${page}`);
 

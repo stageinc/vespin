@@ -8,6 +8,7 @@ import {
 import { WORKSPACE_INVITATIONS_READ, WORKSPACE_MEMBERS_READ } from "@repo/features/workspace-live";
 import { workspaceSchema } from "@repo/features/workspace-wire";
 import { Schema } from "effect";
+import { INBOX_KEPT_READ, TASK_KEPT_READ } from "./device-stored.js";
 import { placedInboxItemSchema } from "./inbox-collections.js";
 
 export const KEPT_KIND = {
@@ -45,14 +46,26 @@ export const keptRowSchemas = Schema.Struct({
 const KEPT_ROW = keptRowSchemas.fields;
 
 export const KEPT_LIST = {
-  TASK_LIST_PLANS: { name: "taskList.plans", kind: KEPT_KIND.PLAN, row: KEPT_ROW[KEPT_KIND.PLAN] },
+  TASK_LIST_PLANS: {
+    name: TASK_KEPT_READ.PLANS,
+    kind: KEPT_KIND.PLAN,
+    row: KEPT_ROW[KEPT_KIND.PLAN],
+  },
   TASK_LIST_AGENTS: {
-    name: "taskList.agents",
+    name: TASK_KEPT_READ.AGENTS,
     kind: KEPT_KIND.AGENT,
     row: KEPT_ROW[KEPT_KIND.AGENT],
   },
-  COLD_PLANS: { name: "coldTasks.plans", kind: KEPT_KIND.PLAN, row: KEPT_ROW[KEPT_KIND.PLAN] },
-  COLD_AGENTS: { name: "coldTasks.agents", kind: KEPT_KIND.AGENT, row: KEPT_ROW[KEPT_KIND.AGENT] },
+  COLD_PLANS: {
+    name: TASK_KEPT_READ.COLD_PLANS,
+    kind: KEPT_KIND.PLAN,
+    row: KEPT_ROW[KEPT_KIND.PLAN],
+  },
+  COLD_AGENTS: {
+    name: TASK_KEPT_READ.COLD_AGENTS,
+    kind: KEPT_KIND.AGENT,
+    row: KEPT_ROW[KEPT_KIND.AGENT],
+  },
   SIDEBAR_SECTIONS: {
     name: "sidebar.sections",
     kind: KEPT_KIND.TASK_SECTIONS,
@@ -79,5 +92,5 @@ export const KEPT_LIST = {
     kind: KEPT_KIND.AUTOMATION,
     row: KEPT_ROW[KEPT_KIND.AUTOMATION],
   },
-  INBOX: { name: "inbox", kind: KEPT_KIND.INBOX_ITEM, row: KEPT_ROW[KEPT_KIND.INBOX_ITEM] },
+  INBOX: { name: INBOX_KEPT_READ, kind: KEPT_KIND.INBOX_ITEM, row: KEPT_ROW[KEPT_KIND.INBOX_ITEM] },
 } as const;

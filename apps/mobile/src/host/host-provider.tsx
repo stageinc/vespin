@@ -3,10 +3,14 @@ import { TASKS_READ } from "@repo/features/tasks-view";
 import type { ActPortClient } from "@repo/host/contract";
 import type { InboxRowsSource } from "@repo/host/inbox-rows";
 import type { KeptNowRead } from "@repo/host/kept-now";
-import { HostDataProvider } from "@repo/host/react";
+import {
+  type EntityReadPort,
+  EntityReadProvider,
+  entityReadsInMemory,
+  HostDataProvider,
+} from "@repo/host/react";
 import { indexWhenSettled, type TaskListCollections } from "@repo/host/task-list-following";
 import { useHeldWhileHidden } from "@repo/ui-native";
-import type { Collection } from "@tanstack/react-db";
 import type { QueryClient } from "@tanstack/react-query";
 import { Effect } from "effect";
 import Constants from "expo-constants";
@@ -27,6 +31,7 @@ import { AppState } from "react-native";
 import { attachmentTelemetry } from "../attachment-reports.js";
 import { crashReportsErrorReporting, reportHostFailure } from "../crash-reports.js";
 import { failureCounts } from "../failure-reports.js";
+import { watchJourneys } from "../journey-reports.js";
 import {
   hearLaunchPhases,
   LAUNCH_PHASE,
@@ -41,6 +46,7 @@ import { onAppActiveChanged } from "./app-active.js";
 import {
   deviceSeams,
   followNetworkContext,
+  followPowerContext,
   hostStateRoot,
   onNetworkChanged,
 } from "./device-seams.js";
@@ -82,6 +88,7 @@ type Standing =
   | {
       readonly client: QueryClient;
       readonly taskList: TaskListCollections;
+      readonly entities: EntityReadPort;
       readonly acts: ActPortClient;
       readonly follow: HostFollow;
       readonly count: HostCount;
@@ -99,21 +106,6 @@ export function useHostCount(): HostCount {
   if (count === undefined) throw new Error("A screen counted outside the host's provider.");
 
   return count;
-}
-
-export function useTaskListHoldsAny<Row extends object>(
-  collection: Collection<Row, string>,
-): boolean {
-  const subscribe = useCallback(
-    (heard: () => void) => {
-      const subscription = collection.subscribeChanges(heard, { includeInitialState: false });
-
-      return () => subscription.unsubscribe();
-    },
-    [collection],
-  );
-
-  return useSyncExternalStore(subscribe, () => collection.size > 0);
 }
 
 const LAUNCH_SETTLED_IDLE_MS = 2000;
@@ -188,12 +180,12 @@ async function launchOptions(): Promise<MobileHostStartOptions> {
 
   const base = {
     errorReporting: crashReportsErrorReporting,
-    watchActs: attachmentTelemetry.watchUploads,
+    watchActs: (link) => watchJourneys(attachmentTelemetry.watchUploads(link)),
     fixture: launchFixtureProfile(),
     fixtureScenario: launchFixtureScenario(),
     appVersion: APP_VERSION,
     stateRoot: hostStateRoot(),
-  };
+  } satisfies Omit<MobileHostStartOptions, "device">;
 
   if (!launchStubsAuthServer()) return { ...base, device };
   standStubAuthServer(await busyAccountStub());
@@ -251,6 +243,7 @@ function indexWhenAnswered(following: FollowedAppStateInto): () => void {
 export function HostProvider({ children }: { readonly children: ReactNode }) {
   useEffect(() => followOnline(onNetworkChanged), []);
   useEffect(followNetworkContext, []);
+  useEffect(followPowerContext, []);
   const [standing, setStanding] = useState<Standing | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
   const [startCounts] = useState(failureCounts.hostStarts);
@@ -281,8 +274,8 @@ export function HostProvider({ children }: { readonly children: ReactNode }) {
       });
     };
 
-    startHost().then(
-      async (host) => {
+    startHost()
+      .then((host) => {
         if (!live) {
           void host.close();
 
@@ -302,7 +295,7 @@ export function HostProvider({ children }: { readonly children: ReactNode }) {
         );
 
         const client = appQueryClient();
-        const following = followAppStateInto(host.bridge, client);
+        const following = followAppStateInto(host.state, client);
         const stopIndexing = indexWhenAnswered(following);
 
         stopFollowing = () => {
@@ -310,35 +303,20 @@ export function HostProvider({ children }: { readonly children: ReactNode }) {
           following.stop();
         };
 
-        try {
-          await following.written;
-        } catch (error) {
-          console.error(
-            "The host's document could not be read; the next delivery asks again.",
-            error,
-          );
-        }
-
-        if (live) {
-          noteHostStood();
-          setStanding((held) =>
-            held !== undefined && "failed" in held
-              ? held
-              : {
-                  client,
-                  taskList: following.taskList,
-                  acts: host.acts,
-                  follow: host.follow,
-                  count: host.count,
-                  inboxRows: host.inboxRows,
-                  keptNow: host.keptNow,
-                  begin: host.begin,
-                },
-          );
-        } else void host.close();
-      },
-      (cause: unknown) => failed("The app's host could not start.", cause),
-    );
+        noteHostStood();
+        setStanding({
+          client,
+          taskList: following.taskList,
+          entities: entityReadsInMemory(following.taskList),
+          acts: host.acts,
+          follow: host.follow,
+          count: host.count,
+          inboxRows: host.inboxRows,
+          keptNow: host.keptNow,
+          begin: host.begin,
+        });
+      })
+      .catch((cause: unknown) => failed("The app's host could not start.", cause));
 
     return () => {
       live = false;
@@ -380,7 +358,9 @@ export function HostProvider({ children }: { readonly children: ReactNode }) {
       onFocusChanged={onAppActiveChanged}
     >
       <HostCounts.Provider value={standing.count}>
-        <InboxRowsContext.Provider value={standing.inboxRows}>{children}</InboxRowsContext.Provider>
+        <InboxRowsContext.Provider value={standing.inboxRows}>
+          <EntityReadProvider value={standing.entities}>{children}</EntityReadProvider>
+        </InboxRowsContext.Provider>
       </HostCounts.Provider>
     </HostDataProvider>
   );

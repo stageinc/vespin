@@ -62,7 +62,7 @@ async function mountPage() {
       });
     },
   });
-  handState({}, {});
+  handState();
 
   const drawn = createRoot(document.body.appendChild(document.createElement("div")));
   root = drawn;

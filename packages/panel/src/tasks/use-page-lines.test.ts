@@ -80,24 +80,21 @@ function Pages({ onScreen, pageId }: { onScreen: boolean; pageId: string }): Rea
 }
 
 function mountPages(held: HeldPages) {
-  const document = stateWith(
-    {},
-    {
-      [LIVE_READ.PAGES]: { [PAGE_OWNER.TASK]: heldAnswer(held), [PAGE_OWNER.AGENT]: {} },
-      [LIVE_READ.POOL_ROWS]: {
-        [POOL_KIND.PAGE]: {
-          [POOL_INDEX.TASK]: {
-            [TASK_ID]: {
-              rows: [
-                { ...line(OLDER_PAGE, "Kept older", 1), taskId: TASK_ID },
-                { ...line(NEWER_PAGE, "Kept newer", 2), taskId: TASK_ID },
-              ],
-            },
+  const document = stateWith({
+    [LIVE_READ.PAGES]: { [PAGE_OWNER.TASK]: heldAnswer(held), [PAGE_OWNER.AGENT]: {} },
+    [LIVE_READ.POOL_ROWS]: {
+      [POOL_KIND.PAGE]: {
+        [POOL_INDEX.TASK]: {
+          [TASK_ID]: {
+            rows: [
+              { ...line(OLDER_PAGE, "Kept older", 1), taskId: TASK_ID },
+              { ...line(NEWER_PAGE, "Kept newer", 2), taskId: TASK_ID },
+            ],
           },
         },
       },
     },
-  );
+  });
 
   fakeAppBridge({
     requestAppState: () => Promise.resolve(structuredClone(document)),

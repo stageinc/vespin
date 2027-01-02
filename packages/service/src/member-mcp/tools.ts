@@ -33,15 +33,10 @@ import {
   descriptionCommentWordsSchema,
 } from "@repo/features/description-comment-wire";
 import { locatedPhrase } from "@repo/features/description-notes";
-import { agentFeedbackRequestSchema } from "@repo/features/feedback-wire";
 import {
   githubPullRequestNumberSchema,
   githubRepositoryFullNameSchema,
 } from "@repo/features/github-repositories-wire";
-import {
-  installedSkillInstallRequestSchema,
-  SKILL_PASTE_KIND,
-} from "@repo/features/installed-skill-route-wire";
 import {
   INSTALLED_SKILL_MAIN_FILE,
   INSTALLED_SKILL_REFUSAL,
@@ -67,7 +62,6 @@ import {
   PULL_REQUEST_WRITE_OUTCOME,
   type PullRequestWriteAnswer,
 } from "@repo/features/pull-request-write-wire";
-import { workspaceSentryDisconnectRequestSchema } from "@repo/features/sentry-install-wire";
 import { parseSkillPaste } from "@repo/features/skill-paste";
 import type { WorkspaceSlackBot } from "@repo/features/slack-bot-wire";
 import {
@@ -82,12 +76,6 @@ import {
   type TaskFileRefusal,
   type TaskTreeAnswer,
 } from "@repo/features/task-wire";
-import {
-  WORKSPACE_ENVIRONMENT_BOUNDS,
-  type WorkspaceEnvironmentAnswer,
-  workspaceVariableNameSchema,
-  workspaceVariablePutRequestSchema,
-} from "@repo/features/workspace-environment-wire";
 import {
   workspaceInvitationCancelSchema,
   workspaceInviteRequestSchema,
@@ -108,7 +96,16 @@ import {
   workspacePhotoSetRequestSchema,
   workspaceRenameRequestSchema,
 } from "@repo/features/workspace-wire";
+import { agentFeedbackRequestSchema } from "@repo/wire/account";
 import { describeWire } from "@repo/wire/effect";
+import { installedSkillInstallRequestSchema, SKILL_PASTE_KIND } from "@repo/wire/installed-skills";
+import {
+  WORKSPACE_ENVIRONMENT_BOUNDS,
+  type WorkspaceEnvironmentAnswer,
+  workspaceVariableNameSchema,
+  workspaceVariablePutRequestSchema,
+} from "@repo/wire/workspace-environment";
+import { workspaceSentryDisconnectRequestSchema } from "@repo/wire/workspace-sentry";
 import { Effect, Option, Predicate, Redacted, Result, Schema } from "effect";
 import { writeOwnPreferences } from "../accounts/account-preferences.js";
 import { accountProcedureSeams } from "../accounts/account-seams.js";
@@ -2263,10 +2260,10 @@ const MEMBER_LIST_AUTOMATIONS_TOOL = memberMcpTool({
   name: MEMBER_MCP_TOOL.LIST_AUTOMATIONS,
   description:
     "List the automations of a workspace the member belongs to that the member may read, " +
-    "newest first: each with its id, name, whether it is on, its trigger, the start of its " +
-    "prompt, the model and effort its runs take, its repositories, where its runs land, its " +
-    "scope, when it is next due, its newest run, and whether the member made it " +
-    "(madeByYourDeveloper). Name an automationId to read that one whole, in whichever of the " +
+    "newest first: each with its id, name, `mention`, its mention link, whether it is on, its " +
+    "trigger, the start of its prompt, the model and effort its runs take, its repositories, " +
+    "where its runs land, its scope, when it is next due, its newest run, and whether the " +
+    "member made it (madeByYourDeveloper). Name an automationId to read that one whole, in whichever of the " +
     "member's workspaces it stands, its prompt in full and its newest runs, each with why it " +
     "was skipped or failed and the agent it started. An automation fires on a schedule, a " +
     "GitHub event, a webhook, or a Sentry event, and starts an agent on its prompt, as its " +

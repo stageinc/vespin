@@ -6,6 +6,7 @@ import { SANDBOX_TUNNEL } from "@repo/features/sandbox-tunnel-wire";
 import { BASE_SNAPSHOT_BUILD } from "@repo/service/agents/base-snapshot-build-bounds";
 import { TURN_DELIVERY } from "@repo/service/agents/coder-host/turn-delivery-bounds";
 import { MANAGER_PHOTO_FUNCTION } from "@repo/service/agents/manager-photo-function";
+import { LLM_PROXY_PATH } from "@repo/service/agents/sandbox-llm-proxy-token";
 import { SANDBOX_RELEASE } from "@repo/service/agents/sandbox-release-bounds";
 import { WORKSPACE_MCP_FUNCTION, WORKSPACE_MCP_PATH } from "@repo/service/agents/workspace-mcp/app";
 import { AUTOMATION_RUNS } from "@repo/service/automations/automation-run-bounds";
@@ -44,6 +45,7 @@ const FUNCTION_GROUP = {
   MANAGER_FACE_PICTURE: "manager-face-picture",
   MANAGER_PHOTO: "manager-photo",
   VOICE_CALL: "voice-call",
+  LLM_PROXY: "llm-proxy",
 } as const;
 
 type FunctionGroup = (typeof FUNCTION_GROUP)[keyof typeof FUNCTION_GROUP];
@@ -99,6 +101,11 @@ const GROUPS: readonly GroupDefinition[] = [
     file: FUNCTION_GROUP.VOICE_CALL,
     maxDuration: VOICE_CALL_FUNCTION.MAX_DURATION_SECONDS,
     routes: [routeKeyOf(VOICE_CALL_FUNCTION.ROUTE_PATH)],
+  },
+  {
+    file: FUNCTION_GROUP.LLM_PROXY,
+    maxDuration: FUNCTION_DURATION_LIMIT_SECONDS,
+    routes: [routeKeyOf(LLM_PROXY_PATH)],
   },
 ];
 

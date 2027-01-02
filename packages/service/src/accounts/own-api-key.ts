@@ -62,6 +62,7 @@ export const GATEWAY_UNREACHED = "gateway-unreached";
 type GatewayUnreached = typeof GATEWAY_UNREACHED;
 
 export interface AgentApiKey {
+  readonly id: string | undefined;
   readonly key: Redacted.Redacted<string>;
   readonly baseUrl: string | undefined;
 }
@@ -168,7 +169,7 @@ function openedOwnKey(
   lookup: ApiKeyLookup,
 ): TaskStoreEffect<OpenedKey> {
   return Effect.map(apiKeyRowsFor(userId, workspaceId, lookup), (rows) => {
-    const provided = rows.filter((each) => each.provider === provider);
+    const provided = rows.filter((each) => !each.paused && each.provider === provider);
     const named = provided.find((each) => each.id === keyId);
 
     if (named !== undefined && !admitted(named)) return GATEWAY_UNREACHED;
@@ -183,7 +184,7 @@ function openedOwnKey(
       const opened = openStoredProviderKey(parsed.success, userId, row);
 
       if (Result.isSuccess(opened)) {
-        return { key: opened.success, baseUrl: row.baseUrl ?? undefined };
+        return { id: row.id, key: opened.success, baseUrl: row.baseUrl ?? undefined };
       }
     }
 
@@ -221,7 +222,7 @@ export function agentApiKeyOf(
   return Effect.gen(function* () {
     const standIn = (yield* previewKeysOf(userId, environment))[provider];
 
-    if (standIn !== undefined) return { key: standIn, baseUrl: undefined };
+    if (standIn !== undefined) return { id: undefined, key: standIn, baseUrl: undefined };
 
     return yield* openedOwnKey(
       userId,

@@ -145,7 +145,7 @@ import {
   setPlanOfferedModels,
   setPlanStatus,
   setPlanUsageWindows,
-  setProviderKeyForAgents,
+  setProviderKeyPaused,
   setSubscriptionLabel,
   setSubscriptionStopAt,
   withProviderKeyLocked,
@@ -668,12 +668,12 @@ it.layer(getTestDB())("one account's own rows, which no other account reads or w
           assert.deepEqual(yield* listAccountProviderKeyRows(owner, elsewhere), []);
           yield* removeProviderKey(yield* memberDb(owner), elsewhere, ANTHROPIC, API_KEY);
           assert.equal(
-            yield* setProviderKeyForAgents(
+            yield* setProviderKeyPaused(
               yield* memberDb(owner),
               elsewhere,
               ANTHROPIC,
               API_KEY,
-              false,
+              true,
             ),
             false,
           );
@@ -1063,7 +1063,7 @@ it.layer(getTestDB())("one account's own rows, which no other account reads or w
 
           const shownOf = (account: string, workspaceId: string) =>
             Effect.map(listProviderKeyRows(account, workspaceId, CLAUDE_SETUP_TOKEN), (rows) =>
-              rows.map((row) => [row.sealedKey, row.status, row.forAgents]),
+              rows.map((row) => [row.sealedKey, row.status, row.paused]),
             );
 
           yield* setPlanStatus({
@@ -1087,19 +1087,19 @@ it.layer(getTestDB())("one account's own rows, which no other account reads or w
             subscriptionId: first,
           });
           assert.equal(
-            yield* setProviderKeyForAgents(
+            yield* setProviderKeyPaused(
               yield* memberDb(owner),
               ownerWorkspace,
               ANTHROPIC,
               CLAUDE_SETUP_TOKEN,
-              false,
+              true,
               second,
             ),
             true,
           );
           assert.deepEqual(yield* shownOf(owner, ownerWorkspace), [
-            ["first", PROVIDER_KEY_STATUS.INVALID, true],
-            ["second", PROVIDER_KEY_STATUS.LIMIT_REACHED, false],
+            ["first", PROVIDER_KEY_STATUS.INVALID, false],
+            ["second", PROVIDER_KEY_STATUS.LIMIT_REACHED, true],
           ]);
 
           yield* setPlanStatus({
@@ -1116,8 +1116,8 @@ it.layer(getTestDB())("one account's own rows, which no other account reads or w
           assert.deepEqual(
             yield* shownOf(owner, ownerWorkspace),
             [
-              ["first", PROVIDER_KEY_STATUS.INVALID, true],
-              ["second", PROVIDER_KEY_STATUS.LIMIT_REACHED, false],
+              ["first", PROVIDER_KEY_STATUS.INVALID, false],
+              ["second", PROVIDER_KEY_STATUS.LIMIT_REACHED, true],
             ],
             "verified from a turn that opened before statusAt never lifts a newer limit",
           );
@@ -1147,19 +1147,19 @@ it.layer(getTestDB())("one account's own rows, which no other account reads or w
           assert.deepEqual(
             yield* shownOf(owner, ownerWorkspace),
             [
-              ["first", PROVIDER_KEY_STATUS.INVALID, true],
-              ["second", PROVIDER_KEY_STATUS.VERIFIED, false],
+              ["first", PROVIDER_KEY_STATUS.INVALID, false],
+              ["second", PROVIDER_KEY_STATUS.VERIFIED, true],
             ],
             "verified from a warm runner's later turn lifts a limit on the same credential while invalid stays sticky",
           );
 
           assert.equal(
-            yield* setProviderKeyForAgents(
+            yield* setProviderKeyPaused(
               yield* memberDb(other),
               otherWorkspace,
               ANTHROPIC,
               CLAUDE_SETUP_TOKEN,
-              false,
+              true,
               first,
             ),
             false,

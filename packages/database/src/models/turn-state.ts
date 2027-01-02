@@ -1,7 +1,6 @@
 import { AGENT_MACHINE, AGENT_PAYER, agentPayerSchema } from "@repo/features/agent-wire";
 import { PERSISTENT_EFFORT } from "@repo/features/models-wire";
 import { TURN_DEADLINE } from "@repo/features/turn-deadline";
-import { TurnFilesSummarySchema, type TurnFilesSummaryView } from "@repo/features/turn-files-wire";
 import {
   SANDBOX_PROVIDER,
   TURN_OPEN,
@@ -260,7 +259,6 @@ const endOpen = SqlSchema.findAll({
     failureDetail: Schema.NullOr(Schema.String),
     usage: Schema.NullOr(TurnUsageColumnSchema),
     responseIds: Schema.Array(Schema.String),
-    files: Schema.NullOr(TurnFilesSummarySchema),
   }),
   Result: Schema.Struct({
     id: Schema.String,
@@ -279,7 +277,6 @@ const endOpen = SqlSchema.findAll({
           failureDetail: row.failureDetail,
           usage: row.usage,
           responseIds: [...row.responseIds],
-          files: row.files,
           payer: sql`(select ${agentTable.payer} from ${agentTable} where ${agentTable.conversationId} = coalesce((select ${conversations.parentConversationId} from ${conversations} where ${conversations.id} = ${turns.conversationId}), ${turns.conversationId}))`,
         })
         .where(
@@ -620,6 +617,8 @@ const moveRunning = SqlSchema.findAll({
     turnId: Schema.String,
     conversationId: Schema.String,
     attempt: Schema.Number,
+    model: Schema.String,
+    reasoningEffort: Schema.String,
     at: Schema.Date,
   }),
   Result: IdSchema,
@@ -629,6 +628,8 @@ const moveRunning = SqlSchema.findAll({
         .update(turns)
         .set({
           status: TURN_STATUS.RUNNING,
+          model: row.model,
+          reasoningEffort: row.reasoningEffort,
           waitsUntil: unpaused(sql`null`, turns.waitsUntil),
           capFrom: unpaused(capFromBy(row.at), turns.capFrom),
           attempt: row.attempt,
@@ -1305,7 +1306,6 @@ export interface TurnEnd {
   readonly failureDetail: string | null;
   readonly usage: typeof TurnUsageColumnSchema.Type | null;
   readonly responseIds: readonly string[];
-  readonly files: TurnFilesSummaryView | null;
 }
 
 export function endTurn(target: TurnTarget, end: TurnEnd): TurnStateEffect<boolean> {
@@ -1476,9 +1476,16 @@ export function supersededTurns(
   );
 }
 
+export interface TurnCarry {
+  readonly turnId: string;
+  readonly attempt: number;
+  readonly model: string;
+  readonly reasoningEffort: string;
+}
+
 export function carryTurn(
   target: TurnTarget,
-  carry: { readonly turnId: string; readonly attempt: number; readonly at: Date },
+  carry: TurnCarry & { readonly at: Date },
 ): TurnStateEffect<boolean> {
   return Effect.map(
     moveRunning({ ...carry, conversationId: target.conversationId }),

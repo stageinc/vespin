@@ -105,7 +105,7 @@ afterEach(() => {
 async function drawWindow(permitted: boolean): Promise<void> {
   replay.apply({ ...WORD, permitted });
   await vi.waitFor(() => expect(app.has_opted_out_capturing()).toBe(!permitted));
-  handState({}, { account: DANA, tasks: TASKS, ...INBOX });
+  handState({ account: DANA, tasks: TASKS, ...INBOX });
   await drawAppWindow({
     recordSurfaceEvent: (name, properties) => {
       const event = productEventFromWire({ name, at: Date.now(), properties });
@@ -177,8 +177,7 @@ test("an account switch is timed from the next account's sign-in reaching the wi
   await drawWindow(true);
   let deliver: (delivery: AppStateDelivery) => void = () => undefined;
   fakeAppBridge({
-    requestAppState: () =>
-      Promise.resolve(stateWith({}, { version: 1, account: DANA, tasks: TASKS })),
+    requestAppState: () => Promise.resolve(stateWith({ version: 1, account: DANA, tasks: TASKS })),
     onAppState: (listener) => {
       deliver = listener;
 

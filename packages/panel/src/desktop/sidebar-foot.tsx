@@ -39,6 +39,7 @@ import {
 import { ReplayPrivate } from "@repo/ui/session-replay-marks";
 import { useMutation } from "@tanstack/react-query";
 import {
+  ChartColumnIcon,
   LifeBuoyIcon,
   LogOutIcon,
   MailIcon,
@@ -46,7 +47,7 @@ import {
   NewspaperIcon,
   UserRoundIcon,
 } from "lucide-react";
-import { useMemo } from "react";
+import { type Ref, useMemo, useRef, useState } from "react";
 import { pressMutation } from "../act-mutations.js";
 import { ACTOR_KIND, type Actor, accountActor, SOMEONE_REASON } from "../actor-model.js";
 import { ACTOR_SIZE, ActorMark, type ActorSize } from "../actor-ref.js";
@@ -58,6 +59,7 @@ import { useOpenPerson } from "../person-door.js";
 import { signOutSayingFailure } from "../settings/account-section.js";
 import { SidebarTip } from "../tips/sidebar-tip.js";
 import { useReadyToastStanding } from "../update-toast.js";
+import { USAGE_WORDS } from "../usage-plans.js";
 import {
   selectCapability,
   selectFixtureMode,
@@ -67,6 +69,8 @@ import {
 import { ActionMenu, type MenuAction, type MenuEntry } from "./action-menu.js";
 import { OfflineMark } from "./offline-mark.js";
 import { usePlacePreload } from "./place-preload.js";
+import { UsagePopover } from "./usage-popover.js";
+import { UsageStrip, useUsageStrip } from "./usage-strip.js";
 
 const ISSUES_URL = "https://github.com/stageinc/vespin/issues";
 
@@ -233,6 +237,7 @@ function accountMenuGroups(
   helpItems: MenuAction[],
   acts: {
     onProfile: (() => void) | undefined;
+    onUsage: () => void;
     onOpenChangelog: () => void;
     onSignOut: () => void;
   },
@@ -242,8 +247,14 @@ function accountMenuGroups(
       ? []
       : [{ label: ACCOUNT_WORDS.PROFILE, icon: <UserRoundIcon />, onSelect: acts.onProfile }];
 
+  const usage = signedIn
+    ? [{ label: USAGE_WORDS.TITLE, icon: <ChartColumnIcon />, onSelect: acts.onUsage }]
+    : [];
+
+  const own = [...profile, ...usage];
+
   const groups: MenuEntry[][] = [
-    ...(profile.length === 0 ? [] : [profile]),
+    ...(own.length === 0 ? [] : [own]),
     [
       { label: "What's new", icon: <NewspaperIcon />, onSelect: acts.onOpenChangelog },
       ...(finger
@@ -272,6 +283,7 @@ function accountMenuGroups(
 
 function useAccountMenuGroups(
   account: AccountSnapshot,
+  onUsage: () => void,
   onSignOut: () => Promise<void>,
 ): MenuEntry[][] {
   const { mutate: openChangelog } = useMutation(pressMutation(ACT_KIND.UPDATE_OPEN_CHANGELOG));
@@ -281,27 +293,33 @@ function useAccountMenuGroups(
 
   return accountMenuGroups(account.status === ACCOUNT_STATUS.SIGNED_IN, finger, helpItems, {
     onProfile,
+    onUsage,
     onOpenChangelog: () => openChangelog(),
     onSignOut: () => void signOutSayingFailure(onSignOut),
   });
 }
 
 function AccountMenu({
+  ref,
   account,
   shown,
+  onUsage,
   onSignOut,
 }: {
+  ref: Ref<HTMLButtonElement>;
   account: AccountSnapshot;
   shown: boolean;
+  onUsage: () => void;
   onSignOut: () => Promise<void>;
 }): React.JSX.Element {
   const signedIn = account.status === ACCOUNT_STATUS.SIGNED_IN;
   const { drawn, close, trigger } = useMenu(shown);
-  const groups = useAccountMenuGroups(account, onSignOut);
+  const groups = useAccountMenuGroups(account, onUsage, onSignOut);
 
   return (
     <>
       <NavItem
+        ref={ref}
         variant={NAV_ITEM_VARIANT.IDENTITY}
         icon={<AccountAvatar account={account} size={ACTOR_SIZE.ROW} />}
         menu={trigger(riseAbove)}
@@ -352,12 +370,36 @@ export function SidebarFoot({
   const callStanding = useCallCardStanding(callDocked);
   const roomy = shown && callDocked && !callStanding && pill === undefined && !toastStanding;
 
+  const signedIn = account.status === ACCOUNT_STATUS.SIGNED_IN;
+  const accountRow = useRef<HTMLButtonElement>(null);
+  const usageStrip = useRef<HTMLButtonElement>(null);
+  const [usageOpen, setUsageOpen] = useState(false);
+
+  if (usageOpen && !(shown && signedIn)) setUsageOpen(false);
+
+  const usage = useUsageStrip(shown && signedIn);
+  const stripShown = usage.lines.length > 0;
+
   return (
     <SidebarFootBox>
       <CallCardDock docked={callDocked} surface={CALL_CARD_SURFACE.SIDEBAR} />
       <SidebarTip accountId={signedInAccountId(account)} workspaceId={workspaceId} roomy={roomy} />
+      {stripShown ? (
+        <UsageStrip
+          ref={usageStrip}
+          usage={usage}
+          expanded={usageOpen}
+          onClick={() => setUsageOpen((open) => !open)}
+        />
+      ) : null}
       <SidebarAccountRow>
-        <AccountMenu account={account} shown={shown} onSignOut={onSignOut} />
+        <AccountMenu
+          ref={accountRow}
+          account={account}
+          shown={shown}
+          onUsage={() => setUsageOpen(true)}
+          onSignOut={onSignOut}
+        />
         <OfflineMark />
         {pill === undefined ? null : <UpdatePill {...pill} />}
         <span className="sidebar-foot-end flex flex-none">
@@ -381,6 +423,14 @@ export function SidebarFoot({
           )}
         </span>
       </SidebarAccountRow>
+      {signedIn ? (
+        <UsagePopover
+          anchor={stripShown ? usageStrip : accountRow}
+          anchorToggles={stripShown}
+          open={usageOpen}
+          onOpenChange={setUsageOpen}
+        />
+      ) : null}
     </SidebarFootBox>
   );
 }

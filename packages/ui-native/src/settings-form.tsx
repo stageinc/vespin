@@ -34,6 +34,7 @@ import {
   fixedSize,
   foregroundStyle,
   frame,
+  labelsHidden,
   lineLimit,
   listRowBackground,
   listRowInsets,
@@ -508,6 +509,45 @@ export function PushRow({ label, symbol, provider, detail, goes, onPress, testId
 
 const ROW_PICTURE_SIDE = MARK_SIZE.ROW_PICTURE;
 
+export function PictureRowFace({
+  label,
+  picture,
+  detail,
+  mark,
+}: {
+  readonly label: string;
+  readonly picture?: ((side: number) => ReactElement) | undefined;
+  readonly detail?: string | undefined;
+  readonly mark?: ReactElement | undefined;
+}) {
+  const colors = useColors();
+  const side = useScaledSize(ROW_PICTURE_SIDE);
+
+  return (
+    <HStack
+      spacing={SPACE_OFF_GRID.S2_5}
+      modifiers={[
+        frame({ minHeight: side }),
+        SwiftModifiers.contentShape(SwiftModifiers.shapes.rectangle()),
+      ]}
+    >
+      <WordsAndEnd
+        words={<Text modifiers={[foregroundStyle(colors.TEXT)]}>{label}</Text>}
+        end={
+          picture === undefined ? (
+            detail === undefined ? null : (
+              <Text modifiers={[foregroundStyle(VALUE_INK)]}>{detail}</Text>
+            )
+          ) : (
+            picture(side)
+          )
+        }
+      />
+      {mark}
+    </HStack>
+  );
+}
+
 export function PictureRow({
   label,
   picture,
@@ -525,9 +565,6 @@ export function PictureRow({
   readonly onPress: () => void;
   readonly testId?: string | undefined;
 }) {
-  const colors = useColors();
-  const side = useScaledSize(ROW_PICTURE_SIDE);
-
   return (
     <PressedRow
       label={label}
@@ -536,24 +573,12 @@ export function PictureRow({
       testId={testId}
       disabled={off}
     >
-      <HStack
-        spacing={SPACE_OFF_GRID.S2_5}
-        modifiers={[SwiftModifiers.contentShape(SwiftModifiers.shapes.rectangle())]}
-      >
-        <WordsAndEnd
-          words={<Text modifiers={[foregroundStyle(colors.TEXT)]}>{label}</Text>}
-          end={
-            picture === undefined ? (
-              detail === undefined ? null : (
-                <Text modifiers={[foregroundStyle(VALUE_INK)]}>{detail}</Text>
-              )
-            ) : (
-              picture(side)
-            )
-          }
-        />
-        <GoesMark goes={PUSH_ROW_GOES.PAGE} />
-      </HStack>
+      <PictureRowFace
+        label={label}
+        picture={picture}
+        detail={detail}
+        mark={<GoesMark goes={PUSH_ROW_GOES.PAGE} />}
+      />
     </PressedRow>
   );
 }
@@ -1412,7 +1437,7 @@ export function FollowerRow({ name, id, picture, role, machines, heard }: Follow
   );
 }
 
-function RowActs({ acts }: { readonly acts: readonly MenuRowAct[] }) {
+export function RowActs({ acts }: { readonly acts: readonly MenuRowAct[] }) {
   const colors = useColors();
 
   return acts.map((act) => (
@@ -1698,6 +1723,13 @@ type ConnectionAct = {
   | { readonly groups: readonly (readonly MenuRowAct[])[]; readonly onPress?: undefined }
 );
 
+export interface ConnectionToggle {
+  readonly on: boolean;
+  readonly disabled?: boolean | undefined;
+  readonly onChange: (on: boolean) => void;
+  readonly testId?: string | undefined;
+}
+
 type ConnectionRowProps = {
   readonly name: string;
   readonly mark?: IntegrationMarkAsset | undefined;
@@ -1709,6 +1741,7 @@ type ConnectionRowProps = {
   readonly macApp?: { readonly icon: MenuPhotoFile | undefined } | undefined;
   readonly lines: readonly ConnectionLine[];
   readonly act?: ConnectionAct | undefined;
+  readonly toggle?: ConnectionToggle | undefined;
   readonly menu?: readonly MemberRowAct[] | undefined;
   readonly swipeSymbols?: boolean | undefined;
   readonly warning?: string | undefined;
@@ -1862,6 +1895,30 @@ function ConnectionActButton({ act }: { readonly act: ConnectionAct }) {
   );
 }
 
+function ConnectionSwitch({
+  name,
+  toggle,
+}: {
+  readonly name: string;
+  readonly toggle: ConnectionToggle;
+}) {
+  const colors = useColors();
+
+  return (
+    <Toggle
+      label={name}
+      isOn={toggle.on}
+      onIsOnChange={toggle.onChange}
+      modifiers={[
+        labelsHidden(),
+        tint(colors.ACCENT),
+        disabled(toggle.disabled === true),
+        ...(toggle.testId === undefined ? [] : [accessibilityIdentifier(toggle.testId)]),
+      ]}
+    />
+  );
+}
+
 export function ConnectionRow({
   name,
   mark,
@@ -1873,6 +1930,7 @@ export function ConnectionRow({
   macApp,
   lines,
   act,
+  toggle,
   menu = [],
   swipeSymbols = false,
   warning,
@@ -1918,7 +1976,7 @@ export function ConnectionRow({
       }
       name={name}
       lines={lines}
-      fillsWords={act !== undefined && !large}
+      fillsWords={(act !== undefined || toggle !== undefined) && !large}
       end={
         onOpen !== undefined ? (
           <HStack spacing={SPACE_OFF_GRID.S2_5}>
@@ -1931,14 +1989,15 @@ export function ConnectionRow({
             )}
             <GoesMark goes={goes} />
           </HStack>
-        ) : act === undefined ? (
+        ) : act === undefined && toggle === undefined ? (
           more
         ) : (
           <HStack
             spacing={SPACE_OFF_GRID.S2_5}
             modifiers={large ? [] : [fixedSize({ horizontal: true, vertical: false })]}
           >
-            <ConnectionActButton act={act} />
+            {act === undefined ? null : <ConnectionActButton act={act} />}
+            {toggle === undefined ? null : <ConnectionSwitch name={name} toggle={toggle} />}
             {more}
           </HStack>
         )
@@ -1954,7 +2013,7 @@ export function ConnectionRow({
     );
   }
 
-  const placed = spokenValue(said);
+  const placed = toggle === undefined ? spokenValue(said) : [];
 
   if (menu.length === 0) return <HStack modifiers={placed}>{drawn}</HStack>;
 

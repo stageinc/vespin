@@ -49,9 +49,29 @@ function gatewayLaunch(baseUrl: string, token: Redacted.Redacted<string>): Harne
   };
 }
 
+const NO_SHELL_TOKEN = "";
+
+function proxiedLaunch(baseUrl: string, token: Redacted.Redacted<string>): HarnessLaunch {
+  return {
+    ...launchCredential(RUNNER_ENV.API_KEY, token),
+    env: {
+      [GATEWAY_ENV.ANTHROPIC_BASE_URL]: baseUrl,
+      [GATEWAY_ENV.ANTHROPIC_AUTH_TOKEN]: NO_SHELL_TOKEN,
+      [RUNNER_ENV.GATEWAY]: RUNNER_GATEWAY.HANDED,
+    },
+  };
+}
+
 function apiKeyLaunch({ key, baseUrl }: AgentApiKey): HarnessLaunch {
   return baseUrl === undefined
-    ? launchCredential(RUNNER_ENV.API_KEY, key)
+    ? {
+        ...launchCredential(RUNNER_ENV.API_KEY, key),
+        proxied: {
+          provider: PROVIDER_KEY_PROVIDER.ANTHROPIC,
+          ownGatewayVariable: GATEWAY_ENV.ANTHROPIC_BASE_URL,
+          launch: proxiedLaunch,
+        },
+      }
     : gatewayLaunch(baseUrl, key);
 }
 

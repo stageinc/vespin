@@ -78,7 +78,7 @@ test("leaving the window while ⌃Tab is held stays on the task the reader was o
     },
   });
 
-  handState({}, { tasks: LISTED });
+  handState({ tasks: LISTED });
   const visit = await drawAppWindow();
 
   for (const { id } of TASKS) await visit(`/${ACME.slug}/task/${id}`);
@@ -130,7 +130,7 @@ test("⌃Tab shows each screen's picture as it was left, never Settings or Admin
     await settleWindow();
   };
 
-  handState({}, { tasks: LISTED, access: { admin: true } });
+  handState({ tasks: LISTED, access: { admin: true } });
   const visit = await drawAppWindow({ captureScreen });
 
   const press = async (address: string) => {

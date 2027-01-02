@@ -23,7 +23,7 @@ import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { entityHasCard } from "../entities/entity-card.js";
-import { fakeActPort, fakeAppBridge } from "../testing/app-bridge.js";
+import { fakeActPort } from "../testing/app-bridge.js";
 import { handState, stateWith } from "../testing/app-state.js";
 import {
   advanceFakeTimers,
@@ -63,9 +63,7 @@ beforeAll(async () => {
   await loadMarkdown();
 });
 
-beforeEach(() => {
-  fakeAppBridge({ wantTaskListRows: () => () => undefined });
-});
+beforeEach(() => {});
 
 afterEach(() => {
   for (const root of roots.splice(0)) act(() => root.unmount());
@@ -116,7 +114,7 @@ async function mount(node: ReactNode, onOpen: (link: ReadLink) => void = () => u
 }
 
 test("a Manager chat message linking to a Vespin message draws the link chip and quote card underneath", async () => {
-  handState({});
+  handState();
   fakeActPort({
     [ACT_KIND.AGENTS_MESSAGE_PREVIEW]: () => Promise.resolve({ preview: PREVIEW }),
   });
@@ -181,7 +179,7 @@ test.each([
   { where: "is a list item", text: `- ${DEAN_NOTE}`, drawn: ["card"] },
   { where: "is in a sentence", text: `See ${DEAN_NOTE} first.`, drawn: ["chip", "card"] },
 ])("a message link that $where draws $drawn", async ({ text, drawn }) => {
-  handState({});
+  handState();
   fakeActPort({
     [ACT_KIND.AGENTS_MESSAGE_PREVIEW]: () => Promise.resolve({ preview: PREVIEW }),
   });
@@ -213,7 +211,7 @@ test.each([
 });
 
 test("cards in one paragraph stand in the order their links were written", async () => {
-  handState({});
+  handState();
   fakeActPort({
     [ACT_KIND.AGENTS_MESSAGE_PREVIEW]: ({ messageId }) =>
       Promise.resolve({ preview: { ...PREVIEW, text: `Quoted ${messageId}` } }),
@@ -230,7 +228,7 @@ test("cards in one paragraph stand in the order their links were written", async
 });
 
 test("a lone message link past the card limit keeps its chip", async () => {
-  handState({});
+  handState();
   fakeActPort({
     [ACT_KIND.AGENTS_MESSAGE_PREVIEW]: () => Promise.resolve({ preview: PREVIEW }),
   });
@@ -242,7 +240,7 @@ test("a lone message link past the card limit keeps its chip", async () => {
 });
 
 test("a lone message link whose message can't be read falls back to its chip", async () => {
-  handState({});
+  handState();
   fakeActPort({
     [ACT_KIND.AGENTS_MESSAGE_PREVIEW]: () =>
       Promise.resolve({ failure: AGENT_CALL_FAILURE.NOT_FOUND }),
@@ -254,7 +252,7 @@ test("a lone message link whose message can't be read falls back to its chip", a
 });
 
 test("a lone message link inside a quoted message draws its chip, never a card in a card", async () => {
-  handState({});
+  handState();
   fakeActPort({
     [ACT_KIND.AGENTS_MESSAGE_PREVIEW]: () =>
       Promise.resolve({ preview: { ...PREVIEW, text: DEAN_NOTE } }),
@@ -268,7 +266,7 @@ test("a lone message link inside a quoted message draws its chip, never a card i
 });
 
 test("a quoted message's picture draws as an inline picture chip read from its own chat, never as its [Picture 1] marker", async () => {
-  handState({});
+  handState();
   const pictures: unknown[] = [];
 
   fakeActPort({
@@ -311,7 +309,7 @@ test("a quoted message's picture draws as an inline picture chip read from its o
 });
 
 test("a streaming coding agent message linking to a Vespin message draws the quote card", async () => {
-  handState({});
+  handState();
   fakeActPort({
     [ACT_KIND.AGENTS_MESSAGE_PREVIEW]: () => Promise.resolve({ preview: PREVIEW }),
   });
@@ -329,7 +327,7 @@ test("a streaming coding agent message linking to a Vespin message draws the quo
 });
 
 test("an agent Inbox thread message linking to a Vespin message draws the quote card", async () => {
-  handState({});
+  handState();
   fakeActPort({
     [ACT_KIND.AGENTS_MESSAGE_PREVIEW]: () => Promise.resolve({ preview: PREVIEW }),
   });
@@ -373,7 +371,7 @@ async function mountPrivateNote(onOpen: (link: ReadLink) => void = () => undefin
 }
 
 test("a link to a message whose agent is still being read draws only the kind word, never its written label", async () => {
-  handState({});
+  handState();
 
   const container = await mountPrivateNote();
 
@@ -382,17 +380,14 @@ test("a link to a message whose agent is still being read draws only the kind wo
 });
 
 test("a link to a message the reader can't open draws a locked Message chip that opens nothing", async () => {
-  const listed = stateWith({}, {});
+  const listed = stateWith();
 
-  handState(
-    {},
-    {
-      tasks: { ...listed.tasks, listed: true, listStatus: TASKS_READ.READY },
-      [LIVE_READ.SHOWN_AGENTS]: {
-        [MANAGER_ID]: { failed: true, cause: agentGoneFacts(undefined) },
-      },
+  handState({
+    tasks: { ...listed.tasks, listed: true, listStatus: TASKS_READ.READY },
+    [LIVE_READ.SHOWN_AGENTS]: {
+      [MANAGER_ID]: { failed: true, cause: agentGoneFacts(undefined) },
     },
-  );
+  });
 
   const opened: ReadLink[] = [];
   const container = await mountPrivateNote((link) => opened.push(link));
@@ -418,7 +413,7 @@ test("a link to a message the reader can't open draws a locked Message chip that
 });
 
 test("an inline message chip with a generic label names the message's author once preview resolves, never its thread or chat", async () => {
-  handState({});
+  handState();
 
   const threadPreview: MessagePreview = {
     authorKind: MANAGER_CHAT_AUTHOR.PERSON,
@@ -456,7 +451,7 @@ test("an inline message chip with a generic label names the message's author onc
 });
 
 test("a message a Slack member wrote shows their name and Slack face on the chip and the quote card, not the Manager's", async () => {
-  handState({});
+  handState();
 
   const picture = "https://avatars.slack-edge.com/2026-12-01/hunter_72.png";
 
@@ -491,8 +486,7 @@ test("a message a Slack member wrote shows their name and Slack face on the chip
 });
 
 test("MessageChipCard resolves thread replies and older messages via the shared preview query", async () => {
-  handState({});
-  fakeAppBridge({ wantTaskListRows: () => () => undefined });
+  handState();
 
   const threadPreview: MessagePreview = {
     authorKind: MANAGER_CHAT_AUTHOR.PERSON,
@@ -526,8 +520,7 @@ test("MessageChipCard resolves thread replies and older messages via the shared 
 });
 
 test("MessageChipCard renders the unavailable state when the preview endpoint refuses", async () => {
-  handState({});
-  fakeAppBridge({ wantTaskListRows: () => () => undefined });
+  handState();
   fakeActPort({
     [ACT_KIND.AGENTS_MESSAGE_PREVIEW]: () =>
       Promise.resolve({ failure: AGENT_CALL_FAILURE.NOT_FOUND }),
@@ -549,7 +542,7 @@ test("MessageChipCard renders the unavailable state when the preview endpoint re
 });
 
 test("no-op echo hover pills are suppressed when a chip has no extra metadata", async () => {
-  handState({});
+  handState();
   expect(entityHasCard({ kind: ENTITY_KIND.SETTINGS }, false)).toBe(false);
   expect(entityHasCard({ kind: ENTITY_KIND.SETTINGS }, true)).toBe(true);
   expect(
@@ -571,7 +564,7 @@ test("a line another agent sent draws its forwarded message live, and from its k
   const holder = { agentId: MANAGER_ID, messageId: "line-1" };
 
   for (const closed of [false, true]) {
-    handState({});
+    handState();
     const asked: boolean[] = [];
 
     fakeActPort({
@@ -599,7 +592,7 @@ test("a line another agent sent draws its forwarded message live, and from its k
 });
 
 test("the card of an Inbox thread's message opens that thread at the message", async () => {
-  handState({});
+  handState();
   const messageId = "5d0f5f3e-2c1d-4c7a-9a55-5e3b6f1d2a10";
   const itemId = "6d0f5f3e-2c1d-4c7a-9a55-5e3b6f1d2a10";
   const opened: ReadLink[] = [];
@@ -631,7 +624,7 @@ test("the card of an Inbox thread's message opens that thread at the message", a
 });
 
 test("a message chip keeps its author and quote card when a later read of the message goes unanswered", async () => {
-  handState({});
+  handState();
   let answered = true;
   let reads = 0;
 
@@ -699,7 +692,7 @@ test("an Inbox row and thread title name a linked message's author from the copy
     dueAsks: [],
   };
 
-  handState({});
+  handState();
   fakeActPort({
     [ACT_KIND.AGENTS_MESSAGE_PREVIEW]: (params: { readonly holderMessageId?: string }) =>
       Promise.resolve(
@@ -736,7 +729,7 @@ test("rereads for a quote not kept yet stop when the service goes unanswered", a
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
 
   try {
-    handState({});
+    handState();
     let heldReads = 0;
 
     fakeActPort({

@@ -83,21 +83,18 @@ function History({ onScreen }: { onScreen: boolean }): React.JSX.Element {
 }
 
 function mountHistory(held: HeldHistory) {
-  const document = stateWith(
-    {},
-    {
-      [LIVE_READ.HISTORY]: heldAnswer(held),
-      [LIVE_READ.POOL_ROWS]: {
-        [POOL_KIND.REVISION]: {
-          [POOL_INDEX.TASK]: {
-            [TASK_ID]: {
-              rows: [{ id: TASK_ID, revisions: [revision(2), revision(1)], earlier: 1 }],
-            },
+  const document = stateWith({
+    [LIVE_READ.HISTORY]: heldAnswer(held),
+    [LIVE_READ.POOL_ROWS]: {
+      [POOL_KIND.REVISION]: {
+        [POOL_INDEX.TASK]: {
+          [TASK_ID]: {
+            rows: [{ id: TASK_ID, revisions: [revision(2), revision(1)], earlier: 1 }],
           },
         },
       },
     },
-  );
+  });
 
   fakeAppBridge({
     requestAppState: () => Promise.resolve(structuredClone(document)),

@@ -73,22 +73,6 @@ const connectedNeonBranch = Effect.gen(function* () {
   return rows[0]?.branch?.trim() || undefined;
 });
 
-export const confirmProductionBranch = /* @__PURE__ */ Effect.fn("web/confirmProductionBranch")(
-  function* (
-    environment: Environment,
-  ): Effect.fn.Return<void, ProductionBranchMoved | SqlError, SqlClient.SqlClient> {
-    if (environment[PREVIEW_FORK_ENVIRONMENT.DEPLOYMENT] !== PRODUCTION_DEPLOYMENT) return;
-
-    const branch = yield* connectedNeonBranch;
-
-    if (branch === PRODUCTION_NEON_BRANCH) return;
-
-    return yield* new ProductionBranchMoved({
-      message: `production is on Neon branch ${branch ?? "unknown"}, not ${PRODUCTION_NEON_BRANCH}: update PRODUCTION_NEON_BRANCH, which keeps the Preview fork scrub off production`,
-    });
-  },
-);
-
 function refused(reason: PreviewForkScrubRefusal, message: string) {
   return Result.fail(new PreviewForkScrubRefused({ reason, message }));
 }
@@ -109,26 +93,54 @@ export function previewForkBranch(
   if (environment[PREVIEW_FORK_ENVIRONMENT.GIT_REF]?.trim() === PRODUCTION_GIT_REF) {
     return refused(
       PREVIEW_FORK_SCRUB_REFUSAL.PRODUCTION_BRANCH,
-      `the Preview fork scrub never runs on a deployment of ${PRODUCTION_GIT_REF}`,
+      `a Preview deployment of ${PRODUCTION_GIT_REF} never migrates or scrubs its database`,
     );
   }
 
   if (!neonBranch) {
     return refused(
       PREVIEW_FORK_SCRUB_REFUSAL.NO_NEON_BRANCH,
-      `the database reports no ${NEON_BRANCH_SETTING}, so the Preview fork scrub cannot tell it is a fork`,
+      `the database reports no ${NEON_BRANCH_SETTING}, so a Preview cannot tell it is a fork to migrate and scrub`,
     );
   }
 
   if (neonBranch === PRODUCTION_NEON_BRANCH) {
     return refused(
       PREVIEW_FORK_SCRUB_REFUSAL.PRODUCTION_DATABASE,
-      "the Preview fork scrub never runs on the production database",
+      "a Preview never migrates or scrubs the production database",
     );
   }
 
   return Result.succeed(neonBranch);
 }
+
+export const confirmDeploymentBranch = /* @__PURE__ */ Effect.fn("web/confirmDeploymentBranch")(
+  function* (
+    environment: Environment,
+  ): Effect.fn.Return<
+    void,
+    ProductionBranchMoved | PreviewForkScrubRefused | SqlError,
+    SqlClient.SqlClient
+  > {
+    const deployment = environment[PREVIEW_FORK_ENVIRONMENT.DEPLOYMENT];
+
+    if (deployment !== PRODUCTION_DEPLOYMENT && deployment !== PREVIEW_DEPLOYMENT) return;
+
+    const branch = yield* connectedNeonBranch;
+
+    if (deployment === PREVIEW_DEPLOYMENT) {
+      yield* Effect.fromResult(previewForkBranch(environment, branch));
+
+      return;
+    }
+
+    if (branch === PRODUCTION_NEON_BRANCH) return;
+
+    return yield* new ProductionBranchMoved({
+      message: `production is on Neon branch ${branch ?? "unknown"}, not ${PRODUCTION_NEON_BRANCH}: update PRODUCTION_NEON_BRANCH, which keeps Preview migrations and the fork scrub off production`,
+    });
+  },
+);
 
 const databaseComment = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -252,6 +264,34 @@ const scrub = (environment: Environment) =>
     );
 
     yield* sql`truncate claude_session_segment, claude_session_blob, attachment_blob_tombstone`;
+
+    yield* sql`
+      truncate session, verification, jwks,
+        oauth_access_token, oauth_refresh_token, oauth_consent,
+        account_chatgpt_device_login, github_personal_token, workspace_environment_variable,
+        custom_mcp_server, integration_connection, slack_config_token, slack_manager_app,
+        device_agent_line, device_agent_request, sandbox_request
+    `;
+
+    yield* sql`delete from account_provider_key`;
+
+    yield* sql`delete from push_device`;
+
+    yield* sql`update account set access_token = null, refresh_token = null, id_token = null`;
+
+    yield* sql`update oauth_client set client_secret = null where client_secret is not null`;
+
+    yield* sql`
+      update slack_installation
+      set bot_key_version = null, bot_sealed_data_key = null, bot_sealed_token = null,
+        bot_user_id = null, bot_scopes = null, bot_id = null, app_id = null
+    `;
+
+    yield* sql`update slack_member set sealed_user_token = null, user_scopes = null`;
+
+    yield* sql`update device set secret_hash = null where secret_hash is not null`;
+
+    yield* sql`update agent set runner_token_hash = null where runner_token_hash is not null`;
 
     return {
       outcome: PREVIEW_FORK_SCRUB_OUTCOME.SCRUBBED,
