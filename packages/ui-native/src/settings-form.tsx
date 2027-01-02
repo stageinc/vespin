@@ -813,7 +813,6 @@ export function MeterRow({
   value,
   share,
   full,
-  spent,
   mark,
   line,
   pin,
@@ -822,7 +821,6 @@ export function MeterRow({
   readonly value: string;
   readonly share: number;
   readonly full: boolean;
-  readonly spent: boolean;
   readonly mark?: { readonly share: number; readonly heard: string } | undefined;
   readonly line?: string | undefined;
   readonly pin?: MeterPin | undefined;
@@ -843,11 +841,7 @@ export function MeterRow({
       <HStack>
         <Text modifiers={[foregroundStyle(colors.TEXT)]}>{label}</Text>
         <Spacer />
-        <Text
-          modifiers={[foregroundStyle(spent ? colors.ATTENTION : VALUE_INK), monospacedDigit()]}
-        >
-          {value}
-        </Text>
+        <Text modifiers={[foregroundStyle(VALUE_INK), monospacedDigit()]}>{value}</Text>
       </HStack>
       <Overlay alignment="leading">
         <ProgressView
