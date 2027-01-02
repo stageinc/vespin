@@ -37,8 +37,6 @@ import {
 } from "@repo/features/agent-credentials-model";
 import { SERVER_SECTION } from "@repo/features/agent-servers-model";
 import type { ProviderKeysAnswerView } from "@repo/features/agent-view";
-import { INTEGRATION_STATUS_WORDS } from "@repo/features/integration-status-words";
-import { INTEGRATION_STATUS } from "@repo/features/integration-wire";
 import { IOS_PLACE_WORDS } from "@repo/features/ios-place-words";
 import { percentWords, planUsageMeters, usageHeardSince } from "@repo/features/plan-usage-model";
 import {
@@ -107,7 +105,6 @@ import { refusalOf, useWrite } from "../use-write.js";
 import { useKeysPlace } from "./keys-place.js";
 
 const WORDS = {
-  CONNECTED: INTEGRATION_STATUS_WORDS[INTEGRATION_STATUS.CONNECTED],
   ADD_PLAN_OR_KEY: "Add plan or key",
   READING: "Loading your keys",
   WORKSPACE_KEYS: "Workspace API keys",
@@ -466,14 +463,10 @@ function PlanSection({
         swipeSymbols
         harness={provider}
         name={name}
-        lines={
-          status === undefined
-            ? [{ text: heard ?? WORDS.CONNECTED }]
-            : [
-                { text: status, problem: !stands },
-                ...(heard === undefined ? [] : [{ text: heard }]),
-              ]
-        }
+        lines={[
+          ...(status === undefined ? [] : [{ text: status, problem: !stands }]),
+          ...(heard === undefined ? [] : [{ text: heard }]),
+        ]}
         toggle={toggle}
         menu={settled ? menu : []}
       />

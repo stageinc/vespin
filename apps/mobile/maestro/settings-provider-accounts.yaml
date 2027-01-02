@@ -168,6 +168,19 @@ env:
 - waitForAnimationToEnd
 - assertNotVisible: "In Acme"
 - takeScreenshot: settings-provider-accounts-copied
+- tapOn:
+    text: "Add"
+    below: "From other workspaces"
+    index: 0
+- waitForAnimationToEnd
+- assertNotVisible: "From other workspaces"
+- scrollUntilVisible:
+    element: "dean@example.com"
+    direction: UP
+    centerElement: true
+- waitForAnimationToEnd
+- assertNotVisible: "Connected"
+- takeScreenshot: settings-provider-accounts-plan-copied
 - scrollUntilVisible:
     element:
       id: "add-credential-anthropic"
