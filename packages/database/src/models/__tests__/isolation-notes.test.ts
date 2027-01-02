@@ -45,6 +45,7 @@ import {
   openAgentOnOwnTask,
   openChiefOfStaff,
   openManagerAgent,
+  openMemberLine,
   openTaskAgent,
   openWorkspace,
   startTask,
@@ -1872,12 +1873,16 @@ it.layer(getTestDB())(
             const agentId = yield* openAgentOnOwnTask(owner, workspaceId);
 
             const [agent] = yield* db
-              .select({ taskId: agentTable.taskId })
+              .select({ taskId: agentTable.taskId, conversationId: agentTable.conversationId })
               .from(agentTable)
               .where(eq(agentTable.id, agentId));
 
             assert.ok(agent !== undefined && agent.taskId !== null);
-            const line = randomUUID();
+
+            const line = yield* openMemberLine({
+              userId: owner,
+              conversationId: agent.conversationId,
+            });
 
             const agents = keptId(
               yield* rememberMemory(yield* memberDb(owner), workspaceId, DEPLOYS, undefined, {
