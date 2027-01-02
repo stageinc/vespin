@@ -10,6 +10,7 @@ import {
   AGENT_KIND,
   type ListedAgent,
   MANAGER_ROLE,
+  MODEL_FALLBACK_REASON,
   PULL_REQUEST_STATE,
 } from "@repo/features/agent-wire";
 import { AUTOMATION_SCOPE, type AutomationWorkspaceRun } from "@repo/features/automation-wire";
@@ -29,6 +30,7 @@ import {
   type GitHubTokenSummary,
   pastedTokenHint,
 } from "@repo/features/github-token-wire";
+import { harnessOfProvider } from "@repo/features/harness-spec";
 import { laterRowOn } from "@repo/features/later-words";
 import { LIVE_READ } from "@repo/features/live-wire";
 import { MANAGER_CHAT_AUTHOR, type ManagerChatLiveMessage } from "@repo/features/manager-chat-live";
@@ -526,6 +528,37 @@ function withManagerPhoto(lists: TaskListParts, photo: ManagerPhotoBackground): 
   };
 }
 
+const MODEL_FALLBACKS = new WeakSet<object>();
+
+const FALLBACK_CHOICE = {
+  model: "google/gemini-4-neon",
+  runtime: harnessOfProvider(MODEL_PROVIDER.GOOGLE),
+  modelFallback: {
+    activeModel: "google/gemini-4-hydrogen",
+    reason: MODEL_FALLBACK_REASON.MODEL_NOT_IN_PLAN,
+  },
+} as const;
+
+function withModelFallback(lists: TaskListParts, choices: AgentChoices): TaskListParts {
+  const agents = lists.taskAgents;
+
+  if (agents === undefined) return lists;
+
+  const fallen = agents.map((agent) => {
+    if (agent.kind !== AGENT_KIND.MANAGER) return agent;
+    const { modelFallback, ...rest } = agent;
+
+    if (choices.get(agent.id)?.model !== undefined)
+      return modelFallback === undefined ? agent : rest;
+
+    return modelFallback === undefined ? { ...agent, ...FALLBACK_CHOICE } : agent;
+  });
+
+  return fallen.every((agent, place) => agent === agents[place])
+    ? lists
+    : { ...lists, taskAgents: fallen };
+}
+
 function withLongLists(held: StagedAppState, longLists: boolean): StagedAppState {
   const automations = held[LIVE_READ.AUTOMATIONS];
   const listed = automations?.[FIXTURE_IDS.WORKSPACE];
@@ -792,14 +825,21 @@ function stagedModels(
   const accountId = signedInAccountId(held.account);
   const read = held[LIVE_READ.MODELS];
 
-  if (accountId === undefined || !PROVIDER_ACCOUNTS.has(state)) return read;
+  const accounts = PROVIDER_ACCOUNTS.has(state);
+  const fallen = MODEL_FALLBACKS.has(state);
+
+  if (accountId === undefined || (!accounts && !fallen)) return read;
 
   const unconnected = Object.entries(read[accountId] ?? {}).map(([workspaceId, answer]) => {
     if (answer.rows === undefined) return [workspaceId, answer] as const;
 
-    const models = answer.rows.models.map((model) =>
-      model.provider === MODEL_PROVIDER.CURSOR ? { ...model, credentialMissing: true } : model,
-    );
+    const models = answer.rows.models
+      .filter((model) => !fallen || model.id !== FALLBACK_CHOICE.model)
+      .map((model) =>
+        accounts && model.provider === MODEL_PROVIDER.CURSOR
+          ? { ...model, credentialMissing: true }
+          : model,
+      );
 
     return [workspaceId, { ...answer, rows: { ...answer.rows, models } }] as const;
   });
@@ -1177,6 +1217,8 @@ export function stageFixture(state: FixtureState, scenario: Partial<FixtureScena
 
   if (scenario.managerPhotoOriginal) MANAGER_PHOTOS.set(state, FIXTURE_MANAGER_PHOTO_ORIGINAL);
 
+  if (scenario.modelFallback) MODEL_FALLBACKS.add(state);
+
   if (scenario.unsentSends) UNSENT_SENDS.add(state);
 
   if (scenario.dueReminder && !THREAD_REMINDERS.has(state)) {
@@ -1329,7 +1371,11 @@ export function stageFixture(state: FixtureState, scenario: Partial<FixtureScena
   const emptied = EMPTY_TASKS.has(state) ? withoutTasks(landed) : landed;
   const chiefed = NO_CHIEF_OF_STAFF.has(state) ? withoutChiefOfStaff(emptied) : emptied;
   const photo = MANAGER_PHOTOS.get(state);
-  const lists = photo === undefined ? chiefed : withManagerPhoto(chiefed, photo);
+  const pictured = photo === undefined ? chiefed : withManagerPhoto(chiefed, photo);
+
+  const lists = MODEL_FALLBACKS.has(state)
+    ? withModelFallback(pictured, CHOICES.get(state) ?? NO_CHOICES)
+    : pictured;
 
   stagedLists.add(lists);
   state.update(
