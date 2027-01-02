@@ -478,6 +478,8 @@ export * from "./components/suggestion-card/suggestion-card.js";
 
 export * from "./components/switch/switch.js";
 
+export * from "./components/tab-bar/tab-bar.js";
+
 export * from "./components/tab-notice/tab-notice.js";
 
 export * from "./components/tabs/tabs.js";
