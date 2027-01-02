@@ -76,6 +76,8 @@ it("glides a reply in, and draws it whole when its row mounts again mid-glide", 
   expect(replyOpacity(thread)).toBeLessThan(1);
 
   draw(ANSWERED, "second");
+  expect(replyOpacity(thread)).toBe(1);
+
   act(() => vi.advanceTimersByTime(WHOLE_GLIDE_MS));
   expect(replyOpacity(thread)).toBe(1);
 });
