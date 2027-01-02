@@ -38,7 +38,6 @@ const DECLARED_TABLES = [
   "agent_message_reaction",
   "agent_milestone",
   "agent_pull_request",
-  "agent_queue",
   "agent_read",
   "agent_repository",
   "agent_runner_lease",
