@@ -957,9 +957,12 @@ it.layer(getTestDB())("a coding agent's turn message", (it) => {
         for (const { agent, admitted } of [idle, coder]) {
           const typed = typedWith(admitted, agent);
 
-          for (const turn of [yield* typed(handedAfterCompaction({})), yield* typed({}, true)]) {
+          for (const turn of [
+            yield* typed(handedAfterCompaction({})),
+            yield* typed(handedToFreshSession({}), true),
+          ]) {
             expect(turn.text ?? "").not.toContain("<working-state>");
-            expect(turn.handed.compacted).toBeUndefined();
+            expect(turn.handed.workingStateOwed).toBeUndefined();
           }
         }
       }),
@@ -977,7 +980,7 @@ it.layer(getTestDB())("a coding agent's turn message", (it) => {
       const first = yield* typed(handedToFreshSession(handed), true);
       expect(first.text?.split("<working-state>")).toHaveLength(2);
       expect(workingStateIn(first.text)).toContain("Read the checks.");
-      expect(first.handed.compacted).toBeUndefined();
+      expect(first.handed.workingStateOwed).toBeUndefined();
 
       const next = yield* typed(first.handed);
       expect(next.text ?? "").not.toContain("<working-state>");
@@ -1006,7 +1009,7 @@ it.layer(getTestDB())("a coding agent's turn message", (it) => {
 
         const next = yield* typed(unread.handed);
         expect(workingStateIn(next.text)).toContain("Read the checks.");
-        expect(next.handed.compacted).toBeUndefined();
+        expect(next.handed.workingStateOwed).toBeUndefined();
       }),
   );
 
