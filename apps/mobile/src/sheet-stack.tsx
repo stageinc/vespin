@@ -8,7 +8,7 @@ import {
   WINDOW_SIZE_CLASS,
 } from "@repo/ui-native";
 import { type NativeStackNavigationProp, Stack, useNavigation } from "expo-router";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { deduplicatePushRouter } from "./stack-router.js";
 
 export const SHORT_SHEET_DETENTS = [0.5, 1];
@@ -17,16 +17,33 @@ function shortOfFull(index: number): boolean {
   return index < SHORT_SHEET_DETENTS.length - 1;
 }
 
+const SheetHalf = createContext(true);
+
 export function SheetStack() {
+  const compact = useWindowSizeClass() === WINDOW_SIZE_CLASS.COMPACT;
+  const sheet = useNavigation<NativeStackNavigationProp<Record<string, undefined>>>();
+  const [half, setHalf] = useState(true);
+
+  useEffect(() => {
+    if (compact) setHalf(true);
+  }, [compact]);
+
+  useEffect(
+    () => sheet.addListener("sheetDetentChange", (event) => setHalf(shortOfFull(event.data.index))),
+    [sheet],
+  );
+
   return (
-    <Stack
-      UNSTABLE_router={deduplicatePushRouter}
-      screenOptions={{
-        title: "",
-        headerUserInterfaceStyle: useBarScheme(),
-        contentStyle: { backgroundColor: NO_GROUND },
-      }}
-    />
+    <SheetHalf value={half}>
+      <Stack
+        UNSTABLE_router={deduplicatePushRouter}
+        screenOptions={{
+          title: "",
+          headerUserInterfaceStyle: useBarScheme(),
+          contentStyle: { backgroundColor: NO_GROUND },
+        }}
+      />
+    </SheetHalf>
   );
 }
 
@@ -47,22 +64,7 @@ export function useGroupedPageOptions() {
 export function useSheetAtHalf(): boolean {
   const compact = useWindowSizeClass() === WINDOW_SIZE_CLASS.COMPACT;
   const reduceTransparency = useReduceTransparency();
-  const navigation = useNavigation();
-  const [half, setHalf] = useState(true);
-
-  useEffect(() => {
-    if (compact) setHalf(true);
-  }, [compact]);
-
-  useEffect(() => {
-    const sheet = navigation.getParent<NativeStackNavigationProp<Record<string, undefined>>>();
-
-    if (sheet === undefined) return undefined;
-
-    return sheet.addListener("sheetDetentChange", (event) =>
-      setHalf(shortOfFull(event.data.index)),
-    );
-  }, [navigation]);
+  const half = useContext(SheetHalf);
 
   return compact && half && !reduceTransparency;
 }

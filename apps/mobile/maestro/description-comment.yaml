@@ -43,6 +43,14 @@ env:
 - assertNotVisible: "Add a comment"
 - waitForAnimationToEnd
 - takeScreenshot: description-comment-sent
+- tapOn: "Previous comment"
+- assertVisible: "Should an owner be able to resend an expired invite from this page?"
+- assertNotVisible: "Should this name the expiry?"
+- waitForAnimationToEnd
+- takeScreenshot: description-comment-previous
+- tapOn: "Next comment"
+- assertVisible: "Should this name the expiry?"
+- waitForAnimationToEnd
 - tapOn: "Close"
 - waitForAnimationToEnd
 - runFlow:
