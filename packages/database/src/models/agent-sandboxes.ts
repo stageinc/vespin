@@ -1026,12 +1026,15 @@ export function recordAgentSandboxRecycled(
   sandboxName: string,
   savedAs: string | undefined,
   at: Date,
+  sessionLost: SandboxUseEffect<void>,
 ): SandboxUseEffect<void> {
   return inTransaction(
-    Effect.andThen(
-      savedAs === undefined ? Effect.void : forgetSessionSnapshot(sessionId, savedAs),
-      markDeletePending({ sandboxName, at }),
-    ),
+    Effect.gen(function* () {
+      yield* sessionLost;
+
+      if (savedAs !== undefined) yield* forgetSessionSnapshot(sessionId, savedAs);
+      yield* markDeletePending({ sandboxName, at });
+    }),
   );
 }
 

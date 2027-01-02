@@ -1817,6 +1817,7 @@ export const pausedSandboxRecycled = <E, R>(
   api: SandboxService,
   sandbox: PausedSandbox,
   stillUnused: Effect.Effect<boolean, E, R>,
+  sessionLost: Effect.Effect<void, StoreFailure, DatabaseServices>,
 ) =>
   Effect.gen(function* () {
     if (yield* snapshotTakingStands(api, sandbox.sessionId)) return undefined;
@@ -1827,7 +1828,13 @@ export const pausedSandboxRecycled = <E, R>(
     if (!(yield* stillUnused)) return undefined;
     const { savedAs } = recorded;
     const at = yield* DateTime.nowAsDate;
-    yield* recordAgentSandboxRecycled(sandbox.sessionId, sandbox.sandboxName, savedAs, at);
+    yield* recordAgentSandboxRecycled(
+      sandbox.sessionId,
+      sandbox.sandboxName,
+      savedAs,
+      at,
+      sessionLost,
+    );
 
     if (savedAs !== undefined) yield* releasedSnapshot(api, savedAs);
 

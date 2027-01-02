@@ -34,7 +34,7 @@ import { PROVIDER_KEY_STATUS } from "@repo/features/provider-key-wire";
 import {
   SANDBOX_STATUS,
   SandboxEnding,
-  type SandboxRegistry,
+  SandboxRegistry,
   type SandboxService,
   SandboxUnavailable,
 } from "@repo/sandbox";
@@ -98,7 +98,11 @@ import {
   runnerTook,
 } from "../../testing/runner-sandbox-fake.js";
 import { dueSandboxesChecked } from "../../testing/sandbox-due-checks.js";
-import { openAgentSandbox, putAwaySnapshotOf } from "../agent-sandbox-open.js";
+import {
+  openAgentSandbox,
+  pausedSandboxRecycled,
+  putAwaySnapshotOf,
+} from "../agent-sandbox-open.js";
 import {
   MACHINE_UP,
   PLAN_REFUSAL,
@@ -575,6 +579,36 @@ it.layer(SUITE)("a coding agent's paused sandbox on Claude Code", (it) => {
           { undeleted: [SANDBOX_STATUS.STOPPED], after: ["gone"], snapshots: 0, rows: [] },
         );
       }).pipe(Effect.provide(posthogConfigured)),
+  );
+
+  it.effect(
+    "a manager's paused sandbox used again just before its recycle is kept, and so is its session",
+    () =>
+      Effect.gen(function* () {
+        const at = yield* pausedADayAs(AGENT_KIND.MANAGER);
+        const sandboxName = at.placed.sandboxes[0]?.name;
+        assert.ok(sandboxName !== undefined);
+        const marked: string[] = [];
+
+        const recycled = yield* Effect.flatMap(SandboxRegistry, (registry) =>
+          registry.cloud(SANDBOX_PROVIDER.INSTABOX),
+        ).pipe(
+          Effect.flatMap((api) =>
+            pausedSandboxRecycled(
+              api,
+              { sandboxName, agentId: at.agent.id, sessionId: at.sessionId },
+              Effect.succeed(false),
+              Effect.sync(() => void marked.push("lost")),
+            ),
+          ),
+          Effect.provide(at.sandboxes),
+        );
+
+        assert.deepEqual(
+          { recycled, marked, standing: at.standing() },
+          { recycled: undefined, marked: [], standing: [SANDBOX_STATUS.STOPPED] },
+        );
+      }),
   );
 
   it.effect.each([

@@ -242,9 +242,11 @@ const recycled = (api: SandboxService, sandbox: PausedUnusedAgentSandbox, unused
     const marked = yield* withSaveClaim(
       sandbox.sessionId,
       pausedRunnerRetired(sandbox, () =>
-        Effect.andThen(
+        pausedSandboxRecycled(
+          api,
+          sandbox,
+          stillUnused(sandbox, unusedSince),
           diskSessionLost({ ...sandbox, id: sandbox.agentId }),
-          pausedSandboxRecycled(api, sandbox, stillUnused(sandbox, unusedSince)),
         ),
       ),
     );
