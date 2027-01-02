@@ -36,8 +36,15 @@ import { recordDeviceLoginLimit } from "@repo/database/models/device-login-limit
 import { registerDevice } from "@repo/database/models/device-store";
 import { hostSandboxNamed } from "@repo/database/models/host-sandboxes";
 import { recordHostVersion } from "@repo/database/models/host-store";
-import { parseKeyRing, sealProviderKey } from "@repo/database/models/provider-key-seal";
-import { saveProviderKey } from "@repo/database/models/provider-key-store";
+import {
+  parseKeyRing,
+  sealProviderKey,
+  sealWorkspaceProviderKey,
+} from "@repo/database/models/provider-key-seal";
+import {
+  saveProviderKey,
+  saveWorkspaceProviderKey,
+} from "@repo/database/models/provider-key-store";
 import {
   claimRuntimeSession,
   recordedRuntimeSession,
@@ -57,6 +64,7 @@ import { runnerLine } from "@repo/database/schemas/runner-line";
 import { conversations, messages, turns } from "@repo/database/schemas/storage";
 import { CONVERSATION_RUNTIME, MESSAGE_SENDER } from "@repo/database/storage-vocabulary";
 import {
+  createTask,
   DEVICE_LAYOUT,
   deviceDb,
   joinManager,
@@ -86,6 +94,7 @@ import {
   type DeviceCapability,
   deviceAgentLaunchSecretsSchema,
 } from "@repo/features/device-agent-wire";
+import { MODEL_PROVIDER } from "@repo/features/models-wire";
 import { PROVIDER_KEY_KIND, PROVIDER_KEY_PROVIDER } from "@repo/features/provider-key-wire";
 import { SANDBOX_REQUEST_KIND } from "@repo/features/sandbox-request-wire";
 import { TASK_STATUS } from "@repo/features/task-wire";
@@ -95,6 +104,7 @@ import { SANDBOX_PROVIDER } from "@repo/wire";
 import { asc, eq, sql } from "drizzle-orm";
 import {
   Clock,
+  ConfigProvider,
   Duration,
   Effect,
   Exit,
@@ -153,7 +163,13 @@ import {
   githubReaching,
 } from "../../testing/github-app-fake.js";
 import { requestOf } from "../../testing/host-mac-fake.js";
-import { eventsRoute, numbered, sandboxLaunch, wordsOf } from "../../testing/runner-rig.js";
+import {
+  eventsRoute,
+  numbered,
+  rigKeyRing,
+  sandboxLaunch,
+  wordsOf,
+} from "../../testing/runner-rig.js";
 import {
   launchBearer,
   launchConfig,
@@ -163,6 +179,7 @@ import {
   runnerSandboxApi,
   runnerTook,
 } from "../../testing/runner-sandbox-fake.js";
+import { saveWorkspaceVariables } from "../../workspace-environment/workspace-environment.js";
 import { doneTaskArchive } from "../agent-change.js";
 import { AgentRepositoryCopies } from "../agent-repository-copy.js";
 import { openAgentSandbox } from "../agent-sandbox-open.js";
@@ -174,6 +191,8 @@ import { agentMachinesLayer } from "../machine/agent-machines.js";
 import { hostVmSandbox } from "../machine/host-sandbox.js";
 import { managersHandedOn } from "../manager-members.js";
 import { REPOSITORY_SANDBOX_CONTRACT } from "../repository-sandbox-contract.js";
+import { boxGitCredentialKey } from "../sandbox-git-credential-token.js";
+import { llmProxyClaims } from "../sandbox-llm-proxy-token.js";
 import {
   KEY_REFUSAL,
   MACHINE_UP,
@@ -183,6 +202,7 @@ import {
 } from "../sessions/agent-sessions.js";
 import { startedTurnDriveBuilt, WorkspaceDriveBuilds } from "../workspace-drive.js";
 import { runnerTokenDigest } from "../workspace-mcp/bearer.js";
+import { launchPayerOf } from "./agent-runtime-choice.js";
 import { CODER } from "./bounds.js";
 import { claudeCodeAdapter } from "./claude-code-sessions.js";
 import { agentContextOf, STAGE_ORGANIZATION_ID } from "./context.js";
@@ -207,6 +227,22 @@ function bootstrapScript(api: ReturnType<typeof runnerSandboxApi>): string {
 }
 
 const RUNNER_INSTALLED = "install -o root -g root -m 0444 -t /opt/agent/agent-runner ";
+
+const ANTHROPIC_KEY = {
+  provider: PROVIDER_KEY_PROVIDER.ANTHROPIC,
+  kind: PROVIDER_KEY_KIND.API_KEY,
+} as const;
+
+const ON_DEPLOYMENT = { ...NO_KEYS, deploymentOrigin: "https://app.test" };
+
+const SIGNING = ConfigProvider.layer(
+  ConfigProvider.fromUnknown({ BETTER_AUTH_SECRET: "fixture-session-secret-for-llm-proxy" }),
+);
+
+const claimsOf = (token: string) =>
+  Effect.map(boxGitCredentialKey, (key) => llmProxyClaims(Option.getOrThrow(key), token)).pipe(
+    Effect.provide(SIGNING),
+  );
 
 const LAYOUT: MachineLayout = {
   cwd: "/workspace",
@@ -1232,7 +1268,7 @@ it.layer(SUITE)("a coding agent's sessions on Claude Code", (it) => {
   );
 
   it.effect(
-    "an Anthropic key's gateway is the CLI's base URL with the key as its bearer token: a cloud agent passes over a gateway only the member's machine reaches and is handed the public one's token, and a Mac is handed the first gateway's token itself only where its host is new enough to keep it",
+    "an Anthropic key's gateway is the CLI's base URL with the key as its bearer token: a cloud agent passes over a gateway only the member's machine reaches and is handed the public one's token, and a Mac is handed the first gateway's token itself only where its host is new enough to keep it, an older one no key at all",
     () =>
       Effect.gen(function* () {
         const { userId, agent } = yield* openAgentWithoutPlan;
@@ -1384,10 +1420,7 @@ it.layer(SUITE)("a coding agent's sessions on Claude Code", (it) => {
             };
           });
 
-        const passedOver = {
-          handed: [undefined, undefined, undefined],
-          key: "plain-key-after-the-gateways",
-        };
+        const passedOver = { handed: [undefined, undefined, undefined], key: undefined };
 
         assert.deepEqual(yield* launchedOnMac("0.23.0"), {
           handed: [onMachine.url, onMachine.token, RUNNER_GATEWAY.HANDED],
@@ -1395,6 +1428,215 @@ it.layer(SUITE)("a coding agent's sessions on Claude Code", (it) => {
         });
         assert.deepEqual(yield* launchedOnMac("0.22.1"), passedOver);
         assert.deepEqual(yield* launchedOnMac(undefined), passedOver);
+      }),
+  );
+
+  it.effect(
+    "a cloud agent on an Anthropic key is handed the LLM proxy's address and a token naming its launch, never the key, and keeps the workspace's own ANTHROPIC_BASE_URL where it set one",
+    () =>
+      Effect.gen(function* () {
+        const key = "sk-ant-fixture-key-held-by-the-service";
+
+        const launched = (ownGateway: string | undefined) =>
+          Effect.gen(function* () {
+            const { userId, agent } = yield* openAgentWithoutPlan;
+            const owner = { userId, ...ANTHROPIC_KEY };
+
+            const keyId = yield* saveProviderKey({
+              ...owner,
+              workspaceId: agent.organizationId,
+              sealed: sealProviderKey(rigKeyRing(), owner, Redacted.make(key)),
+              hint: "…vice",
+              fastAccess: null,
+              now: new Date(0),
+            });
+
+            if (ownGateway !== undefined) {
+              yield* saveWorkspaceVariables(rigKeyRing(), yield* memberDb(userId), {
+                workspaceId: agent.organizationId,
+                secret: false,
+                variables: [{ name: GATEWAY_ENV.ANTHROPIC_BASE_URL, value: ownGateway }],
+              });
+            }
+
+            const api = runnerSandboxApi();
+
+            const sessions = yield* sessionsFor(userId, { next: 0 }).pipe(
+              Effect.provide(services(api, api.layer, ON_DEPLOYMENT)),
+            );
+
+            const opened = yield* deliveredOpen(sessions, yield* writtenLine(agent, "Go."));
+            assert.ok(opened.outcome === SESSION_SEND_OUTCOME.ACCEPTED);
+            const command = api.commands.at(-1);
+            assert.ok(command !== undefined);
+
+            return { api, command, keyId, session: opened.sessionId };
+          }).pipe(Effect.provide(SIGNING));
+
+        const { api, command, keyId, session } = yield* launched(undefined);
+        const token = command.env[RUNNER_ENV.API_KEY];
+        const bearer = launchBearer(command);
+        assert.ok(token !== undefined && bearer !== undefined);
+        assert.deepEqual(
+          [
+            command.env[GATEWAY_ENV.ANTHROPIC_BASE_URL],
+            command.env[GATEWAY_ENV.ANTHROPIC_AUTH_TOKEN],
+            command.env[RUNNER_ENV.GATEWAY],
+          ],
+          ["https://app.test/api/sandbox/llm-proxy/anthropic", "", RUNNER_GATEWAY.HANDED],
+        );
+        assert.deepEqual(yield* claimsOf(token), {
+          runnerTokenHash: runnerTokenDigest(bearer),
+          session,
+          provider: PROVIDER_KEY_PROVIDER.ANTHROPIC,
+          keyId,
+        });
+        assert.equal(
+          JSON.stringify([
+            api.commands,
+            api.sandboxes,
+            api.uploads.flatMap((upload) => [...upload.values()]),
+            yield* launchLines(command),
+          ]).includes(key),
+          false,
+        );
+
+        const own = yield* launched("https://gateway.example.test");
+        assert.deepEqual(
+          [own.command.env[GATEWAY_ENV.ANTHROPIC_BASE_URL], own.command.env[RUNNER_ENV.API_KEY]],
+          ["https://gateway.example.test", key],
+        );
+      }),
+  );
+
+  it.effect(
+    "a member's Mac runs on the workspace's Anthropic key through the LLM proxy and never holds the key, an older host is handed none, and a workspace key no proxy serves stays off it",
+    () =>
+      Effect.gen(function* () {
+        const key = "workspace-key-only-admins-hold";
+        const admin = yield* openAccount;
+        const member = yield* openAccount;
+        const workspaceId = yield* openWorkspace(admin);
+        yield* joinWorkspace(workspaceId, member);
+        const keys = yield* workspaceDb(admin, workspaceId, WORKSPACE_ROLE.ADMIN);
+
+        for (const provider of [PROVIDER_KEY_PROVIDER.ANTHROPIC, PROVIDER_KEY_PROVIDER.CURSOR]) {
+          yield* saveWorkspaceProviderKey(keys, {
+            provider,
+            sealed: sealWorkspaceProviderKey(
+              rigKeyRing(),
+              { organizationId: workspaceId, provider },
+              Redacted.make(key),
+            ),
+            hint: "…hold",
+            fastAccess: null,
+            now: new Date(0),
+          });
+        }
+
+        const task = yield* createTask(member, {
+          organizationId: workspaceId,
+          name: "Teammate invitations",
+        });
+
+        const mac = runnerSandboxApi();
+
+        const machines = agentMachinesLayer({
+          run: () => assert.fail("a Mac's launch runs no sandbox checkout"),
+        }).pipe(Layer.provide(mac.layer));
+
+        const sessions = yield* sessionsFor(member, { next: 0 }).pipe(
+          Effect.provide(machines),
+          Effect.provide(services(mac, mac.layer, ON_DEPLOYMENT)),
+          Effect.provide(SIGNING),
+        );
+
+        const limitedMac = (version: string) =>
+          Effect.gen(function* () {
+            const deviceId = randomUUID();
+            yield* registerDevice(member, {
+              id: deviceId,
+              name: "Studio",
+              ...DEVICE_LAYOUT,
+              capabilities: [DEVICE_CAPABILITY.ACCOUNT_CREDENTIALS],
+            });
+            yield* recordHostVersion(deviceId, version);
+
+            for (const runtime of [CONVERSATION_RUNTIME.CLAUDE_CODE, CONVERSATION_RUNTIME.CURSOR]) {
+              yield* recordDeviceLoginLimit(member, deviceId, runtime, {
+                resetsAt: new Date(Date.now() + Duration.toMillis(Duration.hours(1))),
+                named: true,
+              });
+            }
+
+            return deviceId;
+          });
+
+        const launchedOn = (version: string) =>
+          Effect.gen(function* () {
+            const deviceId = yield* limitedMac(version);
+
+            const started = yield* createAgent(member, {
+              taskId: task.id,
+              idempotencyKey: `start-${deviceId}`,
+              model: "anthropic/claude-opus-5.5",
+              effort: "high",
+              descriptionSnapshot: "# Teammate invitations\n",
+              prompt: null,
+              repository: null,
+              runtime: CONVERSATION_RUNTIME.CLAUDE_CODE,
+              payer: AGENT_PAYER.MAC_SIGN_IN,
+              machine: AGENT_MACHINE.DEVICE,
+              deviceId,
+            });
+
+            const { agent } = Option.getOrThrow(started);
+            const sent = yield* deliveredOpen(sessions, yield* writtenLine(agent, "Go."));
+            assert.equal(sent.outcome, SESSION_SEND_OUTCOME.ACCEPTED);
+            const [launch] = yield* deviceAgentLinesWaiting(yield* deviceDb(member, deviceId));
+            assert.ok(launch?.kind === DEVICE_AGENT_LINE_KIND.LAUNCH);
+
+            const claimed = Option.getOrThrow(
+              yield* claimedDeviceAgentLine(yield* deviceDb(member, deviceId), launch.id).pipe(
+                Effect.provide(Layer.succeed(HostedEnvironment, NO_KEYS)),
+              ),
+            );
+
+            assert.ok("secrets" in claimed);
+            assert.equal(JSON.stringify(claimed).includes(key), false);
+
+            return Schema.decodeUnknownSync(deviceAgentLaunchSecretsSchema)(claimed.secrets).env;
+          });
+
+        const env = yield* launchedOn("0.23.0");
+        const token = env[RUNNER_ENV.API_KEY];
+        const bearer = env[RUNNER_ENV.BEARER];
+        assert.ok(token !== undefined && bearer !== undefined);
+        assert.equal(
+          env[GATEWAY_ENV.ANTHROPIC_BASE_URL],
+          "https://app.test/api/sandbox/llm-proxy/anthropic",
+        );
+        assert.equal((yield* claimsOf(token))?.runnerTokenHash, runnerTokenDigest(bearer));
+
+        const older = yield* launchedOn("0.22.1");
+        assert.deepEqual(
+          [older[RUNNER_ENV.API_KEY], older[GATEWAY_ENV.ANTHROPIC_BASE_URL]],
+          [undefined, undefined],
+        );
+
+        const onCursor = yield* launchPayerOf(
+          member,
+          {
+            id: randomUUID(),
+            organizationId: workspaceId,
+            model: "cursor/composer",
+            machine: AGENT_MACHINE.DEVICE,
+            deviceId: yield* limitedMac("0.23.0"),
+          },
+          MODEL_PROVIDER.CURSOR,
+        ).pipe(Effect.provide(services(mac)));
+
+        assert.equal(onCursor.payer, AGENT_PAYER.MAC_SIGN_IN);
       }),
   );
 

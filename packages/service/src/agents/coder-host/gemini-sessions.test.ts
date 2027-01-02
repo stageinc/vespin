@@ -58,7 +58,7 @@ import { SANDBOX_PROVIDER, TURN_STATUS } from "@repo/wire";
 import { sentLineId } from "@repo/wire/host-ids";
 import { fakeHttpClientLayer } from "@repo/wire/testing";
 import { and, eq, isNull } from "drizzle-orm";
-import { Effect, Layer, Option, Redacted, Result, Schema } from "effect";
+import { ConfigProvider, Effect, Layer, Option, Redacted, Result, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { expect } from "vitest";
 import { sealGeminiPlan } from "../../accounts/gemini-plan-credential.js";
@@ -79,6 +79,8 @@ import {
 import { claimedDeviceAgentLine } from "../device-agent.js";
 import { discardedOrLogged } from "../device-discard.js";
 import { agentMachinesLayer } from "../machine/agent-machines.js";
+import { boxGitCredentialKey } from "../sandbox-git-credential-token.js";
+import { llmProxyClaims } from "../sandbox-llm-proxy-token.js";
 import { PLAN_REFUSAL, RUNTIME_REFUSAL, SESSION_SEND_OUTCOME } from "../sessions/agent-sessions.js";
 import { AgentImage } from "./agent-image.js";
 import { geminiAdapter } from "./gemini-sessions.js";
@@ -384,6 +386,46 @@ it.layer(SUITE)("a coding agent's sessions on Gemini", (it) => {
 
       expect(messages).toEqual(took ? [] : [line.lineId]);
     }),
+  );
+
+  it.effect(
+    "a deployed service hands agy the LLM proxy's address and a token for its launch, never the key",
+    () =>
+      Effect.gen(function* () {
+        const signing = ConfigProvider.layer(
+          ConfigProvider.fromUnknown({ BETTER_AUTH_SECRET: "fixture-session-secret-for-gemini" }),
+        );
+
+        const { userId, agent } = yield* openAgent();
+        const api = runnerSandboxApi();
+
+        const sessions = yield* sessionsFor(userId, { next: 0 }).pipe(
+          Effect.provideService(HostedEnvironment, {
+            ...NO_KEYS,
+            deploymentOrigin: "https://app.test",
+          }),
+          Effect.provide(services(api)),
+        );
+
+        const opened = yield* sessions.open(yield* writtenLine(agent, "Fix the invitations."));
+        assert.ok(opened.outcome === SESSION_SEND_OUTCOME.ACCEPTED);
+        yield* sessions
+          .deliverTurn(opened.sessionId, agent.conversationId)
+          .pipe(Effect.provide(signing));
+        const [command] = api.commands;
+        const token = command?.env[RUNNER_ENV.GEMINI_API_KEY];
+        assert.ok(command !== undefined && token !== undefined);
+        assert.equal(
+          command.env.GOOGLE_GEMINI_BASE_URL,
+          "https://app.test/api/sandbox/llm-proxy/google",
+        );
+        const key = yield* boxGitCredentialKey.pipe(Effect.provide(signing));
+        assert.equal(
+          llmProxyClaims(Option.getOrThrow(key), token)?.provider,
+          PROVIDER_KEY_PROVIDER.GOOGLE,
+        );
+        assert.equal(JSON.stringify([api.commands, api.sandboxes]).includes(API_KEY), false);
+      }),
   );
 
   it.effect(

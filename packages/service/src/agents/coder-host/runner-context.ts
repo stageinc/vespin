@@ -15,7 +15,7 @@ import {
 import { turnStarted } from "@repo/database/models/turn-standing";
 import { AGENT_KIND } from "@repo/features/agent-wire";
 import type { SandboxRegistry } from "@repo/sandbox";
-import { Context, Effect, Option } from "effect";
+import { Context, Effect, Option, type Redacted } from "effect";
 import type { HostedEnvironment } from "../../environment.js";
 import { AfterResponse } from "../../http/after-response.js";
 import {
@@ -26,6 +26,7 @@ import {
   type MachineLayout,
   type RunnerCredential,
 } from "../machine/agent-machine.js";
+import type { ProxiedProvider } from "../sandbox-llm-proxy-token.js";
 import type { AgentImage } from "./agent-image.js";
 import { onFallbackModel, planFallbackOf, type TurnPayer } from "./agent-runtime-choice.js";
 import type { CheckoutServices } from "./checkout.js";
@@ -75,6 +76,13 @@ export interface LaunchConfig {
 export interface HarnessLaunch {
   readonly env: Readonly<Record<string, string>>;
   readonly credentials?: readonly RunnerCredential[];
+  readonly proxied?: ProxiedKey;
+}
+
+interface ProxiedKey {
+  readonly provider: ProxiedProvider;
+  readonly ownGatewayVariable?: string;
+  readonly launch: (baseUrl: string, token: Redacted.Redacted<string>) => HarnessLaunch;
 }
 
 export interface PaidLaunch extends HarnessLaunch {

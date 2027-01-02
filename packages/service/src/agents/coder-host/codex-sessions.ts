@@ -117,7 +117,17 @@ function apiKeyLaunch(
   { key, baseUrl }: AgentApiKey,
   layout: Pick<MachineLayout, "codexHome">,
 ): HarnessLaunch {
-  if (baseUrl === undefined) return { env: homeOf(layout), credentials: [apiKeyCredential(key)] };
+  if (baseUrl === undefined) {
+    return {
+      env: homeOf(layout),
+      credentials: [apiKeyCredential(key)],
+      proxied: {
+        provider: PROVIDER_KEY_PROVIDER.OPENAI,
+        launch: (proxyUrl, token) =>
+          apiKeyLaunch({ key: token, baseUrl: `${proxyUrl}/v1` }, layout),
+      },
+    };
+  }
 
   return {
     env: {
