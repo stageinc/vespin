@@ -126,6 +126,10 @@ public final class PillFieldModule: Module {
         view.takeMarked(marked)
       }
 
+      OnViewDidUpdateProps { (view: DocumentFieldView) in
+        view.layMarked()
+      }
+
       Prop("blockComment") { (view: DocumentFieldView, comment: CommentActRecord?) in
         view.blockComment = comment
       }
