@@ -31,7 +31,6 @@ const DECLARED_TABLES = [
   "agent",
   "agent_approval",
   "agent_browser_tab",
-  "agent_delegation",
   "agent_follower",
   "agent_message_reaction",
   "agent_milestone",
