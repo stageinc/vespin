@@ -1,5 +1,4 @@
-import { type Agent, readAgent, readAgentRouting } from "@repo/database/models/agent-store";
-import { holdsSession, markSessionBroken } from "@repo/database/models/claude-session-segments";
+import { type Agent, readAgent } from "@repo/database/models/agent-store";
 import {
   queueDeviceAgentLine,
   queueGoneDeviceAgentDiscard,
@@ -15,6 +14,7 @@ import { Duration, Effect, Option } from "effect";
 import { afterResponse } from "../http/after-response.js";
 import { AGENT_TAG } from "./agent-sandbox-open.js";
 import { holdingRunner } from "./coder-host/runner-lease.js";
+import { diskSessionLost } from "./coder-host/runner-resume.js";
 import { hostVmSandbox } from "./machine/host-sandbox.js";
 import { runsInSandbox, runsOnHostVm } from "./machine/in-sandbox.js";
 
@@ -109,19 +109,7 @@ const discardedWhileArchived = /* @__PURE__ */ Effect.fnUntraced(function* (
       });
 
       if (Option.isNone(queued)) return;
-      const routing = yield* readAgentRouting(agent.userId, agent.id);
-
-      const own = Option.getOrUndefined(
-        Option.flatMapNullishOr(routing, (read) => read.nativeSession),
-      );
-
-      if (own === undefined) return;
-      const { conversationId } = current.value;
-      const target = { userId: agent.userId, conversationId };
-
-      if (!(yield* holdsSession(target, own))) {
-        yield* markSessionBroken(target, own);
-      }
+      yield* diskSessionLost(current.value);
     }),
   );
 });

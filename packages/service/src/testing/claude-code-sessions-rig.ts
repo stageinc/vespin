@@ -12,6 +12,7 @@ import { agentTable } from "@repo/database/schemas/agent";
 import { user } from "@repo/database/schemas/auth";
 import { CONVERSATION_RUNTIME, MESSAGE_SENDER } from "@repo/database/storage-vocabulary";
 import { DEVICE_LAYOUT, getTestDB, startTask } from "@repo/database/testing";
+import { AGENT_KIND, type AgentKind } from "@repo/features/agent-wire";
 import { DEVICE_CAPABILITY } from "@repo/features/device-agent-wire";
 import { PROVIDER_KEY_KIND, PROVIDER_KEY_PROVIDER } from "@repo/features/provider-key-wire";
 import {
@@ -134,7 +135,7 @@ export function services(
   );
 }
 
-export const openAgentWithoutPlan = Effect.gen(function* () {
+const openAgentKept = Effect.fnUntraced(function* (kind: AgentKind) {
   const userId = `user-${randomUUID()}`;
   yield* Effect.flatMap(Database, (db) =>
     db.insert(user).values({ id: userId, name: "Test User", email: `${userId}@app.test` }),
@@ -142,11 +143,13 @@ export const openAgentWithoutPlan = Effect.gen(function* () {
   const task = yield* startTask(userId, { name: "Teammate invitations" });
 
   const started = yield* createAgent(userId, {
-    taskId: task.id,
+    ...(kind === AGENT_KIND.MANAGER
+      ? { taskId: null, workspaceId: task.workspaceId, kind }
+      : { taskId: task.id }),
     idempotencyKey: "start-1",
     model: "anthropic/claude-opus-5.5",
     effort: "high",
-    descriptionSnapshot: "# Teammate invitations\n",
+    descriptionSnapshot: kind === AGENT_KIND.MANAGER ? null : "# Teammate invitations\n",
     prompt: null,
     repository: null,
     runtime: CONVERSATION_RUNTIME.CLAUDE_CODE,
@@ -156,6 +159,8 @@ export const openAgentWithoutPlan = Effect.gen(function* () {
 
   return { userId, agent: started.value.agent };
 });
+
+export const openAgentWithoutPlan = openAgentKept(AGENT_KIND.CODER);
 
 export const savePlanSealedWith = (userId: string, sealedWith: string, token = PLAN_TOKEN) =>
   Effect.gen(function* () {
@@ -182,9 +187,12 @@ export const savePlanSealedWith = (userId: string, sealedWith: string, token = P
 
 export const savePlan = (userId: string) => savePlanSealedWith(userId, RING);
 
-export const openAgent = Effect.flatMap(openAgentWithoutPlan, (opened) =>
-  Effect.map(savePlan(opened.userId), (plan) => ({ ...opened, plan })),
-);
+export const openAgentOf = (kind: AgentKind) =>
+  Effect.flatMap(openAgentKept(kind), (opened) =>
+    Effect.map(savePlan(opened.userId), (plan) => ({ ...opened, plan })),
+  );
+
+export const openAgent = openAgentOf(AGENT_KIND.CODER);
 
 export function sessionsOptions(
   userId: string,

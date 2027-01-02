@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { it } from "@effect/vitest";
 import { RUNNER_ENV } from "@repo/agent-runner/protocol";
 import { Database, type DatabaseServices } from "@repo/database/core/query";
@@ -13,14 +14,22 @@ import {
   pausedAgentSandboxesUnused,
   recordAgentSandboxBooting,
 } from "@repo/database/models/agent-sandboxes";
-import { type Agent, readAgentRouting, runnerLaunchOf } from "@repo/database/models/agent-store";
+import {
+  type Agent,
+  readAgentRouting,
+  recordAgentNativeSession,
+  runnerLaunchOf,
+} from "@repo/database/models/agent-store";
 import { DUE_CHECK_KIND } from "@repo/database/models/due-checks";
 import { SESSION_CLAIM } from "@repo/database/models/session-claims";
 import { accountProviderKey } from "@repo/database/schemas/account-provider-key";
 import { agentTable } from "@repo/database/schemas/agent";
 import { AGENT_SANDBOX_STATE, agentSandboxTable } from "@repo/database/schemas/agent-sandbox";
+import { agentSessionSandboxTable } from "@repo/database/schemas/agent-session-sandbox";
 import { turns } from "@repo/database/schemas/storage";
 import { BOOT_FAILURE, BOOT_PHASE } from "@repo/features/agent-boot";
+import { AGENT_KIND, type AgentKind } from "@repo/features/agent-wire";
+import { FEATURE_FLAG } from "@repo/features/feature-flags";
 import { PROVIDER_KEY_STATUS } from "@repo/features/provider-key-wire";
 import {
   SANDBOX_STATUS,
@@ -57,6 +66,8 @@ import { TURN_STATUS } from "../../core.js";
 import { DUE_CHECK_OUTCOME } from "../../due-checks/due-check-handler.js";
 import { DUE_CHECK_HANDLERS } from "../../due-checks/due-check-handlers.js";
 import { keptAfterResponse } from "../../http/after-response.js";
+import { appendSessionEntries } from "../../storage/session-segments.js";
+import { memoryBlobStore } from "../../testing/blob-store-fake.js";
 import {
   deliveredOpen,
   idledAndReleased,
@@ -64,6 +75,7 @@ import {
   newestTurn,
   onTwoProviders,
   openAgent,
+  openAgentOf,
   openedIdleOn,
   openTurnsEnded,
   placedOn,
@@ -77,6 +89,7 @@ import {
   snapshotsSlowly,
   writtenLine,
 } from "../../testing/claude-code-sessions-rig.js";
+import { posthogConfigured, posthogServing } from "../../testing/posthog-flags.js";
 import { sandboxLaunch } from "../../testing/runner-rig.js";
 import {
   launchRead,
@@ -107,7 +120,11 @@ const limitReached = (userId: string, resetsAt: number) =>
       .where(eq(accountProviderKey.userId, userId)),
   );
 
+const CLAUDE_SESSION = "0f5a5c0e-6a0c-4c0e-9a53-2c8f0d6f7b11";
+
 it.layer(SUITE)("a coding agent's paused sandbox on Claude Code", (it) => {
+  const turnStateless = posthogServing(FEATURE_FLAG.STATELESS_MANAGER_SANDBOXES);
+
   it.effect(
     "an idle runner on a sandbox whose pause keeps its memory is frozen with its sandbox, and the next message wakes it rather than launching another",
     () =>
@@ -310,7 +327,7 @@ it.layer(SUITE)("a coding agent's paused sandbox on Claude Code", (it) => {
     UNPACKED: "temp-unpacked",
   } as const;
 
-  const pausedADay = Effect.gen(function* () {
+  const pausedADayAs = Effect.fnUntraced(function* (kind: AgentKind) {
     yield* Database.use((db) =>
       db
         .update(agentSandboxTable)
@@ -331,7 +348,7 @@ it.layer(SUITE)("a coding agent's paused sandbox on Claude Code", (it) => {
       sessionOf: (_instance, info) => String(info.createdAt.getTime()),
     });
 
-    const { userId, agent } = yield* openAgent;
+    const { userId, agent } = yield* openAgentOf(kind);
     yield* placedOn(agent.id, SANDBOX_PROVIDER.INSTABOX);
 
     const sessions = yield* sessionsFor(userId, { next: 0 }).pipe(
@@ -442,6 +459,7 @@ it.layer(SUITE)("a coding agent's paused sandbox on Claude Code", (it) => {
       userId,
       agent,
       sessionId,
+      sessions,
       placed,
       sandboxes,
       swept,
@@ -460,6 +478,128 @@ it.layer(SUITE)("a coding agent's paused sandbox on Claude Code", (it) => {
       tempRuns,
     };
   });
+
+  const pausedADay = pausedADayAs(AGENT_KIND.CODER);
+
+  const sessionRowsOf = (agentId: string) =>
+    Database.use((db) =>
+      db
+        .select({ snapshotId: agentSessionSandboxTable.snapshotId })
+        .from(agentSessionSandboxTable)
+        .where(eq(agentSessionSandboxTable.agentId, agentId)),
+    );
+
+  const undeleting = registrySlowed((api) => ({
+    ...api,
+    delete: () =>
+      Effect.fail(new SandboxUnavailable({ retryable: true, detail: "the delete timed out" })),
+  }));
+
+  it.effect(
+    "a flagged manager's paused sandbox is deleted unsaved with its older snapshot, and its next message opens a fresh one on the same Claude session",
+    () =>
+      Effect.gen(function* () {
+        const at = yield* pausedADayAs(AGENT_KIND.MANAGER);
+        turnStateless(at.agent.organizationId, true);
+        const target = { userId: at.userId, conversationId: at.agent.conversationId };
+        yield* recordAgentNativeSession(at.userId, at.agent.id, CLAUDE_SESSION);
+        yield* appendSessionEntries(
+          target,
+          { projectKey: "-workspace-repository", sessionId: CLAUDE_SESSION },
+          [{ type: "user", uuid: randomUUID(), parentUuid: null }],
+        );
+        yield* Database.use((db) =>
+          db
+            .update(agentSessionSandboxTable)
+            .set({ snapshotId: "older-snapshot" })
+            .where(eq(agentSessionSandboxTable.sessionId, at.sessionId)),
+        );
+
+        yield* at.swept;
+
+        const recycled = {
+          standing: at.standing(),
+          snapshots: at.placed.memory.state.snapshots.length,
+          tempRuns: at.tempRuns(),
+          rows: yield* sessionRowsOf(at.agent.id),
+        };
+
+        const line = yield* writtenLine(at.agent, "Now the emails.");
+        const sent = yield* at.sessions.send(at.sessionId, line);
+        const opened = yield* deliveredOpen(at.sessions, line);
+        assert.ok(opened.outcome === SESSION_SEND_OUTCOME.ACCEPTED);
+        const runner = at.placed.commands.at(-1);
+        assert.ok(runner !== undefined);
+        const { config } = yield* launchRead(runner, readClaudeCodeConfig);
+        const said = (yield* sandboxLaunch(at.userId, runner)).texts.join("\n");
+
+        assert.deepEqual(
+          {
+            recycled,
+            sent: sent.outcome,
+            woken: at.standing(),
+            from: at.placed.sandboxes.at(-1)?.sourceSnapshotId === "older-snapshot",
+            session: config.resume,
+          },
+          {
+            recycled: { standing: ["gone"], snapshots: 0, tempRuns: [], rows: [] },
+            sent: SESSION_SEND_OUTCOME.RETIRED,
+            woken: ["gone", SANDBOX_STATUS.RUNNING],
+            from: false,
+            session: CLAUDE_SESSION,
+          },
+        );
+        expect(said).toContain("Now the emails.");
+        expect(said).not.toContain("agent:replay");
+      }).pipe(Effect.provide(Layer.merge(posthogConfigured, memoryBlobStore().layer))),
+  );
+
+  it.effect(
+    "a flagged manager's paused sandbox whose delete fails is deleted by its delete check, never saved",
+    () =>
+      Effect.gen(function* () {
+        const at = yield* pausedADayAs(AGENT_KIND.MANAGER);
+        turnStateless(at.agent.organizationId, true);
+        yield* at.sweptOver(undeleting);
+        const undeleted = at.standing();
+        yield* TestClock.adjust(Duration.minutes(1));
+        yield* at.swept;
+
+        assert.deepEqual(
+          {
+            undeleted,
+            after: at.standing(),
+            snapshots: at.placed.memory.state.snapshots.length,
+            rows: yield* sessionRowsOf(at.agent.id),
+          },
+          { undeleted: [SANDBOX_STATUS.STOPPED], after: ["gone"], snapshots: 0, rows: [] },
+        );
+      }).pipe(Effect.provide(posthogConfigured)),
+  );
+
+  it.effect.each([
+    { name: "a coding agent's, with the flag on,", kind: AGENT_KIND.CODER, on: true },
+    { name: "a manager's, with the flag off,", kind: AGENT_KIND.MANAGER, on: false },
+  ])("$name paused sandbox is still resumed and saved", ({ kind, on }) =>
+    Effect.gen(function* () {
+      const at = yield* pausedADayAs(kind);
+      turnStateless(at.agent.organizationId, on);
+      yield* at.swept;
+      const whileSaving = at.standing();
+      yield* TestClock.adjust(Duration.minutes(7));
+      const saved = yield* at.snapshotNow(MEMORY_SNAPSHOT_STATUS.READY);
+      yield* at.swept;
+
+      assert.deepEqual(
+        { whileSaving, after: at.standing(), rows: yield* sessionRowsOf(at.agent.id) },
+        {
+          whileSaving: [SANDBOX_STATUS.RUNNING],
+          after: ["gone"],
+          rows: [{ snapshotId: saved }],
+        },
+      );
+    }).pipe(Effect.provide(posthogConfigured)),
+  );
 
   it.effect(
     "a sandbox paused a day is saved, deleted once its snapshot is ready, and made again from it for the next message, and its release deletes the snapshot",
@@ -1403,7 +1543,11 @@ it.layer(SUITE)("a coding agent's paused sandbox on Claude Code", (it) => {
       }),
   );
 
-  const WAKE = { FAILS: "fails to wake", HANGS: "does not wake in time", GONE: "is gone" } as const;
+  const WAKE = {
+    FAILS: "fails to wake",
+    HANGS: "does not wake in time",
+    GONE: "is gone",
+  } as const;
 
   it.effect.each(Object.values(WAKE))(
     "a message to a frozen runner whose sandbox %s is delivered to one new runner",

@@ -1,3 +1,4 @@
+import { AGENT_KIND } from "@repo/features/agent-wire";
 import {
   DEFAULT_SANDBOX_PROVIDER,
   SANDBOX_PROVIDER_KEYS,
@@ -50,6 +51,7 @@ import { sandboxNamespaceRecordTable } from "../schemas/sandbox-namespace-record
 import { conversations, turns } from "../schemas/storage.js";
 import { forgetAgentSandboxBeats, forgetAgentSandboxTerminals } from "./agent-sandbox-holds.js";
 import {
+  forgetSessionSnapshot,
   recordSessionInstanceDeleted,
   recordSessionSnapshotTaken,
   type SandboxHome,
@@ -605,6 +607,15 @@ const IdleSandboxSchema = Schema.Struct({
 
 export type IdleAgentSandbox = typeof IdleSandboxSchema.Type;
 
+const PausedUnusedSandboxSchema = Schema.Struct({
+  ...IdleSandboxSchema.fields,
+  conversationId: Schema.String,
+  organizationId: Schema.String,
+  kind: Schema.Literals(Object.values(AGENT_KIND)),
+});
+
+export type PausedUnusedAgentSandbox = typeof PausedUnusedSandboxSchema.Type;
+
 const turnsOf = (db: DatabaseClient, conversationId: SQLWrapper, statuses: readonly TurnStatus[]) =>
   db
     .select({ id: turns.id })
@@ -675,7 +686,7 @@ const findPausedUnused = SqlSchema.findAll({
     only: Schema.UndefinedOr(Schema.String),
     limit: Schema.Int,
   }),
-  Result: IdleSandboxSchema,
+  Result: PausedUnusedSandboxSchema,
   execute: ({ provider, namespace, unusedSince, only, limit }) =>
     Database.use((db) =>
       db
@@ -684,6 +695,9 @@ const findPausedUnused = SqlSchema.findAll({
           agentId: agentSandboxTable.agentId,
           userId: agentTable.userId,
           sessionId: agentSessionSandboxTable.sessionId,
+          conversationId: agentTable.conversationId,
+          organizationId: agentTable.organizationId,
+          kind: agentTable.kind,
         })
         .from(agentSandboxTable)
         .innerJoin(agentTable, eq(agentTable.id, agentSandboxTable.agentId))
@@ -1007,6 +1021,20 @@ export function recordAgentSandboxPutAway(
   );
 }
 
+export function recordAgentSandboxRecycled(
+  sessionId: string,
+  sandboxName: string,
+  savedAs: string | undefined,
+  at: Date,
+): SandboxUseEffect<void> {
+  return inTransaction(
+    Effect.andThen(
+      savedAs === undefined ? Effect.void : forgetSessionSnapshot(sessionId, savedAs),
+      markDeletePending({ sandboxName, at }),
+    ),
+  );
+}
+
 export function recordAgentSandboxDeleted(
   home: SandboxHome,
   sandboxName: string,
@@ -1051,6 +1079,6 @@ export function pausedAgentSandboxesUnused(
   unusedSince: Date,
   limit: number,
   only?: string,
-): SandboxUseEffect<readonly IdleAgentSandbox[]> {
+): SandboxUseEffect<readonly PausedUnusedAgentSandbox[]> {
   return findPausedUnused({ ...home, unusedSince, limit, only });
 }

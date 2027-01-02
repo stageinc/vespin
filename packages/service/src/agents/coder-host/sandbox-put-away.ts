@@ -4,6 +4,7 @@ import {
   deletePendingAgentSandboxes,
   type IdleAgentSandbox,
   idleAgentSandboxes,
+  type PausedUnusedAgentSandbox,
   pausedAgentSandboxesUnused,
 } from "@repo/database/models/agent-sandboxes";
 import {
@@ -12,6 +13,7 @@ import {
 } from "@repo/database/models/agent-session-sandboxes";
 import { hasOpenTurn } from "@repo/database/models/turn-state";
 import { AGENT_SANDBOX_STATE } from "@repo/database/schemas/agent-sandbox";
+import { AGENT_KIND } from "@repo/features/agent-wire";
 import {
   isCloudProvider,
   SANDBOX_LEASE_TTL,
@@ -31,6 +33,7 @@ import {
   dueCheckMoved,
 } from "../../due-checks/due-check-handler.js";
 import {
+  pausedSandboxRecycled,
   pausedSandboxResumedForSave,
   pausedSandboxSaveStarted,
   putAwayDeleteRetried,
@@ -40,7 +43,9 @@ import {
 } from "../agent-sandbox-open.js";
 import { homeOf } from "../sandbox-home.js";
 import { SANDBOX_BOOT_LIMIT } from "../sandbox-use.js";
+import { statelessManagerSandboxesOn } from "../workspace-experiment-on.js";
 import { holdingRunnerIfFree } from "./runner-lease.js";
+import { diskSessionLost } from "./runner-resume.js";
 import { pausedRunnerRetired, sandboxPutAwayClaimed } from "./runner-sessions.js";
 
 const PUT_AWAY = {
@@ -227,11 +232,43 @@ const stillUnused = (sandbox: IdleAgentSandbox, unusedSince: Date) =>
     return !(yield* hasOpenTurn(row.value.conversationId));
   });
 
-const saveStarted = (api: SandboxService, sandbox: IdleAgentSandbox, unusedSince: Date) =>
+const recycles = (sandbox: PausedUnusedAgentSandbox) =>
+  sandbox.kind === AGENT_KIND.MANAGER
+    ? statelessManagerSandboxesOn(sandbox)
+    : Effect.succeed(false);
+
+const recycled = (api: SandboxService, sandbox: PausedUnusedAgentSandbox, unusedSince: Date) =>
+  Effect.gen(function* () {
+    const marked = yield* withSaveClaim(
+      sandbox.sessionId,
+      pausedRunnerRetired(sandbox, () =>
+        Effect.andThen(
+          diskSessionLost({ ...sandbox, id: sandbox.agentId }),
+          pausedSandboxRecycled(api, sandbox, stillUnused(sandbox, unusedSince)),
+        ),
+      ),
+    );
+
+    if (marked === undefined) return false;
+
+    yield* putAwayDeleteRetried(api, sandbox.sandboxName).pipe(
+      Effect.catch((failure) =>
+        Effect.logWarning(
+          `an idle manager's sandbox was not deleted and waits on its delete check: ${failure._tag}`,
+        ),
+      ),
+    );
+
+    return true;
+  });
+
+const saveStarted = (api: SandboxService, sandbox: PausedUnusedAgentSandbox, unusedSince: Date) =>
   Effect.gen(function* () {
     const unused = stillUnused(sandbox, unusedSince);
 
     if (!(yield* unused)) return false;
+
+    if (yield* recycles(sandbox)) return yield* recycled(api, sandbox, unusedSince);
 
     return yield* withSaveClaim(
       sandbox.sessionId,

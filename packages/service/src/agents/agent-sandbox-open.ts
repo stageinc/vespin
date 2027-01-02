@@ -6,6 +6,7 @@ import {
   agentSandboxStillDeletePending,
   recordAgentSandboxDeleted,
   recordAgentSandboxPutAway,
+  recordAgentSandboxRecycled,
 } from "@repo/database/models/agent-sandboxes";
 import {
   adoptedSessionSandbox,
@@ -1811,6 +1812,27 @@ export const pausedSandboxSaveStarted = (
 
     return true;
   }).pipe(Effect.withSpan("web/pausedSandboxSaveStarted"));
+
+export const pausedSandboxRecycled = <E, R>(
+  api: SandboxService,
+  sandbox: PausedSandbox,
+  stillUnused: Effect.Effect<boolean, E, R>,
+) =>
+  Effect.gen(function* () {
+    if (yield* snapshotTakingStands(api, sandbox.sessionId)) return undefined;
+    const recorded = yield* recordedIn(homeOf(api), sandbox.sessionId);
+
+    if (recorded?.name !== sandbox.sandboxName || recorded.deleted) return undefined;
+
+    if (!(yield* stillUnused)) return undefined;
+    const { savedAs } = recorded;
+    const at = yield* DateTime.nowAsDate;
+    yield* recordAgentSandboxRecycled(sandbox.sessionId, sandbox.sandboxName, savedAs, at);
+
+    if (savedAs !== undefined) yield* releasedSnapshot(api, savedAs);
+
+    return true as const;
+  }).pipe(Effect.withSpan("web/pausedSandboxRecycled"));
 
 const takingSettledBeforeOpen = (
   api: SandboxService,

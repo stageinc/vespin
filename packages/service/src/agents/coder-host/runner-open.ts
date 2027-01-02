@@ -34,7 +34,7 @@ import { holdingRunner } from "./runner-lease.js";
 import { queued } from "./runner-lines.js";
 import { messageLine } from "./runner-message.js";
 import { openedLine } from "./runner-opening.js";
-import { movedSinceSession } from "./runner-resume.js";
+import { queuedSessionOf } from "./runner-resume.js";
 import { sentTo } from "./runner-send.js";
 
 const MINTED_AT_DIGITS = 12;
@@ -93,8 +93,10 @@ export const openSession = (ctx: RunnerContext, message: SessionMessage) =>
       const first = messageLine(ctx, message, layout);
 
       if (layout.linesRead) {
-        const replayed = yield* movedSinceSession(ctx, agent);
-        const opened = yield* openedLine(ctx, agent, sessionId, first, true, replayed);
+        const from = yield* queuedSessionOf(ctx, agent, layout, false);
+
+        const opened = yield* openedLine(ctx, agent, sessionId, first, true, from.replay === true);
+
         yield* queued(ctx, agent, ANY_LAUNCH, [opened.line], {
           files: first.files,
           handed: opened.handed,

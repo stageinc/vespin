@@ -571,6 +571,27 @@ const markInstanceDeleted = SqlSchema.void({
     ),
 });
 
+const deleteUnsavedInstanceSession = SqlSchema.void({
+  Request: Schema.Struct({
+    provider: Schema.String,
+    namespace: Schema.String,
+    instanceId: Schema.String,
+  }),
+  execute: ({ provider, namespace, instanceId }) =>
+    Database.use((db) =>
+      db
+        .delete(agentSessionSandboxTable)
+        .where(
+          and(
+            eq(agentSessionSandboxTable.provider, provider),
+            eq(agentSessionSandboxTable.namespace, namespace),
+            eq(agentSessionSandboxTable.instanceId, instanceId),
+            isNull(agentSessionSandboxTable.snapshotId),
+          ),
+        ),
+    ),
+});
+
 const clearSessionSnapshot = SqlSchema.void({
   Request: Schema.Struct({ sessionId: Schema.String, snapshotId: Schema.String }),
   execute: ({ sessionId, snapshotId }) =>
@@ -1397,7 +1418,10 @@ export function recordSessionInstanceDeleted(
   instanceId: string,
   at: Date,
 ): SessionSandboxEffect<void> {
-  return markInstanceDeleted({ ...home, instanceId, at });
+  return Effect.andThen(
+    markInstanceDeleted({ ...home, instanceId, at }),
+    deleteUnsavedInstanceSession({ ...home, instanceId }),
+  );
 }
 
 export function forgetSessionSnapshot(

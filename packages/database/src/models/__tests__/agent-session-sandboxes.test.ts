@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { it } from "@effect/vitest";
 import { BOOT_PHASE, type BootPhase } from "@repo/features/agent-boot";
+import { AGENT_KIND } from "@repo/features/agent-wire";
 import {
   DEFAULT_SANDBOX_PROVIDER,
   SANDBOX_PROVIDER as PROVIDER,
@@ -567,7 +568,15 @@ it.layer(getTestDB())("a session's sandbox instance", (it) => {
         yield* recordAgentSandboxDeleted(FIXTURE_HOME, saved.sandboxName, pausedAt);
 
         const read = (limit: number) =>
-          pausedAgentSandboxesUnused(FIXTURE_HOME, new Date("2026-12-03T12:00:00Z"), limit);
+          Effect.map(
+            pausedAgentSandboxesUnused(FIXTURE_HOME, new Date("2026-12-03T12:00:00Z"), limit),
+            (rows) =>
+              rows.map(({ sandboxName, agentId, userId, sessionId, kind }) => {
+                assert.equal(kind, AGENT_KIND.CODER);
+
+                return { sandboxName, agentId, userId, sessionId };
+              }),
+          );
 
         assert.notEqual(unused.userId, another.userId);
         assert.deepEqual(yield* read(10), [unused, another]);
