@@ -597,8 +597,11 @@ it.layer(SUITE)("the GitHub App's webhook", (it) => {
             .where(eq(githubRepository.id, id)),
         );
 
-        const forget = Database.use((db) =>
-          db.delete(githubRepository).where(eq(githubRepository.id, id)),
+        const overwrite = Database.use((db) =>
+          db
+            .update(githubRepository)
+            .set({ fullName: "Noted/overwritten" })
+            .where(eq(githubRepository.id, id)),
         );
 
         const movedAt = Effect.map(
@@ -615,10 +618,10 @@ it.layer(SUITE)("the GitHub App's webhook", (it) => {
         expect(yield* noted).toEqual([{ fullName: "Noted/relay" }]);
         const firstMove = yield* movedAt;
 
-        yield* forget;
+        yield* overwrite;
         yield* TestClock.adjust("30 minutes");
         yield* comment("relay");
-        expect(yield* noted).toEqual([]);
+        expect(yield* noted).toEqual([{ fullName: "Noted/overwritten" }]);
         expect(yield* movedAt).toBeGreaterThan(firstMove);
 
         yield* webhook.send(
@@ -629,7 +632,7 @@ it.layer(SUITE)("the GitHub App's webhook", (it) => {
         yield* comment("renamed");
         expect(yield* noted).toEqual([{ fullName: "Noted/renamed" }]);
 
-        yield* forget;
+        yield* overwrite;
         yield* TestClock.adjust("61 minutes");
         yield* comment("renamed");
         expect(yield* noted).toEqual([{ fullName: "Noted/renamed" }]);
