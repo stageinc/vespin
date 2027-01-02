@@ -443,7 +443,7 @@ const pausedKeyFields = {
   subscriptionId: EffectSchema.optionalKey(subscriptionIdSchema),
 };
 
-export const providerKeyPausedRequestSchema = EffectSchema.Struct({
+const providerKeyPausedRequestSchema = EffectSchema.Struct({
   ...pausedKeyFields,
   paused: EffectSchema.Boolean,
 });
