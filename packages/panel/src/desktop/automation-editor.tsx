@@ -855,10 +855,7 @@ function EditorToolbar({
 }): React.JSX.Element {
   const runsLabel = runs.shown ? "Hide runs" : "Show runs";
 
-  const unsaved = dirty || saving;
-
-  const status =
-    automation === undefined ? "Not created yet" : saving ? "Saving" : "Unsaved changes";
+  const status = automation === undefined ? "Not created yet" : saving ? "Saving" : undefined;
 
   const save = (
     <Button
@@ -887,13 +884,14 @@ function EditorToolbar({
 
   return (
     <EditorToolbarFrame pickUp={pickUp} onBack={onBack}>
-      {unsaved ? (
+      {status === undefined ? null : (
         <span className="automation-editor-status whitespace-nowrap">
           <Text variant={TEXT_VARIANT.CAPTION} tone={TEXT_TONE.MUTED} as={TEXT_ELEMENT.SPAN}>
             {status}
           </Text>
         </span>
-      ) : null}
+      )}
+      {dirty || saving ? save : null}
       {automation === undefined ? null : (
         <FoldingButton
           label="Run now"
@@ -904,7 +902,6 @@ function EditorToolbar({
           onClick={onRunNow}
         />
       )}
-      {unsaved ? save : null}
       {automation === undefined ? null : (
         <AutomationActions automation={automation} onDelete={onDelete} />
       )}

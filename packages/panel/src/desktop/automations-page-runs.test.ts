@@ -126,7 +126,8 @@ test("a proposal made into a webhook shows its secret, with nothing left to save
     { proposal: "proposal-1", trigger: { kind: AUTOMATION_TRIGGER.WEBHOOK } },
   ]);
   expect(copyFieldValue(document.body, "secret")?.textContent).toBe(MADE_SECRET);
-  expect(page.textContent).not.toContain("Unsaved changes");
+  expect(barActs(page)).toContain("Run now");
+  expect(barActs(page)).not.toContain("Save");
 });
 
 test("a new secret, asked for first, is shown once on the page that asked, and is gone once the page is left", async () => {
@@ -745,13 +746,16 @@ test("a wide editor's bar offers Save only while there are changes to save", asy
   expect(page.querySelector(".automation-editor-status")).toBeNull();
 
   type(nameField(page), "Morning sweep");
-  expect(barActs(page)).toEqual(atRest.toSpliced(2, 0, "Save"));
-  expect(page.querySelector(".automation-editor-status")?.textContent).toBe("Unsaved changes");
+  expect(barActs(page)).toEqual(atRest.toSpliced(1, 0, "Save"));
+  expect(page.querySelector(".automation-editor-status")).toBeNull();
 
   act(() => button("Save").click());
+  expect(barActs(page)).toEqual(atRest.toSpliced(1, 0, "Saving"));
+  expect(page.querySelector(".automation-editor-status")?.textContent).toBe("Saving");
   await settle();
   expect(world.changes).toEqual([{ automationId: SWEEP.id, change: { name: "Morning sweep" } }]);
   expect(barActs(page)).toEqual(atRest);
+  expect(page.querySelector(".automation-editor-status")).toBeNull();
 });
 
 test("a wide editor turns its automation off from beside its name, leaving nothing to save", async () => {
