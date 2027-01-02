@@ -83,6 +83,8 @@ export const GLYPH = {
   SETTINGS: system("gear"),
   HOME: lucide(LUCIDE_SYMBOL.HOUSE),
   CATCH_UP: lucide(LUCIDE_SYMBOL.PLAY),
+  CARD_STACK: catalogLucide("GalleryVerticalEnd"),
+  MAIL: lucide(LUCIDE_SYMBOL.MAIL),
   UNREAD: lucide(LUCIDE_SYMBOL.CIRCLE_DOT),
   AUTOMATION: lucide(LUCIDE_SYMBOL.ZAP),
   ADMIN: lucide(LUCIDE_SYMBOL.SHIELD_USER),

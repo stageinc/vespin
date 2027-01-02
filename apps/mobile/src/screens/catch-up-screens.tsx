@@ -27,7 +27,6 @@ import { agentFeedEntries, earlierMessagesWords } from "@repo/features/inbox-fee
 import {
   holderRepository,
   INBOX_EARLIER_WORDS,
-  INBOX_NOT_READ,
   isUnread,
   knownAsk,
 } from "@repo/features/inbox-list-model";
@@ -35,9 +34,8 @@ import { type InboxItem, openAskOf } from "@repo/features/inbox-wire";
 import { IOS_CATCH_UP_ROUTE, iosAppRouteOf } from "@repo/features/ios-app-links";
 import { type ChatAskPlace, inboxThreadHref } from "@repo/features/ios-chat-ask-route";
 import { LINK_DESTINATION, linkOf } from "@repo/features/link-grammar";
-import { readFailedWords } from "@repo/features/words";
 import { selectAccountId } from "@repo/host/app-state-reads";
-import { HELD_STANDING } from "@repo/host/held-read";
+import { INBOX_VIEW } from "@repo/settings/inbox-view";
 import {
   type BarMenu,
   BUTTON_LOOK,
@@ -70,7 +68,7 @@ import {
   type ComponentProps,
   createContext,
   memo,
-  type ReactNode,
+  type ReactElement,
   type RefObject,
   useCallback,
   useContext,
@@ -83,6 +81,7 @@ import {
 import { DRAFTS_ROUTE } from "../drafts/drafts-routes.js";
 import { useAppState } from "../host/use-app-state.js";
 import { inboxItemMenu } from "../inbox/inbox-item-menu.js";
+import { useInboxView } from "../inbox/inbox-view-choices.js";
 import { useChatEarlier } from "../inbox/use-chat-earlier.js";
 import { useHeldRoute } from "../inbox/use-held-route.js";
 import { type InboxThreadHeld, useInboxActs, useInboxThread } from "../inbox/use-inbox.js";
@@ -101,9 +100,11 @@ import { SPLIT_TAB } from "../split-route.js";
 import { stackBarMenu } from "../stack-bar-menu.js";
 import { useOnOwnTab } from "../tab-route.js";
 import { useBarRoom } from "../use-bar-room.js";
-import { FeedNotRead } from "./feed-not-read.js";
+import { inboxNotRead } from "./feed-not-read.js";
 import { type AskSeen, ThreadComposer } from "./inbox-ask.js";
+import { InboxMailScreen } from "./inbox-mail-screens.js";
 import { olderLine, useChatAskPlace, useThreadDrawn } from "./inbox-screens.js";
+import { inboxViewMenu } from "./inbox-view-menu.js";
 
 interface CardDoor {
   readonly card: RefObject<SwipeCardHandle | null>;
@@ -608,22 +609,17 @@ function useBehindReady(): boolean {
   return stood || fallback;
 }
 
-const THREADS_NOT_READ = readFailedWords("your Manager threads");
-
-function inboxNotRead({ standing, retry, retryThreads }: InboxFeedRead): ReactNode {
-  if (standing === HELD_STANDING.NEVER_FAILED) {
-    return <FeedNotRead title={INBOX_NOT_READ} onRetry={retry} />;
-  }
-
-  if (retryThreads === undefined) return undefined;
-
-  return <FeedNotRead title={THREADS_NOT_READ} onRetry={retryThreads} />;
-}
-
-function CatchUpReading({ read }: { readonly read: InboxFeedRead }) {
+function CatchUpReading({
+  read,
+  viewMenu,
+}: {
+  readonly read: InboxFeedRead;
+  readonly viewMenu: ReactElement | null;
+}) {
   return (
     <>
       <Stack.Screen options={{ title: CATCH_UP_WORDS.TITLE }} />
+      {viewMenu === null ? null : <Stack.Toolbar placement="right">{viewMenu}</Stack.Toolbar>}
       <Screen>
         {inboxNotRead(read) ?? (
           <EmptyState title={CATCH_UP_WORDS.READING} symbol={GLYPH.ACTIVITY} loading />
@@ -633,16 +629,48 @@ function CatchUpReading({ read }: { readonly read: InboxFeedRead }) {
   );
 }
 
-export function CatchUpScreen() {
-  const router = useRouter();
-  const onOwnTab = useOnOwnTab();
-  const later = useLater();
-  const unsent = useUnsentSends();
+interface CatchUpPlace {
+  readonly startId: string | undefined;
+  readonly agentId: string | undefined;
+}
 
+export function CatchUpScreen() {
   const { item: startId, agent: agentId } = useLocalSearchParams<{
     item?: string;
     agent?: string;
   }>();
+
+  const router = useRouter();
+  const choice = useInboxView();
+  const opensFocus = startId !== undefined || agentId !== undefined;
+  const view = opensFocus ? INBOX_VIEW.FOCUS : choice.view;
+
+  const viewMenu =
+    agentId === undefined
+      ? inboxViewMenu({
+          ...choice,
+          view,
+          onView: (next) => {
+            router.setParams({ item: undefined });
+            choice.onView(next);
+          },
+        })
+      : null;
+
+  if (view === INBOX_VIEW.MAIL) return <InboxMailScreen viewMenu={viewMenu} />;
+
+  return <CatchUpFocus startId={startId} agentId={agentId} viewMenu={viewMenu} />;
+}
+
+function CatchUpFocus({
+  startId,
+  agentId,
+  viewMenu,
+}: CatchUpPlace & { readonly viewMenu: ReactElement | null }) {
+  const router = useRouter();
+  const onOwnTab = useOnOwnTab();
+  const later = useLater();
+  const unsent = useUnsentSends();
 
   const { run, stillAsks, stillOpen, missingStart, setRun, read } = useCatchUpRun(startId, agentId);
 
@@ -813,7 +841,8 @@ export function CatchUpScreen() {
     [delivery, router, onOwnTab],
   );
 
-  if (run === undefined || deck === undefined) return <CatchUpReading read={read} />;
+  if (run === undefined || deck === undefined)
+    return <CatchUpReading read={read} viewMenu={viewMenu} />;
 
   const backShown = nextBack !== undefined && flying === undefined;
 
@@ -876,7 +905,7 @@ export function CatchUpScreen() {
           </Stack.Toolbar.Button>
         </Stack.Toolbar>
       ) : null}
-      {backShown || frontMenu !== undefined ? (
+      {backShown || frontMenu !== undefined || viewMenu !== null ? (
         <Stack.Toolbar placement="right">
           {backShown ? (
             <Stack.Toolbar.Button
@@ -887,6 +916,7 @@ export function CatchUpScreen() {
               {nextBack.label}
             </Stack.Toolbar.Button>
           ) : null}
+          {viewMenu}
           {frontMenu === undefined ? null : stackBarMenu(frontMenu)}
         </Stack.Toolbar>
       ) : null}

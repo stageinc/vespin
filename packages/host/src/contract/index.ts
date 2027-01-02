@@ -68,10 +68,7 @@ export { CLI_INSTALL_OUTCOME, type CliInstallAnswer } from "./cli.js";
 
 export {
   byDesign,
-  CLIENT_GAP,
-  type ClientGap,
   type ClientGapCell,
-  iosFeatureGap,
   notYet,
 } from "./client-parity.js";
 

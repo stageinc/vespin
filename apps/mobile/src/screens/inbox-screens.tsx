@@ -225,6 +225,10 @@ function listOpenParams(stays: string | undefined): InboxThreadParams {
     : { [OPENED_FROM.PARAM]: OPENED_FROM.LIST, [STAYS_PAGE.PARAM]: stays };
 }
 
+export function inboxThreadFromList(id: string) {
+  return { pathname: `/inbox/${encodeURIComponent(id)}`, params: listOpenParams(STAYS_PAGE.PAGE) };
+}
+
 const READING_THREAD = loadingWords("the thread");
 
 const THREAD_NOT_FOUND = "This thread isn't in your inbox";

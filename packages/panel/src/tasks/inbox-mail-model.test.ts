@@ -1,13 +1,29 @@
+import { fileMarker } from "@repo/features/file-marker";
 import {
   DECK_START,
   deckCards,
   deckHandled,
   deckView,
   EMPTY_INBOX_DECK,
+  recentDeckCards,
 } from "@repo/features/inbox-deck-model";
 import { inboxRowOf } from "@repo/features/inbox-digest";
 import { inboxFeedEntries } from "@repo/features/inbox-feed-model";
 import { inboxLatestMarkdown, inboxMemberName } from "@repo/features/inbox-list-model";
+import {
+  MAIL_LATEST,
+  MAIL_START,
+  MAIL_STEP,
+  mailChatWriter,
+  mailHeld,
+  mailHoldOf,
+  mailLatest,
+  mailListed,
+  mailPicked,
+  mailPickOf,
+  mailPreview,
+  mailStep,
+} from "@repo/features/inbox-mail-model";
 import {
   INBOX_ASK,
   INBOX_ASK_STATUS,
@@ -23,19 +39,6 @@ import type { ManagerThreadView } from "@repo/features/manager-threads-live";
 import { threadViewOf } from "@repo/host/thread-view";
 import { describe, expect, it } from "vitest";
 import { messageRow, THREADS_MANAGER, threadRow } from "../testing/manager-threads.js";
-import {
-  MAIL_LATEST,
-  MAIL_START,
-  MAIL_STEP,
-  mailChatWriter,
-  mailHeld,
-  mailHoldOf,
-  mailLatest,
-  mailListed,
-  mailPicked,
-  mailPickOf,
-  mailStep,
-} from "./inbox-mail-model.js";
 
 function threads(...keys: readonly string[]): readonly { readonly key: string }[] {
   return keys.map((key) => ({ key }));
@@ -216,6 +219,46 @@ describe("mailLatest", () => {
     expect(latest.kind === MAIL_LATEST.CHAT && latest.message.text).toBe(later.text);
     expect(latest.kind === MAIL_LATEST.CHAT && mailChatWriter(latest.message, reader.userId)).toBe(
       "You",
+    );
+
+    const [card] = recentDeckCards(
+      inboxFeedEntries({
+        groups: [],
+        threads: [replied],
+        agents: [],
+        readerId: reader.userId,
+        now: later.createdAt,
+      }),
+    );
+
+    expect(card && mailPreview(card, reader.userId)).toEqual({
+      writer: "You",
+      markdown: later.text,
+    });
+  });
+
+  it("names a chat message's attachments in its preview, each once", () => {
+    const sent = {
+      ...messageRow("files", 9),
+      text: `See ${fileMarker("shot.png")}`,
+      attachments: [
+        { id: "shot", mediaType: "image/png", name: "shot.png" },
+        { id: "plan", mediaType: "application/pdf", name: "plan.pdf" },
+      ],
+    };
+
+    const [card] = recentDeckCards(
+      inboxFeedEntries({
+        groups: [],
+        threads: [threadViewOf(threadRow("files", [sent]))],
+        agents: [],
+        readerId: reader.userId,
+        now: sent.createdAt,
+      }),
+    );
+
+    expect(card && mailPreview(card, reader.userId).markdown).toBe(
+      `${fileMarker("plan.pdf")} ${sent.text}`,
     );
   });
 });

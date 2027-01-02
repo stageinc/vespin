@@ -89,6 +89,12 @@ export function deckCards<Holder, Item extends InboxRow, Agent extends FeedAgent
   return entries.flatMap((entry) => (entry.kind === FEED_ENTRY.AGENT_FAILED ? [] : [entry]));
 }
 
+export function recentDeckCards<Holder, Item extends InboxRow, Agent extends FeedAgent>(
+  entries: readonly FeedEntry<Holder, Item, Agent>[],
+): readonly DeckCard<Holder, Item>[] {
+  return deckCards(entries).toSorted((one, other) => other.activityAt - one.activityAt);
+}
+
 function deckCardItems<Holder, Item extends InboxRow>(
   card: DeckCard<Holder, Item>,
 ): readonly Item[] {

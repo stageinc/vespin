@@ -1,0 +1,76 @@
+appId: dev.vespin.ios
+tags: [inbox]
+---
+- launchApp:
+    clearState: true
+    arguments:
+      fixture: inbox
+      catchUp: "true"
+- extendedWaitUntil:
+    visible: "10 left"
+    timeout: 30000
+- assertNotVisible: "Inbox views"
+
+- launchApp:
+    clearState: true
+    arguments:
+      fixture: inbox
+      catchUp: "true"
+      flag: "inbox-views"
+- extendedWaitUntil:
+    visible: "10 left"
+    timeout: 30000
+- tapOn: "Inbox views"
+- extendedWaitUntil:
+    visible: "Focus"
+    timeout: 10000
+- assertNotVisible: "Feed"
+- takeScreenshot: inbox-mail-menu
+- tapOn: "Mail"
+- extendedWaitUntil:
+    visible: "Who can withdraw an invite\\?"
+    timeout: 10000
+- assertVisible:
+    text: "Ship invites without the audit log line\\?"
+    below: "Who can withdraw an invite\\?"
+- assertVisible:
+    text: "Recorded the invite flow"
+    below: "Ship invites without the audit log line\\?"
+- waitForAnimationToEnd
+- takeScreenshot: inbox-mail
+- tapOn: "Recorded the invite flow"
+- extendedWaitUntil:
+    notVisible: "Who can withdraw an invite\\?"
+    timeout: 15000
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Recorded the invite flow"
+    timeout: 10000
+- tapOn: "Cut the release\\?"
+- extendedWaitUntil:
+    notVisible: "Who can withdraw an invite\\?"
+    timeout: 15000
+- assertVisible: "Cut it now.*"
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Who can withdraw an invite\\?"
+    timeout: 10000
+- assertNotVisible: "Recorded the invite flow"
+- longPressOn: "Who can withdraw an invite\\?"
+- extendedWaitUntil:
+    visible: "Dismiss"
+    timeout: 10000
+- assertVisible: "Mark as unread"
+- assertVisible: "Later"
+- waitForAnimationToEnd
+- takeScreenshot: inbox-mail-row-menu
+- tapOn: "Dismiss"
+- extendedWaitUntil:
+    notVisible: "Who can withdraw an invite\\?"
+    timeout: 10000
+- tapOn: "Inbox views"
+- tapOn: "Focus"
+- extendedWaitUntil:
+    visible:
+      id: "catch-up-card"
+    timeout: 15000

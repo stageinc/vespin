@@ -1,12 +1,11 @@
-import { FEATURE_FLAG } from "@repo/features/feature-flags";
 import { PORT_ACT_KIND, type PortActKind } from "./kinds.js";
 
-export const CLIENT_GAP = {
+const CLIENT_GAP = {
   NOT_YET: "not-yet",
   BY_DESIGN: "by-design",
 } as const;
 
-export type ClientGap = (typeof CLIENT_GAP)[keyof typeof CLIENT_GAP];
+type ClientGap = (typeof CLIENT_GAP)[keyof typeof CLIENT_GAP];
 
 const YES = { offered: true } as const;
 
@@ -130,8 +129,8 @@ const IOS = {
     "iOS floats no window over other apps; a call keeps on with the screen locked, and its way back stands over the tab bar",
   ),
   DIFF: byDesign("iOS v1 opens the diff on GitHub"),
-  INBOX_VIEWS: notYet(
-    "Prototype Inbox views are tried on the desktop and the web first; iOS keeps its own Inbox",
+  INBOX_HAND_OFF: notYet(
+    "Handing an Inbox item to the Chief of Staff is on the desktop and the web first",
   ),
   SUGGESTED_REPLIES: notYet("Suggested replies are on the desktop and the web first"),
   AGENT_PULL_REQUEST_CARD: byDesign(
@@ -420,7 +419,7 @@ export const CLIENT_PARITY = {
   [PORT_ACT_KIND.AGENTS_INBOX_ANSWER]: EVERYWHERE,
   [PORT_ACT_KIND.AGENTS_INBOX_CLOSE]: EVERYWHERE,
   [PORT_ACT_KIND.AGENTS_INBOX_TAKE_BACK]: EVERYWHERE,
-  [PORT_ACT_KIND.AGENTS_INBOX_HAND_OFF]: panel(IOS.INBOX_VIEWS),
+  [PORT_ACT_KIND.AGENTS_INBOX_HAND_OFF]: panel(IOS.INBOX_HAND_OFF),
   [PORT_ACT_KIND.AGENTS_INBOX_MESSAGE]: EVERYWHERE,
   [PORT_ACT_KIND.AGENTS_INBOX_START]: EVERYWHERE,
   [PORT_ACT_KIND.AGENTS_INBOX_READ_STATE]: EVERYWHERE,
@@ -712,11 +711,3 @@ export const CLIENT_PARITY = {
   [PORT_ACT_KIND.WORKSPACE_BILLING_PORTAL]: panel(IOS.BILLING),
   [PORT_ACT_KIND.WORKSPACE_MACHINES_READ]: EVERYWHERE,
 } as const satisfies Record<PortActKind, ClientParityRow>;
-
-const IOS_FEATURE_GAP: ReadonlyMap<string, ClientGap> = new Map([
-  [FEATURE_FLAG.INBOX_VIEWS, IOS.INBOX_VIEWS.gap],
-]);
-
-export function iosFeatureGap(flag: string): ClientGap | undefined {
-  return IOS_FEATURE_GAP.get(flag);
-}

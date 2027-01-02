@@ -1,9 +1,12 @@
-import type { DeckCard, DeckView } from "@repo/features/inbox-deck-model";
-import type { InboxRow } from "@repo/features/inbox-digest";
-import type { FeedManagerThread } from "@repo/features/inbox-feed-model";
-import { MANAGER_CHAT_AUTHOR } from "@repo/features/manager-chat-live";
-import type { ManagerThreadMessage } from "@repo/features/manager-threads-live";
-import { writeViaOf, writeViaWords } from "@repo/features/write-via";
+import { filesMarked } from "./file-marker.js";
+import type { DeckCard, DeckView } from "./inbox-deck-model.js";
+import type { InboxRow } from "./inbox-digest.js";
+import { FEED_ENTRY, type FeedManagerThread } from "./inbox-feed-model.js";
+import { inboxLatestMarkdown, inboxMemberName, inboxPreviewMarkdown } from "./inbox-list-model.js";
+import { MANAGER_CHAT_AUTHOR } from "./manager-chat-live.js";
+import type { ManagerThreadMessage } from "./manager-threads-live.js";
+import { mediaCommentReplyOf } from "./transcript-lines.js";
+import { writeViaOf, writeViaWords } from "./write-via.js";
 
 export interface MailPick {
   readonly key: string | undefined;
@@ -172,4 +175,39 @@ export function mailListed<Holder, Item extends InboxRow>(
   const left = new Set(remaining.map((card) => card.key));
 
   return cards.filter((card) => left.has(card.key));
+}
+
+function chatWords({ authorKind, text, attachments }: ManagerThreadMessage): string {
+  const reply = authorKind === MANAGER_CHAT_AUTHOR.AGENT ? mediaCommentReplyOf(text) : undefined;
+
+  const names = attachments.map((file) =>
+    "id" in file ? (file.name ?? file.caption ?? file.mediaType) : file.name,
+  );
+
+  return filesMarked((reply?.words ?? text).trim(), names);
+}
+
+export interface MailPreview {
+  readonly writer: string | undefined;
+  readonly markdown: string;
+}
+
+export function mailPreview<Holder, Item extends InboxRow>(
+  card: DeckCard<Holder, Item>,
+  readerId: string | undefined,
+): MailPreview {
+  const nameOf = (member: Parameters<typeof inboxMemberName>[0]) =>
+    inboxMemberName(member, readerId);
+
+  if (card.kind === FEED_ENTRY.TASK_THREAD) {
+    return { writer: undefined, markdown: inboxPreviewMarkdown(card.item, nameOf).words };
+  }
+
+  const latest = mailLatest(card);
+
+  if (latest.kind === MAIL_LATEST.ASK) {
+    return { writer: undefined, markdown: inboxLatestMarkdown(latest.item, nameOf).words };
+  }
+
+  return { writer: mailChatWriter(latest.message, readerId), markdown: chatWords(latest.message) };
 }
