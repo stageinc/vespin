@@ -8,7 +8,7 @@ import { PILL_KIND, type Pill } from "@repo/features/pill-words";
 import { Predicate } from "effect";
 import { CHIP_MARK, type ChipMarkOf } from "./chip-mark-model.js";
 import { chipStanding } from "./chip-standing-model.js";
-import { ENTITY_GLYPH } from "./entity-glyph.js";
+import { entityGlyph } from "./entity-glyph.js";
 import { firingLook } from "./firing-look.js";
 import { GLYPH } from "./glyph.js";
 import { INTEGRATION_MARK_ASSET, LINK_SITE_MARK_ASSET } from "./integration-marks.js";
@@ -76,7 +76,7 @@ function chipLead(
         : { glyph: GLYPH.APP };
     case CHIP_MARK.FACE:
       return {
-        glyph: ENTITY_GLYPH[chip.entity],
+        glyph: entityGlyph(chip.entity),
         faceLetter: identityLetter(mark.name),
         faceHue: tileHue(mark.name, false),
         faceHueDark: tileHue(mark.name, true),
@@ -86,7 +86,7 @@ function chipLead(
       };
     case CHIP_MARK.TILE:
       return {
-        glyph: ENTITY_GLYPH[chip.entity],
+        glyph: entityGlyph(chip.entity),
         faceLetter: identityLetter(mark.workspace.name),
         faceHue: tileHue(mark.workspace.id, false),
         faceHueDark: tileHue(mark.workspace.id, true),
@@ -111,7 +111,7 @@ function chipLead(
     }
 
     default:
-      return { glyph: ENTITY_GLYPH[chip.entity] };
+      return { glyph: entityGlyph(chip.entity) };
   }
 }
 

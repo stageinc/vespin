@@ -7,7 +7,7 @@ import {
 import { githubCommentOf, linkOf, readGitHubPage } from "@repo/features/link-grammar";
 import type { LinkStanding } from "@repo/features/link-standing-model";
 import { PLACE_WITHIN, PLACE_WITHIN_WORDS, placeChipLook } from "@repo/features/place-chip-model";
-import { ENTITY_GLYPH } from "./entity-glyph.js";
+import { entityGlyph } from "./entity-glyph.js";
 import type { Glyph } from "./glyph.js";
 import { LINK_TARGET, type MarkdownChip } from "./markdown-model.js";
 
@@ -39,7 +39,7 @@ function githubWithin(
   return [
     {
       label: `${PLACE_WITHIN_WORDS[PLACE_WITHIN.ON]} ${name}`,
-      glyph: ENTITY_GLYPH[chip.entity],
+      glyph: entityGlyph(chip.entity),
       href: comment.page,
     },
   ];
@@ -61,7 +61,7 @@ export function chipWithin(
   return placeChipLook(target.place, chip.name, known).within.map(
     ({ at, place: within, name }) => ({
       label: `${PLACE_WITHIN_WORDS[at]} ${name}`,
-      glyph: ENTITY_GLYPH[entityOfDestination(within).kind],
+      glyph: entityGlyph(entityOfDestination(within).kind),
       href: linkOf(within, target.workspace),
     }),
   );
