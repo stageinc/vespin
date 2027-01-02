@@ -400,6 +400,7 @@ const WORDS = {
   ASSIGNEE: "Assignee",
   MORE: { label: "More", symbol: GLYPH.MORE },
   COPY_LINK: "Copy link",
+  COPY_TITLE: "Copy title",
   RENAME: "Rename",
   RENAME_TASK: "Rename task",
   NEW_SUB_TASK: "New sub-task",
@@ -1898,6 +1899,7 @@ function OverviewHead({
   const pictureOf = useMemberPictures();
   const following = useFollowingChip(task);
   const members = useListedMembers(task.workspaceId);
+  const keeping = useKeeping();
 
   const photoOf = useMenuPhotos(
     pictureOf,
@@ -1907,6 +1909,18 @@ function OverviewHead({
   return (
     <TaskHead
       name={task.name}
+      nameActs={[
+        {
+          label: WORDS.RENAME,
+          symbol: GLYPH.RENAME,
+          onPress: () => askRename(task, overview.rename),
+        },
+        {
+          label: WORDS.COPY_TITLE,
+          symbol: GLYPH.COPY,
+          onPress: () => keeping.copyWords(task.name),
+        },
+      ]}
       onUnderBar={onUnderBar}
       status={task.status}
       priority={task.priority}

@@ -22,6 +22,15 @@ tags: [tasks]
     id: "following-chip"
 - waitForAnimationToEnd
 - takeScreenshot: following-chip
+- longPressOn:
+    id: "task-title"
+- assertVisible: "Rename"
+- assertVisible: "Copy title"
+- waitForAnimationToEnd
+- takeScreenshot: task-title-menu
+- tapOn: "Copy title"
+- assertNotVisible: "Copy title"
+- waitForAnimationToEnd
 - tapOn:
     id: "following-chip"
 - runFlow:
